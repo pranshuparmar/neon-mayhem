@@ -731,8 +731,12 @@ GAME.isla = (function () {
   }
 
   // ---------- unlock ----------
-  // Both bridges and the airspace open together, once you have finished enough
-  // work on the mainland. Until then the far shore is a rumour.
+  // Both bridges and the airspace open together, and only the story opens
+  // them: Councilman Vega has kept them "closed for inspection" on Rico's
+  // money for two years, and FRIENDS IN HIGH PLACES (story.js 'vega') is the
+  // picture that finishes his inspection. Four jobs of anything, or every
+  // stunt jump, used to open them — which let the finale be a first job.
+  // (With the story switched off, the old rule stands: story.js.)
   var REQUIRED = 4;
   var open = false;
   function missionsDone() {
@@ -748,7 +752,7 @@ GAME.isla = (function () {
     if (GAME.stunts && GAME.stunts.complete) return true;
     return !!(GAME.prefs && GAME.prefs.stunts && GAME.prefs.stunts.rewarded);
   }
-  function earned() { return missionsDone() >= REQUIRED || stuntsDone(); }
+  function earned() { return GAME.story ? GAME.story.bridgesOpen() : missionsDone() >= REQUIRED || stuntsDone(); }
   function setOpen(v) {
     if (open === v) return;
     open = v;
@@ -771,7 +775,7 @@ GAME.isla = (function () {
       title: 'BRIDGES OPEN',
       subtitle: 'Isla Verde is yours to explore',
       accent: '#8de8b0',
-      stats: [{ label: 'Missions', value: stuntsDone() && missionsDone() < REQUIRED ? 'ALL JUMPS' : String(missionsDone()) },
+      stats: [{ label: 'Inspection', value: 'Finished' },
         { label: 'Bridges', value: '2' },
         { label: 'Next', value: 'Head east' }]
     });
@@ -2258,6 +2262,10 @@ GAME.isla = (function () {
     // "jobs" pointed players at taxi shifts and repeats, which don't add
     var p = unlockProgress();
     var left = p.need - p.done;
+    if (GAME.story && GAME.story.enabled) {
+      GAME.hud.message('BRIDGE CLOSED FOR INSPECTION — by order of City Hall. Somebody on the council is being paid to keep it that way; the Señora\'s story will get you across.', 5);
+      return;
+    }
     GAME.hud.message('BRIDGE CLOSED — finish ' + left + ' more marked mission' + (left === 1 ? '' : 's') +
       ' in Costa Rosa (races, rampages, deliveries — each counts once; taxi-style shifts don’t), or find every stunt jump.', 4.5);
   }

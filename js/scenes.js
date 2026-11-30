@@ -1,5 +1,5 @@
 // Talking heads: the cut to somebody's place before a job. Black bars come in, the camera cuts away to two people standing
-// face to face — Lola at her lock-up, Rico on the marina — and they talk:
+// face to face — Lola at her lock-up, the Señora at the Neon Tide, Rico on the marina or at his villa — and they talk:
 // the speaker's face and name in the subtitle, the words typing out in time
 // with a voice that is all pitch and no words (cast.js). Then it cuts back to
 // you, wherever you were, and the job goes on from there.
@@ -67,6 +67,12 @@ GAME.scenes = (function () {
       if (nl < 1) { nx = -Math.sin(GAME.cam.yaw); nz = -Math.cos(GAME.cam.yaw); nl = 1; }
       return { x: x, z: z, nx: nx / nl, nz: nz / nl };
     },
+    // the Neon Tide, the Señora's club: out front under the marquee, the
+    // camera out toward the strip
+    tide: function () { return GAME.landmarks && GAME.landmarks.at ? GAME.landmarks.at('tide', 2.5, 11.5) : null; },
+    // Villa Salazar, up in Las Colinas: in the gardens by the pool, with the
+    // house behind them
+    villa: function () { return GAME.landmarks && GAME.landmarks.at ? GAME.landmarks.at('villa', 6, 9) : null; },
     // the marina on Isla Verde, on the quay with the jetties and the boats
     // behind them — Rico's way out
     marina: function () {

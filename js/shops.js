@@ -110,8 +110,15 @@ GAME.shops = (function () {
   var SAFEHOUSES = [
     { id: 'dock', name: 'DOCKSIDE FLAT', price: 6000, at: { x: -404, z: 64 }, tag: 'A cot over the harbor. It counts.' },
     { id: 'condo', name: 'STRIP CONDO', price: 18000, at: { x: 337, z: 208 }, tag: 'Neon out every window.' },
-    { id: 'villa', name: 'MARINA VILLA', price: 45000, at: null, isla: true, tag: 'The good life, across the channel.' }
+    { id: 'villa', name: 'MARINA VILLA', price: 45000, at: null, isla: true, tag: 'The good life, across the channel.' },
+    // Rico's, up in Las Colinas, and not for sale: the Señora hands you its
+    // key when the story is over (story.js, HIGH TIDE). Its door is the
+    // landmark's own portico (landmarks.js); until it is yours there is no
+    // mat, no light and no name on the map.
+    { id: 'salazar', name: 'VILLA SALAZAR', price: 0, at: null, deed: true, tag: 'Rico\'s, once.' }
   ];
+  // a home that is not yours to buy, until it is yours
+  function hidden(loc) { return !!(loc && loc.sh && loc.sh.deed && !owns(loc.sh.id)); }
   function ownedList() {
     GAME.prefs = GAME.prefs || {};
     if (!GAME.prefs.safehouses) GAME.prefs.safehouses = [];
@@ -666,7 +673,10 @@ GAME.shops = (function () {
     // yard across a plank row and beached a hull on the doorstep, and the
     // parked fleet threaded a metre-wide gap between boat and water's edge.
     SAFEHOUSES.forEach(function (s) {
-      if (!s.at && s.isla && GAME.isla) {
+      if (!s.at && s.deed) {
+        var V = GAME.landmarks && GAME.landmarks.at ? GAME.landmarks.at('villa', 0, 4.2) : null;
+        if (V) { s.at = { x: V.x, z: V.z }; s.face = { x: -V.nx, z: -V.nz }; }
+      } else if (!s.at && s.isla && GAME.isla) {
         // (city.js keeps the island's stunt jumps out of this yard)
         var Y = GAME.city.villaYard, M = GAME.isla.pois().marina;
         s.at = Y ? clearSpot(Y.x, Y.z) : clearSpot(M.x - 7, M.z + 40);
@@ -675,7 +685,7 @@ GAME.shops = (function () {
       }
       if (s.at) locations.push({
         id: 'home_' + s.id, kind: 'safehouse', name: s.name, tag: owns(s.id) ? 'Yours' : 'For sale',
-        at: s.at, sh: s, isla: !!s.isla, color: 0x8de8b0
+        at: s.at, sh: s, isla: !!s.isla, color: 0x8de8b0, noFront: !!s.deed
       });
     });
     // hardware over the channel too — on the Puerto Dorado grid, where a
@@ -1136,6 +1146,8 @@ GAME.shops = (function () {
         pools.addGroundQuad(ba.x, bgy + 0.1, ba.z, 7, 7, 0, 0x14335a);
         return;
       }
+      // (a home that stands already — Rico's villa — keeps its own front)
+      if (loc.noFront) return;
       var S = SIZES[loc.kind];
       if (loc.kind === 'safehouse' && loc.sh && SAFE_SIZES[loc.sh.id]) S = SAFE_SIZES[loc.sh.id];
       if (!S) return;
@@ -2015,6 +2027,7 @@ GAME.shops = (function () {
       m.ring.rotation.y += dt * 0.8;
       // owned property mats calm down to a steady glow
       if (m.loc.kind === 'safehouse' && owns(m.loc.sh.id)) m.ring.material.opacity = 0.35;
+      m.ring.visible = m.post.visible = !hidden(m.loc);
     }
     for (var sp = 0; sp < spinProps.length; sp++) spinProps[sp].mesh.rotation.y += dt * spinProps[sp].rate;
     if (hallDoor) stepHall(dt);
@@ -2036,7 +2049,7 @@ GAME.shops = (function () {
     if (unlocked !== lastUnlocked) { lastUnlocked = unlocked; refreshGarageSpots(); }
     for (var k = 0; k < locations.length; k++) {
       var loc = locations[k];
-      if (loc.isla && !unlocked) continue;
+      if ((loc.isla && !unlocked) || hidden(loc)) continue;
       var d2 = U.dist2(P.pos.x, P.pos.z, loc.at.x, loc.at.z);
       // (a mat is on the floor it is on: up on the showroom's roof, over
       // the sales desk, you are not at the sales desk)
@@ -2105,7 +2118,7 @@ GAME.shops = (function () {
     var best = null, bd = 0;
     for (var i = 0; i < locations.length; i++) {
       var loc = locations[i];
-      if (loc.isla && !unlocked) continue;
+      if ((loc.isla && !unlocked) || hidden(loc)) continue;
       var d = U.dist2(px, pz, loc.at.x, loc.at.z);
       if (d < 30 * 30 && (!best || d < bd)) { best = loc; bd = d; }
     }
@@ -2131,7 +2144,7 @@ GAME.shops = (function () {
       var loc = locations[i];
       // the desk sergeant lives inside the police station — the P badge
       // already marks it, and a $ stacked on top just clutters the map
-      if (loc.kind === 'bribe') continue;
+      if (loc.kind === 'bribe' || hidden(loc)) continue;
       var home = loc.kind === 'safehouse' && owns(loc.sh.id);
       if (!loc.blipColor) loc.blipColor = '#' + loc.color.toString(16).padStart(6, '0');
       var b = blipPool[n] || (blipPool[n] = {});
@@ -2178,6 +2191,16 @@ GAME.shops = (function () {
     // headless: what a counter has on it (and, where it can be bought, the business)
     items: function (loc) { return items(loc || openShop); },
     locations: function () { return locations; },
+    // a home handed over rather than bought (Villa Salazar: missions.js, at
+    // the end of the story)
+    deed: function (id) {
+      if (owns(id)) return false;
+      ownedList().push(id);
+      refreshGarageSpots();
+      GAME.save();
+      return true;
+    },
+    hidden: hidden,
     // the Gran Rosa Motors hall: its bounds and stairs, what is on display,
     // and how far its doors stand open
     hall: function () { return hall; },

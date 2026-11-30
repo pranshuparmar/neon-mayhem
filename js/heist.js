@@ -1,5 +1,8 @@
-// THE BIG SCORE. Once the bridges are open and the strip has heard of you,
-// Lola wants the Costa Rosa Savings & Loan. It is a job in four parts, each
+// THE BIG SCORE. Rico's money sits in the vault of the Costa Rosa Savings &
+// Loan, on the Señora's own strip, laundered by a manager whose name is in
+// his books: it is what pays his men. Take it, and his crew walks. It comes
+// in the story (story.js 'heist') after Puerto Dorado has fallen, and the
+// Señora pitches it herself. It is a job in four parts, each
 // its own outing, picked up from her (L, THE BIG SCORE) when you are ready
 // for the next, and kept once it is done:
 //
@@ -32,8 +35,13 @@ GAME.heist = (function () {
   function lola(t, s) { GAME.hud.pager('LOLA', t, s || 7); }
   function dist(a, x, z) { return Math.sqrt(U.dist2(a.x, a.z, x, z)); }
   function open() { return !GAME.isla || GAME.isla.isOpen(); }
-  // up for it: the bridges open (the strip knows your name by then)
-  function offered() { return open() && step() < STEPS.length; }
+  // up for it: where the story has got to it (story.js) — or, with the story
+  // switched off, once the bridges are open, as it always was
+  function offered() {
+    if (step() >= STEPS.length) return false;
+    var S = GAME.story;
+    return S && S.enabled ? S.next() === 'heist' : open();
+  }
   function land(car) { return car && !car.spec.boat && !car.spec.heli && !car.spec.plane && !car.spec.bike; }
   function photoKey() { return GAME.isTouch ? '📷' : GAME.controls ? GAME.controls.label('KeyC') : 'C'; }
 
@@ -111,15 +119,15 @@ GAME.heist = (function () {
   // The pitch, the first time: a cut to the lock-up, where she says what she
   // has been saving you for (scenes.js). Once said, a second go — after a
   // part that went wrong — goes straight in.
-  var PITCH = { id: 'bigscore', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [
-    ['lola', 'Every job you did for me was practice for this one.'],
-    ['you', 'Which one?'],
-    ['lola', 'The Costa Rosa Savings & Loan. A Keller vault, a door nobody ever opened, and twenty-five thousand behind it.'],
+  var PITCH = { id: 'bigscore', shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
+    ['celeste', 'Rico doesn\'t keep his money under a mattress. It sits in the Savings & Loan — on my strip — washed clean by a manager whose name is in his book.'],
+    ['you', 'And it pays his men.'],
+    ['celeste', 'Every one of them. A Keller vault, a door nobody ever opened. Take what\'s behind it, and his crew walks.'],
     ['you', 'Nobody walks out of a bank with that.'],
-    ['lola', 'So we walk in first. Take a camera and case it: the front from across the street, then the vault, as a customer.']] }] };
+    ['celeste', 'So we walk in first. Take a camera and case it: the front from across the street, then the vault, as a customer.']] }] };
   // and Benny, the first time he gets in your car: no cut, just his say
   var BENNY = { id: 'benny', shots: [{ set: null, lines: [
-    ['benny', 'Lola\'s friend? Nice car. Don\'t talk while I\'m thinking.'],
+    ['benny', 'The Señora\'s friend? Nice car. Don\'t talk while I\'m thinking.'],
     ['you', 'I didn\'t say anything.'],
     ['benny', 'You were thinking about it. Drive.']] }] };
   function begin() {
@@ -160,7 +168,7 @@ GAME.heist = (function () {
     GAME.save();
     tidy();
     var next = [
-      'Nice pictures. That vault is a Keller — and the man who can open a Keller is Benny "the Ear", at the marina on Isla Verde. Call me when you want him.',
+      'The Señora likes the pictures. That vault is a Keller — and the man who can open a Keller is Benny "the Ear", at the marina on Isla Verde. Call me when you want him.',
       'Benny\'s settled in at the lock-up. He says no getaway car of his is going to be a colour anybody has seen. Call me.',
       'Under the tarp, and pretty. That\'s everything. When you\'re ready — and I mean ready — call me, and we go.'
     ][n];
@@ -206,7 +214,7 @@ GAME.heist = (function () {
       else if (!GAME.inPlainView(F.x + F.nx * 0.8, gy + 5, F.z + F.nz * 0.8)) say('No bank in that one. Try again.', 2.5);
       else if (!j.front) { j.front = true; say('The front. Doors, windows, the way out.', 3); }
     }
-    if (j.front && j.vault) done('"Nice pictures," says Lola.');
+    if (j.front && j.vault) done('"Nice pictures," says the Señora.');
     else objective(j.front ? 'Now the vault, from inside (' + photoKey() + ') — walk in like a customer.'
       : j.vault ? 'Now the front, from across the street (' + photoKey() + ').'
         : 'Two pictures (' + photoKey() + '): the Savings & Loan from across the street, and its vault from inside.');
@@ -237,7 +245,7 @@ GAME.heist = (function () {
       if (j.ped && car && land(car) && dist(car.pos, j.ped.pos.x, j.ped.pos.z) < 12 && Math.abs(car.speed) < 2) {
         j.phase = 'board'; j.car = car;
         if (!prefs().bennyMet && GAME.scenes && GAME.scenes.play(BENNY)) prefs().bennyMet = true;
-        else say('BENNY: "Lola\'s friend? Nice car. Don\'t talk while I\'m thinking."', 3.5);
+        else say('BENNY: "The Señora\'s friend? Nice car. Don\'t talk while I\'m thinking."', 3.5);
       } else if (j.ped && car && !land(car) && dist(car.pos, j.ped.pos.x, j.ped.pos.z) < 20 && !j.told) {
         j.told = true; say('BENNY: "In that? Four wheels, kid."', 2.5);
       }
@@ -492,6 +500,14 @@ GAME.heist = (function () {
     }
     if (GAME.track) GAME.track('heist-done');
     tidy();
+    // in the story, it is Rico's money — and the police were there too soon
+    if (GAME.story && GAME.story.enabled && GAME.story.next() === 'heist') {
+      GAME.hud.pager('BENNY', 'Somebody called it in before we were through the door, kid. Ask yourself who knew.', 9);
+      GAME.hud.pager('LOLA', 'Rico\'s men don\'t get paid this week. Most of them stop working for him.', 7);
+      GAME.hud.pager('TEO', 'Benny\'s opened safes for Rico too, you know. Just saying.', 7);
+      GAME.story.advance('heist');
+      return;
+    }
     lola('Kid. I\'ve been in this town thirty years and nobody ever did that. Go somewhere warm for a while.', 9);
   }
 
@@ -518,10 +534,11 @@ GAME.heist = (function () {
     if (tarp) { var f0 = GAME.focus(); if (U.dist2(f0.x, f0.z, tarp.position.x, tarp.position.z) > 160 * 160) dropTarp(); }
     if (!shed && GAME.city && GAME.city.hash) buildShed();
     // she pages once, when the bridges have opened and it is quiet
-    if (enabled && !nudged && offered() && !prefs().told && !job && P().state === 'alive' && !(GAME.missions && GAME.missions.active) &&
+    // (in the story, Lola's call for it is the story's own: story.js)
+    if (enabled && !nudged && offered() && !prefs().told && !(GAME.story && GAME.story.enabled) && !job && P().state === 'alive' && !(GAME.missions && GAME.missions.active) &&
         !(GAME.strangers && GAME.strangers.busy) && GAME.police.wanted === 0) {
       nudged = true; prefs().told = true; GAME.save();
-      lola('Kid — call me when you have a minute. I\'ve got something bigger than a ring on a map.', 8);
+      lola('Kid — the Señora has something bigger than a ring on a map. Call me — THE BIG SCORE.', 8);
     }
     if (!job) return;
     job.t += dt;
@@ -570,15 +587,16 @@ GAME.heist = (function () {
     var n = step(), touch = GAME.isTouch;
     var ask = touch ? '❚❚ → ASK LOLA' : GAME.controls ? GAME.controls.label('KeyL') : 'L';
     if (n >= STEPS.length) return ' The vault\'s new door is still on order.';
-    if (!open()) return ' Lola has plans for that vault: once the bridges to Isla Verde are open, she\'ll call you about it.';
-    return ' Lola\'s big score — ' + (n === 0 ? 'ask her (' + ask + ', THE BIG SCORE) to start it.' : 'next is ' + STEPS[n] + ' (' + ask + ', THE BIG SCORE).');
+    if (!offered()) return GAME.story && GAME.story.enabled ? ' Rico banks here. The Señora knows it.'
+      : ' Lola has plans for that vault: once the bridges to Isla Verde are open, she\'ll call you about it.';
+    return ' The Señora\'s big score, and Lola runs it — ' + (n === 0 ? 'ask her (' + ask + ', THE BIG SCORE) to start it.' : 'next is ' + STEPS[n] + ' (' + ask + ', THE BIG SCORE).');
   }
   function board() {
     var n = step(), lines = STEPS.map(function (s, i) { return (i < n ? '✓ ' : i === n ? '▶ ' : '· ') + s; }).join('   ');
     if (n >= STEPS.length) return { say: 'We did it, kid. The Savings & Loan is still trying to work out how.', next: null };
     var why = GAME.police.wanted > 0 ? ' Not with the law on you, though — lose them first.' : '';
     var say0 = n === 0
-      ? 'The Costa Rosa Savings & Loan, on the strip. Rico banked there; so does everybody. I want it — and I want it done properly. First, pictures: the front from across the street, and the vault from inside. ' + lines + why
+      ? 'The Savings & Loan, on the strip — where Rico keeps the money that pays his men. The Señora wants it, done properly. First, pictures: the front from across the street, and the vault from inside. ' + lines + why
       : 'Where we are: ' + lines + '. Next is ' + STEPS[n] + '.' + why;
     return { say: say0, next: GAME.police.wanted > 0 ? null : STEPS[n] };
   }

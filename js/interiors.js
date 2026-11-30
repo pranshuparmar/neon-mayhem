@@ -27,6 +27,11 @@ GAME.interiors = (function () {
     { id: 'home_villa', name: 'MARINA VILLA', kind: 'home', layout: 'villa', w: 18, d: 14, h: 7.2, upper: 3.6,
       floor: 0xd8c8a8, wall: 0xf6f1e6, trim: 0xb8a888, accent: 0x38b8c8, sofa: 0x3a8a9a,
       where: 'the bedroom is up the stairs, your wardrobe with it' },
+    // Rico's, in the hills: the same two storeys as the marina villa, in his
+    // white and terracotta (shops.js hands it over at the end of the story)
+    { id: 'home_salazar', name: 'VILLA SALAZAR', kind: 'home', layout: 'villa', w: 18, d: 14, h: 7.2, upper: 3.6,
+      floor: 0xe8dcc4, wall: 0xfaf6ee, trim: 0xb85a3a, accent: 0xe8c86a, sofa: 0xf4f1e8,
+      where: 'Rico\'s bedroom is up the stairs — yours now — and your wardrobe with it' },
     { id: 'casino0', name: 'THE LUCKY GULL', kind: 'casino', w: 24, d: 18, h: 5.5,
       floor: 0x6a1428, wall: 0x2a1236, trim: 0xffd24a, accent: 0xff4fa3, music: true }
   ];

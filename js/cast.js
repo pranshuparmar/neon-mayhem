@@ -16,6 +16,8 @@ GAME.cast = (function () {
   //   voice: base Hz, wave, cps (letters a second), spread (semitones),
   //          formant (the filter's centre — the vowel colour), q
   var CAST = {
+    // the Señora's dispatcher: her switchboard is in the lock-up on the
+    // harbour road, and every pager in the crew rings through it
     lola: {
       name: 'LOLA', full: 'Lola Reyes', color: '#ff6fb8',
       face: { bg: ['#ff5fa8', '#4a1478'], sun: '#ffd36e', rim: '#ff9ad8', skin: '#c8916a', hair: 'big', hairCol: '#24160f',
@@ -29,6 +31,32 @@ GAME.cast = (function () {
         eyes: 'aviators', brows: 'mean', mouth: 'smirk', outfit: 'suit', col: '#f4f1e8', col2: '#2a1830', extras: ['stubble', 'tash', 'chain'] },
       voice: { base: 112, wave: 'sawtooth', cps: 25, spread: 5, formant: 760, q: 2.2 },
       fig: { shirt: 0xf4f1e8, pants: 0xf4f1e8, skin: 0xb98260, hair: 'pompadour', hairCol: 0x120e10, shades: true }
+    },
+    // the Señora: the Ocean Strip is hers, from upstairs at the Neon Tide.
+    // Black and gold, and a voice that does not hurry.
+    celeste: {
+      name: 'CELESTE', full: 'Celeste Navarro, the Señora', color: '#ecd9a8',
+      face: { bg: ['#3a1650', '#0a0612'], sun: '#e8c86a', rim: '#f8e0a0', skin: '#d8a888', hair: 'long', hairCol: '#1a1014',
+        eyes: 'lashes', eyeCol: '#3a2418', lips: '#a8203a', brows: 'arch', outfit: 'blazer', col: '#16121c', col2: '#e8c86a', extras: ['chain'] },
+      voice: { base: 205, wave: 'triangle', cps: 26, spread: 5, formant: 1080, q: 1.9 },
+      fig: { shirt: 0x16121c, pants: 0x16121c, skin: 0xd8a888, hair: 'ponytail', hairCol: 0x1a1014, lips: 0xa8203a }
+    },
+    // her right hand since he carried her suitcase off a plane in '79: pink
+    // shirt, gold chain, a friend to everybody
+    teo: {
+      name: 'TEO', full: 'Teo Marín', color: '#7fe8d0',
+      face: { bg: ['#ff7ab8', '#24104a'], sun: '#ffe08a', rim: '#ffb8e0', skin: '#b98260', hair: 'slick', hairCol: '#1a1210',
+        eyes: 'plain', eyeCol: '#2a1a10', brows: 'flat', mouth: 'smirk', outfit: 'shirt', col: '#ff6fb8', col2: '#f4f1e8', extras: ['chain', 'stubble'] },
+      voice: { base: 152, wave: 'square', cps: 40, spread: 8, formant: 1150, q: 1.7 },
+      fig: { shirt: 0xff6fb8, pants: 0xf2eee4, skin: 0xb98260, hair: 'pompadour', hairCol: 0x1a1210 }
+    },
+    // City Hall, on Rico's payroll: the bridges stay "closed for inspection"
+    vega: {
+      name: 'VEGA', full: 'Councilman Vega', color: '#a8c8e8',
+      face: { bg: ['#5a7aa8', '#141a2a'], sun: '#f0e8c8', rim: '#c8d8f0', skin: '#eac8a8', hair: 'bald', hairCol: '#8a8a90',
+        eyes: 'glasses', eyeCol: '#3a3a4a', brows: 'worry', outfit: 'suit', col: '#5a6a8a', col2: '#e8e8f0', extras: ['tash'] },
+      voice: { base: 134, wave: 'sawtooth', cps: 30, spread: 6, formant: 900, q: 1.8 },
+      fig: { shirt: 0x5a6a8a, pants: 0x3a4458, skin: 0xeac8a8, hair: 'crew', hairCol: 0x8a8a90 }
     },
     // the player: nobody in town ever got a name (herald.js), so YOU
     you: {

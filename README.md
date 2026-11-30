@@ -16,12 +16,13 @@ A free, fan-made tribute inspired by Grand Theft Auto: Vice City (2002). Everyth
 - 🚗 **Drive anything** — sports cars, bikes, a limo, an ice-cream truck, a monster truck, a tank. Drift, crash, catch fire.
 - 🚁 **Fly and sail** — a helicopter, a plane that loops and rolls, parachutes, speedboats and a jet ski. Or swim off the beach.
 - 🚓 **Outrun the law** — six stars of heat: roadblocks, spike strips, harbour launches, a helicopter, and at six, the army. Break their line of sight to lose them.
-- 💼 **Take the work** — street races, couriers, rampages, takedowns, taxi and ambulance shifts, Lola's story jobs, and favours for strangers.
-- 🏝️ **Two islands** — the neon mainland, and Isla Verde across the channel once you've earned the bridges.
+- 📖 **Live the story** — off the plane with forty dollars, into the Señora's war with Rico Salazar: seventeen jobs in three acts, one gold ring at a time.
+- 💼 **Take the work** — street races, couriers, rampages, takedowns, taxi and ambulance shifts, and favours for strangers, opening up as the story goes.
+- 🏝️ **Two islands** — the neon mainland, and Isla Verde across the channel once the story opens the bridges.
 - 🏠 **Walk in** — every shop, a casino with horse racing, a glass car showroom, and homes you can buy.
 - 🔍 **Hunt** — 35 stunt jumps and 30 lost mixtapes hidden around both islands.
 - 📻 **Turn up the radio** — three synth stations and a fourth to find, every note made live in your browser.
-- 📟 **Ask Lola** — she can show you around on day one, tips you off the first time you meet anything, and `L` asks her what to do next.
+- 📟 **Ask Lola** — she runs the Señora's phones: she can show you around on day one, tips you off the first time you meet anything, and `L` asks her what to do next.
 - 📷 **Take pictures** — an old film camera that prints the city like it's 1986.
 
 Want the details? **[Read the full tour →](docs/FEATURES.md)**
@@ -43,6 +44,7 @@ Want the details? **[Read the full tour →](docs/FEATURES.md)**
 
 ## What's new
 
+- 📖 **A story, in order** — a new game opens on the plane in, beside Teo Marín, who drives in with you and walks you in to meet the Señora, Celeste Navarro. Seventeen story jobs in three acts, one gold ring at a time, each played once; four new ones (THE NEON TIDE, FRIENDS IN HIGH PLACES, VILLA SALAZAR, THE RAT); the bridges open with the story and only with it; side work that opens as you go; Villa Salazar for your trouble; and every story job there to replay from Lola's menu.
 - 🚐 **The security van** — SECURITY down its sides and an amber light on the roof: knock it about till the back doors give, or take it off the guard, shake the law, and drive it into Lola's lock-up.
 - 🏎 **MINI MAYHEM RACE** — toy buggies, two laps round the pitch at Memorial Stadium.
 - 🏗 **Import/export** — two lists of wanted cars for the crane on the docks, paid by condition, with a bonus for each full list.
@@ -53,14 +55,14 @@ Want the details? **[Read the full tour →](docs/FEATURES.md)**
 - 🪖 **Six stars** — the army, its soldiers and a tank you can take; and cruisers that ram, PIT and box you in.
 - 💵 **Store robberies** — a gun on the clerk empties the till while you keep it there, and the law is waiting outside.
 - 🔪 **The arsenal** — bat, knife, katana, chainsaw, grenades, Molotovs, a scoped sniper rifle and a rocket launcher, and a weapon wheel to pick them from.
-- 🟣 **Gangs and turf** — Rico's crew in plum and black against Lola's people in pink, each on their own streets, drawing on sight once Rico has a price on you, and turf that changes hands as the story goes.
+- 🟣 **Gangs and turf** — Rico's crew in plum and black against the Señora's people in pink, each on their own streets, drawing on sight once Rico has a price on you, and turf that changes hands as the story goes.
 - 🎭 **Story jobs in acts** — a won race brings sore losers or the law, a rampage the crew behind it, the collector's bag goes back to the lock-up, and HIGH TIDE ends with Rico's stand on the marina.
-- 🎬 **Talking heads** — Lola's jobs open on a cut to her lock-up: letterbox, the two of you face to face, subtitles with a face drawn in code and a babble voice for everyone. Rico gets his own cut to the marina before the end.
+- 🎬 **Talking heads** — story jobs open on a cut to whoever is giving them — Lola at her lock-up, the Señora at the Neon Tide, Teo: letterbox, face to face, subtitles with a face drawn in code and a babble voice for everyone. Rico gets his own cuts, at his villa and on the marina.
 - 🏪 **Businesses that pay** — buy the barber, THREADS, a hardware store, the bar in the Lucky Gull, or VERDE CABS on Isla Verde (an open garage with a Tiger Cab for its owner, earning more with every fare you drive); the till fills every day for you to come and empty — and a hold-up there runs with it.
-- 💰 **The big score** — once the bridges open, Lola wants the Savings & Loan: case it with your camera, fetch Benny "the Ear" from the marina, get a getaway car resprayed, then keep the floor while he works the vault.
+- 💰 **The big score** — late in the story, the Señora wants the Savings & Loan, where Rico keeps the money that pays his men: case it with your camera, fetch Benny "the Ear" from the marina, get a getaway car resprayed, then keep the floor while he works the vault.
 - 🗞️ **A city with its own business** — getaway chases, hold-ups, an armoured van and racers at the lights; a dozen strangers with a favour each, on both islands; and the morning paper when you make the news.
 - 🌊 **Life on the water** — swim, take a speedboat or your own jet ski from the northern pier, run the BAY REGATTA and CONTRABAND jobs, and meet the harbour patrol's launches when you're wanted at sea.
-- 🎓 **Lola's first day** — a new game can be shown around: a ride, a first delivery, then a new look at the barber with the pay.
+- 🎓 **Lola's first day** — after the flight in, a new game can be shown around: a first delivery, Lola at her switchboard, then a new look at the barber with the pay.
 - 🚓 **A city that answers** — drivers who flee or fire back, manhunts you can escape, rain and a live clock.
 - 🛗 **More to find** — a glass lift up the helipad tower, takedowns, ten Isla Verde jumps and thirty lost tapes.
 - 🔉 **A city you can hear** — traffic going by, people about, your own footsteps, the surf and the gulls, kept quiet.

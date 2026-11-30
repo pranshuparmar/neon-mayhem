@@ -169,6 +169,9 @@ function serve() {
       // Lola's welcome answered, as in the regression suite: a fresh save is
       // asked whether it wants showing around, and the question holds the game
       (GAME.prefs = GAME.prefs || {}).guide = 'done';
+      // and the flight in already landed (prologue.js): its cutscene holds
+      // the world still, and this minute is about the world running
+      GAME.story.step = 1;
       GAME.test.start();
       GAME.weather.setMode('clear', true);   // dry, as in the regression suite
       for (var i = 0; i < 240; i++) GAME.tick(1 / 60);

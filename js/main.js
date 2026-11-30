@@ -438,7 +438,8 @@
     // ride on: without this the mouse did nothing until an unexplained second
     // click into the canvas
     GAME.regainPointer();
-    GAME.hud.message(home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
+    // (a brand new story opens on the plane in: prologue.js says its own hello)
+    if (!(GAME.prologue && GAME.prologue.pending)) GAME.hud.message(home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
   };
 
   // attract mode: the live city plays behind the title with spectator cuts.
@@ -632,6 +633,8 @@
     GAME.business.update(dt);
     GAME.missions.update(dt);
     GAME.guide.update(dt);
+    GAME.prologue.update(dt);
+    GAME.story.update(dt);
     GAME.exporter.update(dt);
     if (GAME.exporter.hint) GAME.hud.setPoiHint(GAME.exporter.hint);
     GAME.rc.update(dt);

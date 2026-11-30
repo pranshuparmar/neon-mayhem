@@ -230,6 +230,15 @@ GAME.landmarks = (function () {
     build: build,
     update: update,
     sites: function () { return SITES; },
+    // a point in a site's own frame (+z its front, toward the road), and the
+    // way out of its front: for anybody who needs to stand at its door
+    // before it is built (missions.js, scenes.js)
+    at: function (id, lx, lz) {
+      var s = SITES.filter(function (q) { return q.id === id; })[0];
+      if (!s || !GAME.city || !GAME.city.nearestRoadPoint) return null;
+      var F = s.frame || frame(s), a = F.at(lx, lz), b = F.at(lx, lz + 1);
+      return { x: a.x, z: a.z, nx: b.x - a.x, nz: b.z - a.z };
+    },
     near: function (x, z, r) {
       for (var i = 0; i < SITES.length; i++) if (U.dist2(x, z, SITES[i].x, SITES[i].z) < r * r) return SITES[i];
       return null;

@@ -288,7 +288,7 @@ GAME.streetlife = (function () {
         end();
         GAME.vehicles.removeCar(gone);
         GAME.hud.fadeSet(0);
-        pay(VAN_PAY, 'Lola\'s people roll the van inside and open it up.');
+        pay(VAN_PAY, 'The Señora\'s people roll the van inside and open it up.');
         if (GAME.hud.pager) GAME.hud.pager('LOLA', 'Now THAT is a delivery. Don\'t make a habit of it where anybody can see you.');
         if (GAME.herald) GAME.herald.front('van', {});
         return;

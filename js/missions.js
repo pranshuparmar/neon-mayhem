@@ -168,8 +168,9 @@ GAME.stunts = (function () {
         { label: 'Arsenal', value: 'KEPT · FREE REFILLS' }
       ]
     });
-    // clearing every jump is the other way across the channel
-    if (GAME.isla) GAME.isla.checkUnlock();
+    // (with the story switched off, clearing every jump is the other way
+    // across the channel, as it always was: story.js)
+    if (GAME.isla && GAME.story && !GAME.story.enabled) GAME.isla.checkUnlock();
   }
 
   return {
@@ -253,161 +254,311 @@ GAME.missions = (function () {
     // The job is done when HE is.
     { id: 'hit0', type: 'takedown', name: 'THE COLLECTOR', reward: 1200, time: 150, car: 'limo', armor: 2.15, flee: 19, shoots: true, early: false, foot: 70, start: { x: 250, z: 350 } },
     { id: 'hit1', type: 'takedown', name: 'LOOSE ENDS', reward: 1000, time: 110, car: 'sports', armor: 1.15, flee: 24, shoots: 'hurt', early: true, foot: 45, ledger: true, start: { x: -50, z: -150 } },
-    { id: 'hit2', type: 'takedown', name: 'HIGH TIDE', reward: 2000, time: 160, car: 'pickup', armor: 2.85, flee: 21, shoots: true, early: false, foot: 100, isla: 'marina', start: null, flees: true }
+    { id: 'hit2', type: 'takedown', name: 'HIGH TIDE', reward: 12000, time: 160, car: 'pickup', armor: 2.85, flee: 21, shoots: true, early: false, foot: 100, isla: 'marina', start: null, flees: true },
+    // The story's own jobs (story.js): nothing but acts (below), from a ring
+    // at the place it happens. `at` names where that is, worked out once the
+    // landmarks stand (placeStoryDefs); `isNew` keeps them off a board that
+    // is playing the jobs as they were (the chain switched off).
+    //   THE NEON TIDE          Rico's men hit the Señora's club on a Saturday
+    //   FRIENDS IN HIGH PLACES the councilman's envelope, on film
+    //   VILLA SALAZAR          Rico's house, and his safe
+    //   THE RAT                three lies, one leak, and Teo
+    // After the story: Rico's leftovers, one at a time, still driving round
+    // as if he owned the place. Side work from the lock-up, as often as you
+    // like (story.js opens it with HIGH TIDE).
+    { id: 'hit3', type: 'takedown', name: 'LEFTOVERS', reward: 1500, time: 150, car: 'sedan', armor: 1.6, flee: 22, shoots: true, early: false, foot: 60, at: 'lockup', start: null, isNew: true },
+    { id: 'tide', type: 'story', name: 'THE NEON TIDE', reward: 1500, at: 'tide', start: null, isNew: true },
+    { id: 'vega', type: 'story', name: 'FRIENDS IN HIGH PLACES', reward: 2500, at: 'gull', start: null, isNew: true },
+    { id: 'villa', type: 'story', name: 'VILLA SALAZAR', reward: 3500, at: 'villa', start: null, isNew: true },
+    { id: 'rat', type: 'story', name: 'THE RAT', reward: 5000, at: 'lockup', start: null, isNew: true }
   ];
 
-  // Lola Reyes runs the strip, and she is who the rings on your map are
-  // from: a line from her when a job starts, a word when it is done the
-  // first time, and the story of the two islands strung between them —
-  // Rico Salazar's crew pushing in on her harbour, and pushed back out.
+  // The voices of it. Celeste Navarro — the Señora — runs the strip; Lola
+  // runs her phones, so every page is Lola's: a line when a job starts (the
+  // only line, for a job you have done before or with the scenes off), and a
+  // word when it is done the first time. The story is told face to face
+  // (SCENES, below); side work gets the line and no more.
   var LOLA = {
-    boat0: ['The yacht club thinks the bay is theirs. Take one of the boats by the pier and show them whose it is.',
-      'Sailing types don\'t lose gracefully. Enjoy it.'],
-    boat1: ['A crew dumped a cargo of mine over the side when the coastguard came sniffing. Fish it out of the bay before it drifts.',
-      'Every package, dry enough to sell. You\'re handy on the water, kid.'],
-    race0: ['New in town? Then nobody knows your name. The strip racers will — win this and they stop laughing.',
-      'Not bad, kid. People are asking who you are. Let\'s give them more to talk about.'],
-    race1: ['The harbour crews run a loop past the warehouses every night. Beat them on their own turf.',
-      'The harbour\'s buzzing about you. The Salazar boys aren\'t happy. Good.'],
-    race2: ['Downtown money likes a show. Give them one — first past the last gate.',
-      'Now the suits know your face too. That cuts both ways, so be careful.'],
-    courier0: ['A friend needs some plates moved before the cops run them. Every stop, against the clock.',
-      'Plates gone, friend happy, you richer. That\'s how this works.'],
+    // ACT I
+    courier2: ['Six bars on the sand, and they all want their supplies before the lunch crowd. Every drop, then the takings to me at the lock-up.',
+      'All of it, counted. You\'ll do.'],
+    race0: ['Teo put your name down with the strip racers. Back of the grid — win and they stop laughing.',
+      'The bartenders are asking who you are. Teo\'s telling it like he drove.'],
+    rampage0: ['Somebody\'s selling on the Señora\'s strip without asking. Make a mess they\'ll remember.',
+      'Message received. Nobody\'s selling on that corner tonight.'],
     courier1: ['Envelopes. Don\'t open them. Don\'t be late.',
-      'Not one envelope opened. I knew I liked you.'],
-    courier2: ['The beach bars need their "supplies" before the lunch crowd. Drive.',
-      'Every bar on the sand pays me now — and so, a little, you.'],
-    rampage0: ['Somebody\'s selling on my strip without asking. Make a mess they\'ll remember.',
-      'Message received, I\'d say. Nobody\'s selling there tonight.'],
-    rampage1: ['Rico Salazar\'s people moved into my warehouses. Show them what that costs.',
-      'The Salazars are packing. The harbour\'s quiet again.'],
+      'Not one envelope opened. The Señora noticed.'],
+    tide: ['Saturday at the Neon Tide. The Señora wants you on the door — Teo\'s late.',
+      'The Señora\'s fine. The marquee isn\'t.'],
+    // ACT II
+    rampage1: ['Rico\'s crews moved into our warehouses on the harbour. Show them what that costs.',
+      'The warehouses are ours again. Nacho says hello from his crane.'],
+    hit0: ['Rico\'s collector drives a black limo round our strip, picking up our money. Put him out of business — he shoots back.',
+      'No more collections. Rico will be furious, and furious men make mistakes.'],
+    hit1: ['A Salazar bookkeeper is skipping town with Rico\'s books. He knows you\'re coming and he\'s scared enough to shoot. Bring the Señora that book.',
+      'The harbour\'s ours. Pink on every corner of Puerto Viejo by sunrise.'],
+    vega: ['Manny pays the councilman at the foot of the Gull\'s pier tonight. Get the two of them in one picture, and don\'t get close.',
+      'The barriers are up. Isla Verde is across the bridges — and so is Rico, soon enough.'],
+    villa: ['Villa Salazar, at the top of Las Colinas. Rico\'s last house on this side of the water. Go and knock.',
+      'Rico\'s on the island now. So are we.'],
+    // ACT III
+    race3: ['Isla Verde\'s rich kids race the Alta Verde switchbacks. Win it and the island hears your name.',
+      'Top of the hill. Rico heard that one.'],
+    courier3: ['The ice cream factory in Puerto Dorado moves more than ice cream. Keep it cold and keep it moving.',
+      'Delivered cold. The factory is the Señora\'s now.'],
+    rampage3: ['Rico\'s lieutenant holds Puerto Dorado. Shake the town till he falls out of it.',
+      'He\'s out of friends over there. Not out of boats.'],
+    rat: ['The lock-up. The Señora wants you. It\'s about the bank.',
+      'The Señora\'s gone quiet. Give her a day.'],
+    hit2: ['Rico himself, in a black pickup, heading for the marina and a boat out at high tide. This ends today.',
+      'It\'s over, kid. Both islands.'],
+    // side work: a job going, from whoever is offering it
+    race1: ['The harbour crews race a loop past the warehouses. Beat them on their own turf.',
+      'The harbour\'s buzzing about you.'],
+    race2: ['Downtown money bets on the street races like it\'s the stock market. Give the suits a show.',
+      'Now the suits know your face too.'],
+    courier0: ['A friend needs some plates moved before the cops run them. Every stop, against the clock.',
+      'Plates gone, friend happy, you richer.'],
     rampage2: ['Uptown thinks it\'s above all this. Remind them.',
       'Uptown remembers now.'],
-    hit0: ['Rico\'s collector drives a black limo round MY strip, picking up MY money. Put him out of business — he shoots back.',
-      'No more collections. Rico will be furious, and furious men make mistakes.'],
-    hit1: ['A Salazar bookkeeper is skipping town with my ledger, in something fast. He already knows you\'re coming, and he\'s scared enough to shoot. Stop him and bring me that book.',
-      'The ledger\'s home. Rico has nothing left on the mainland — he\'s run for Isla Verde.'],
-    race3: ['Isla Verde\'s rich kids race the Alta Verde switchbacks. Beat them to the top and the island hears your name.',
-      'Top of the hill. Rico heard that one.'],
+    boat0: ['The yacht club thinks the bay is theirs. Take a boat off the pier and show them whose it is.',
+      'Sailing types don\'t lose gracefully. Enjoy it.'],
+    boat1: ['A crew dumped a cargo of ours over the side when the coastguard came sniffing. Fish it out of the bay before it drifts.',
+      'Every package, dry enough to sell. You\'re handy on the water, kid.'],
     race4: ['The Mirador loop: fast, blind, and a long way down. Win it.',
-      'Still in one piece? Then you won. Nicely done.'],
-    courier3: ['The ice cream factory moves more than ice cream. Keep it cold and keep it moving.',
-      'Delivered cold. The factory belongs to us now.'],
-    rampage3: ['Rico\'s holed up in Puerto Dorado. Shake his new home until it falls on him.',
-      'He\'s out of friends over there. Not out of boats.'],
-    hit2: ['Rico himself, in a black pickup, heading for the marina and a boat out at high tide. This ends today.',
-      'It\'s over. Costa Rosa\'s ours, kid — both islands. Enjoy the view.']
+      'Still in one piece? Then you won.'],
+    hit3: ['One of Rico\'s leftovers is driving round in a black sedan like he still owns the place. He shoots. Remind him who doesn\'t.',
+      'One less. There are always a few more, kid.']
   };
   function lola(text, dur) { if (text && GAME.hud.pager) GAME.hud.pager('LOLA', text, dur); }
   function rico(text, dur) { if (text && GAME.hud.pager) GAME.hud.pager('RICO', text, dur); }
 
-  // And the same story told face to face (scenes.js): the cut to Lola's
-  // lock-up before a job you have not done yet, her and you at the roll-up
-  // door. What she pages above is what she says here, in more words — the
-  // pager line is still how a job you have done before starts, and how all
-  // of them start with the scenes switched off. Rico gets his own cut to the
-  // marina on Isla Verde, once he has run there.
+  // Where the story's jobs happen, in the landmarks' own frames (landmarks.js:
+  // local +z is the front, toward the road), worked out when asked
+  function siteAt(id, lx, lz) { return GAME.landmarks && GAME.landmarks.at ? GAME.landmarks.at(id, lx, lz) : null; }
+  // the Lucky Gull's pier, where it leaves the boardwalk: walked back from
+  // the casino's door along the pier until it is land and not planks
+  function gullFoot() {
+    var C = GAME.city, x = 452, z = 250;
+    for (var k = 0; k < 120 && (C.isInWater(x, z) || (C.isOnPier && C.isOnPier(x, z))); k++) x -= 1.5;
+    return { x: x - 3, z: z };
+  }
+  var PLACES = {
+    tideDoor: function () { return siteAt('tide', 2.5, 12) || { x: 196, z: 430 }; },
+    tideStreet: function () { var d = PLACES.tideDoor(); return spotNear(d.x, d.z, 26, 40); },
+    villaGate: function () { return siteAt('villa', 0, 24) || { x: -14, z: -274 }; },
+    villaYard: function () { return siteAt('villa', 0, 10) || { x: -14, z: -288 }; },
+    villaSteps: function () { return siteAt('villa', 2, 4.6) || { x: -12, z: -293 }; },
+    gullMeet: gullFoot,
+    docks: function () { var k = kerbWaitSpot(-322, 286); return { x: k[0], z: k[1] }; },
+    filmLot: function () { return siteAt('pictures', 0, 24) || { x: 18, z: 44 }; },
+    stadium: function () { return siteAt('stadium', 0, 27) || { x: 98, z: 478 }; }
+  };
+
+  // And the same story told face to face (scenes.js): before a job you have
+  // not done, a cut to whoever is giving it — Lola at her switchboard in the
+  // lock-up, the Señora at the Neon Tide, Teo wherever he is — and, now and
+  // then, to Rico and Manny. The pager line above is how a retry starts, and
+  // how they all start with the scenes switched off.
   var SCENES = {
-    race0: [['lola', 'New in town? Then nobody knows your name yet.'],
-      ['you', 'Is that a problem?'],
-      ['lola', 'It\'s an opportunity. The strip racers meet tonight — win, and they stop laughing.']],
-    race1: [['lola', 'The harbour crews run a loop past the warehouses every night.'],
-      ['you', 'Whose crews?'],
-      ['lola', 'Rico Salazar\'s. Beat them on their own turf, kid, and let him hear about it.']],
-    race2: [['lola', 'Downtown money likes a show. The suits bet on these races like it\'s the stock market.'],
-      ['you', 'And you?'],
-      ['lola', 'I bet on you. First past the last gate — don\'t make me look stupid.']],
-    courier0: [['lola', 'A friend needs some plates moved before the cops run them.'],
-      ['you', 'How many stops?'],
-      ['lola', 'All of them, against the clock. Don\'t sightsee.']],
+    race0: { shots: [{ set: 'here', cast: ['teo', 'you'], lines: [
+      ['teo', 'The strip racers meet under the hotel signs every night, and they laugh at anybody they don\'t know.'],
+      ['you', 'And you put my name down.'],
+      ['teo', 'Back of the grid, rookie. Win this and they stop laughing.']] }] },
+    rampage0: [['lola', 'Somebody\'s selling on the Señora\'s strip without asking.'],
+      ['you', 'Want me to ask them to stop?'],
+      ['lola', 'Make a mess they\'ll remember. That IS asking, round here.']],
     courier1: [['lola', 'Envelopes. Don\'t open them.'],
       ['you', 'What\'s in them?'],
       ['lola', 'That was opening them, kid. And don\'t be late.']],
-    courier2: [['lola', 'The beach bars need their "supplies" before the lunch crowd.'],
-      ['you', 'Supplies.'],
-      ['lola', 'Ice. Limes. Napkins. Whatever helps you sleep — just drive.']],
-    rampage0: [['lola', 'Somebody\'s selling on my strip without asking.'],
-      ['you', 'Want me to ask them to stop?'],
-      ['lola', 'Make a mess they\'ll remember. That IS asking, round here.']],
-    rampage1: [['lola', 'Rico Salazar\'s people moved into my warehouses last night. Walked in like they had the keys.'],
+    tide: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
+      ['celeste', 'Saturday. Half the strip is on my dance floor, and Teo is late.'],
+      ['you', 'I\'ve got the door.'],
+      ['celeste', 'Good. Nobody comes in that I don\'t know.']] }] },
+    rampage1: [['lola', 'Rico\'s crews moved into our warehouses last night. Walked in like they had keys.'],
       ['you', 'Did they?'],
       ['lola', 'They had bolt cutters. Show them what that costs.']],
-    rampage2: [['lola', 'Uptown thinks it\'s above all this. Doormen, tennis clubs, private security.'],
-      ['you', 'And?'],
-      ['lola', 'And they buy from the same people everybody does. Remind them.']],
-    boat0: [['lola', 'The yacht club thinks the bay is theirs.'],
-      ['you', 'I\'ve never sailed.'],
-      ['lola', 'Neither have they — they pay people. Take a boat off the pier and show them whose bay it is.']],
-    boat1: [['lola', 'A crew of mine dumped a cargo over the side when the coastguard came sniffing.'],
-      ['you', 'And it floats?'],
-      ['lola', 'Wrapped tight, it floats. Fish it out of the bay before it drifts to Havana.']],
-    hit0: [['lola', 'Rico\'s collector drives a black limo round MY strip, picking up MY money.'],
+    hit0: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
+      ['celeste', 'Rico\'s collector drives a black limo round my strip, picking up my money.'],
       ['you', 'You want it back?'],
-      ['lola', 'I want him out of business. Careful, kid — he shoots back.']],
-    hit1: [['lola', 'A Salazar bookkeeper is skipping town with my ledger. Names, numbers — everybody I pay.'],
+      ['celeste', 'I want him out of business. Careful, kid — he shoots back.']] }] },
+    hit1: [['lola', 'A Salazar bookkeeper is skipping town with Rico\'s books. Every cop, every dockmaster — everybody Rico pays.'],
       ['you', 'Skipping in what?'],
-      ['lola', 'Something fast. He knows you\'re coming and he\'s scared enough to shoot. Stop him and bring me that book.']],
+      ['lola', 'Something fast. He knows you\'re coming and he\'s scared enough to shoot. The Señora wants that book.']],
+    vega: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
+      ['celeste', 'The bridges have been closed for inspection for two years. Councilman Vega signs the inspection every month.'],
+      ['you', 'And Manny pays him for it.'],
+      ['celeste', 'Every Friday, at the foot of the Gull\'s pier. A ledger can be argued with. A photograph can\'t.'],
+      ['celeste', 'Both of them in one picture — and don\'t let Manny see you.']] }] },
+    villa: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
+      ['celeste', 'The harbour is mine. City Hall is mine. All Rico has left on this side of the water is a house on a hill.'],
+      ['you', 'Is he home?'],
+      ['celeste', 'Go and knock.']] }] },
     race3: [['lola', 'Isla Verde\'s rich kids race the Alta Verde switchbacks.'],
       ['you', 'On Rico\'s island.'],
       ['lola', 'For now. Beat them to the top and the whole island hears your name.']],
-    race4: [['lola', 'The Mirador loop. Fast, blind, and a long way down.'],
-      ['you', 'Any advice?'],
-      ['lola', 'Win it. Second place is a long fall.']],
     courier3: [['lola', 'The ice cream factory moves more than ice cream.'],
       ['you', 'I figured.'],
       ['lola', 'Then figure this: it melts. Keep it cold and keep it moving.']],
     rampage3: { shots: [
       { set: 'marina', cast: ['rico', 'manny'], lines: [
-        ['rico', 'She sends a kid. Lola Reyes sends a KID to take my island.'],
+        ['rico', 'She sends a kid. Celeste Navarro sends a KID to take my island.'],
         ['manny', 'He took the hill, boss. And the factory.'],
         ['rico', 'Then Puerto Dorado is where he stops. Tell the boys.']] },
       { set: 'lockup', cast: ['lola', 'you'], lines: [
-        ['lola', 'Rico\'s holed up in Puerto Dorado, and he thinks it\'s a fortress.'],
+        ['lola', 'Rico\'s lieutenant is holed up in Puerto Dorado, and he thinks it\'s a fortress.'],
         ['you', 'Is it?'],
-        ['lola', 'Shake it and find out. Bring it down on him.']] }] },
+        ['lola', 'Shake it and find out.']] }] },
+    rat: { shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
+      ['celeste', 'Four people knew about the bank. You, Teo, Lola and Benny.'],
+      ['celeste', 'It isn\'t you. Two years ago you didn\'t exist.'],
+      ['you', 'So it\'s one of the other three.'],
+      ['celeste', 'I told each of them a different lie. A shipment at the docks for Lola. A meeting at the film lot for Benny. Money at the stadium for Teo.'],
+      ['celeste', 'Watch all three. Whichever one Rico\'s men turn up at — that\'s my friend.']] }] },
     hit2: { shots: [
       { set: 'marina', cast: ['rico', 'manny'], lines: [
         ['manny', 'Boat\'s fuelled, boss. Tide turns at six.'],
         ['rico', 'Load the pickup. Costa Rosa can keep its sunshine.'],
         ['rico', 'And if the kid shows up — he doesn\'t leave the marina.']] },
-      { set: 'lockup', cast: ['lola', 'you'], lines: [
-        ['lola', 'Rico\'s running. A black pickup, heading for the marina and a boat out at high tide.'],
+      { set: 'lockup', cast: ['celeste', 'you'], lines: [
+        ['celeste', 'Rico\'s running. A black pickup, heading for the marina and a boat out at high tide.'],
         ['you', 'Then I\'d better be early.'],
-        ['lola', 'This ends today, kid. Both islands.']] }] }
+        ['celeste', 'This ends today, kid. Both islands.']] }] }
   };
   for (var sk in SCENES) SCENES[sk].id = sk;
   // What comes after each job's own part (see "the acts after the job"
   // below). The races bring sore losers or the law, the deliveries a sting
-  // in the tail, the rampages the people behind the mess, and the island's
-  // last two the men at the top. HIGH TIDE ends on the marina.
+  // in the tail, the rampages the people behind the mess — and the story's
+  // own jobs are nothing else: one act after another, and the cuts between.
   var THUG = { shirt: 0x2a2a34, pants: 0x1a1a22, skin: 0xc89878, hair: 'crew', hairCol: 0x141210 };
   function marinaQuay() {
     var M = GAME.isla && GAME.isla.pois ? GAME.isla.pois().marina : null;
     return M ? { x: M.x + 10, z: M.z - 4 } : { x: active.def.start.x, z: active.def.start.z };
   }
+  // a cut with nobody standing in it: a call, over the frozen street
+  function call(lines) { return { shots: [{ set: null, lines: lines }] }; }
   var ACTS = {
-    race1: [{ kind: 'heavies', time: 150, say: 'The harbour boys don\'t lose quietly — a black sedan is coming for you.',
-      lola: 'Salazar\'s racers want their pride back. Don\'t give it to them.', obj: 'Wreck the sore losers', late: 'They lost you — and they\'ll tell it differently.' }],
-    race2: [{ kind: 'heat', stars: 2, say: 'Somebody downtown called it in.',
-      lola: 'Cops at the finish — some suit lost his shirt on you. Lose them.', obj: 'Lose the cops' }],
-    courier0: [{ kind: 'heat', stars: 2, say: 'The last stop was being watched — the plates were hot.', obj: 'Lose the cops' }],
+    // BEACH RUN: the takings to the lock-up, where Lola is at her switchboard
+    courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', lola: 'Bring the takings to me at the lock-up on the harbour road, kid. All of them.',
+      obj: 'The takings to Lola\'s lock-up', late: 'Out of time — Lola counts that as stealing.' },
+      { kind: 'scene', script: { id: 'lola-meet', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [
+        ['lola', 'So you\'re the stray. I\'m Lola.'],
+        ['lola', 'Every page you get comes through me. Where something is, who somebody is, how something works — you ask me.'],
+        ['you', 'And you answer?'],
+        ['lola', 'If you\'re polite.'],
+        ['lola', 'It\'s all here. Every dollar. The Señora will hear about that.']] }] } }],
+    rampage0: [{ kind: 'heavies', time: 150, say: 'The seller had friends, and they\'re on their way.', obj: 'His friends — put them down' },
+      { kind: 'scene', script: { id: 'crates', shots: [
+        { set: 'here', cast: ['teo', 'you'], lines: [
+          ['teo', 'Look at his crates. Plum stencil on the wood — that\'s Salazar.'],
+          ['you', 'Rico\'s?'],
+          ['teo', 'Rico\'s. The Señora\'s going to love this.']] },
+        { set: 'tide', cast: ['celeste', 'teo'], lines: [
+          ['celeste', 'Rico\'s testing the fence.'],
+          ['teo', 'What do we do?'],
+          ['celeste', 'Let\'s see if he likes the answer.']] }] } }],
     courier1: [{ kind: 'heavies', time: 150, say: 'One of those envelopes was Rico\'s. His men want it back.',
-      lola: 'You opened one, didn\'t you? No? Then Rico\'s men are just rude. Deal with them.', obj: 'Rico\'s men want their envelope' }],
-    courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', lola: 'Bring me the takings at the lock-up, kid. All of them.',
-      obj: 'The takings to Lola\'s lock-up', late: 'Out of time — Lola counts that as stealing.' }],
-    rampage0: [{ kind: 'heavies', time: 150, say: 'The seller had friends, and they\'re on their way.', obj: 'His friends — put them down' }],
+      lola: 'Rico\'s men know which car you\'re in. Deal with them.', obj: 'Rico\'s men want their envelope' },
+      { kind: 'scene', script: { id: 'rico-villa', shots: [
+        { set: null, lines: [
+          ['lola', 'Somebody told them which car you were in. Don\'t look at me — I just send you places.'],
+          ['rico', 'So you\'re the new kid. We should meet sometime.']] },
+        { set: 'villa', cast: ['rico', 'manny'], lines: [
+          ['rico', 'Who\'s the kid?'],
+          ['manny', 'New. Came in on the evening flight with Teo Marín.'],
+          ['rico', 'Did he.'],
+          ['rico', 'I\'ll know where the kid is before the kid does.']] }] } }],
+    // THE NEON TIDE: they come in two carloads, and the last car runs
+    tide: [
+      { kind: 'crew', at: PLACES.tideStreet, men: 3, hot: true, sedan: true, time: 120, say: 'Black sedans on the strip — Rico\'s men, and they\'re out of the cars!',
+        obj: 'Hold the door — Rico\'s men', lost: 'You left the door.' },
+      { kind: 'crew', at: PLACES.tideStreet, men: 4, hot: true, sedan: true, time: 120, say: 'Another car! Keep them off the door!',
+        obj: 'Hold the door — the second car', lost: 'You left the door.' },
+      { kind: 'takedown', car: 'sedan', armor: 1.3, flee: 22, shoots: true, early: true, near: true, foot: 50, time: 120,
+        say: 'The last car is running — the one that shot up the marquee. Stop it!', obj: 'Stop the last car' },
+      { kind: 'scene', script: { id: 'tide-after', shots: [
+        { set: null, lines: [['celeste', 'Upstairs. Now.']] },
+        { set: 'tide', cast: ['celeste', 'you'], lines: [
+          ['celeste', 'He came to my house. On my night.'],
+          ['you', 'They won\'t be coming back.'],
+          ['celeste', 'No. So now we go to his.']] },
+        { set: 'tide', cast: ['teo', 'you'], lines: [
+          ['teo', 'Flat tyre on the causeway. Of all the nights. You all right?'],
+          ['you', 'Rico has a price on my head now.'],
+          ['teo', 'Then you\'re somebody, rookie. Stay out of his streets in a hurry.']] }] } }],
+    // the old jobs, and what comes after them
     rampage1: [{ kind: 'crew', at: 'start', men: 3, boss: 'foreman', bossLook: { shirt: 0xd8c070, pants: 0x3a3a44, skin: 0xb98260, hair: 'mullet', hairCol: 0x2a1a10 }, bossHp: 110,
       time: 180, say: 'Salazar\'s foreman is still in the warehouse office.', lola: 'The foreman stayed. Make him wish he hadn\'t.',
       obj: 'The foreman and his crew', lost: 'The foreman slipped out the back.' }],
-    rampage2: [{ kind: 'heat', stars: 3, say: 'Uptown has the police on speed dial.', obj: 'Lose the cops' }],
-    boat1: [{ kind: 'heat', stars: 2, say: 'The coastguard is back — and this time they saw you.', obj: 'Lose the harbour patrol' }],
-    hit0: [{ kind: 'grab', at: 'here', color: 0x2a2a30, say: 'He dropped the collection bag.', obj: 'Take back the bag', got: 'Lola\'s money — every envelope he picked up.' },
-      { kind: 'deliver', time: 150, heavies: true, heavyT: 10, lola: 'That\'s my money. The lock-up, kid, before Rico sends somebody for it.',
+    hit0: [{ kind: 'grab', at: 'here', color: 0x2a2a30, say: 'He dropped the collection bag.', obj: 'Take back the bag', got: 'The Señora\'s money — every envelope he picked up.' },
+      { kind: 'deliver', time: 150, heavies: true, heavyT: 10, lola: 'That\'s the Señora\'s money. The lock-up, kid, before Rico sends somebody for it.',
         obj: 'The bag to Lola\'s lock-up', late: 'Out of time — the money never made it.' }],
+    hit1: [{ kind: 'scene', script: { id: 'books', shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
+      ['celeste', 'Rico\'s books. Every cop, every dockmaster…'],
+      ['celeste', 'Well. Look who\'s here.'],
+      ['you', 'Who?'],
+      ['celeste', 'City Hall. Councilman Vega — a payment every month, next to the word BRIDGES.']] }] } }],
+    // FRIENDS IN HIGH PLACES: the picture, the film out, the barriers up
+    vega: [
+      { kind: 'photo', at: PLACES.gullMeet, who: ['manny', 'vega'], time: 240,
+        obj: 'Manny and the councilman — both in one picture', made: 'Manny saw you coming — the councilman\'s gone.' },
+      { kind: 'deliver', time: 180, heavies: true, heavyT: 3, say: 'Manny\'s boys saw the flash!', lola: 'They saw the camera. Get that film to me at the lock-up!',
+        obj: 'The film to Lola\'s lock-up', late: 'Out of time — Manny\'s boys got the film.' },
+      { kind: 'scene', script: { id: 'vega-after', shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
+        ['celeste', 'Manny\'s envelope, going into the councilman\'s jacket. In focus, even.'],
+        ['you', 'What happens now?'],
+        ['celeste', 'Now the councilman gets a copy in the post.'],
+        ['celeste', 'Funny how fast City Hall works when it\'s scared. The inspection will be finished by morning.']] }] } }],
+    // VILLA SALAZAR: through the gate, the safe, the book home
+    villa: [
+      { kind: 'crew', at: PLACES.villaYard, men: 5, boss: 'guard', bossLook: { shirt: 0x1a1a22, pants: 0x1a1a22, skin: 0x8a6848, hair: 'flattop', hairCol: 0x0e0c0c }, bossHp: 140,
+        time: 240, say: 'Rico\'s men are in the gardens.', obj: 'Through Rico\'s men, in the villa gardens', lost: 'You walked away from the villa.' },
+      { kind: 'scene', script: { id: 'villa-run', shots: [{ set: 'villa', cast: ['rico', 'manny'], lines: [
+        ['manny', 'They\'re in the gardens, boss!'],
+        ['rico', 'The truck. Out the back.'],
+        ['manny', 'The bridge?'],
+        ['rico', 'The bridge the kid opened for us.']] }] } },
+      { kind: 'grab', at: PLACES.villaSteps, color: 0x3a2418, say: 'Rico\'s gone out the back — and he left his safe open.', obj: 'Rico\'s book, from the open safe', got: 'Rico\'s own book.' },
+      { kind: 'deliver', time: 180, heavies: true, heavyT: 8, lola: 'He went over the bridge. Bring the book home, kid.',
+        obj: 'Rico\'s book to Lola\'s lock-up', late: 'Out of time — the book never made it.' },
+      { kind: 'scene', script: { id: 'el-amigo', shots: [
+        { set: 'lockup', cast: ['celeste', 'you'], lines: [
+          ['celeste', 'You opened those bridges for us. He used them first.'],
+          ['celeste', 'His own book. Most of these names I bought years ago. But this one…'],
+          ['you', '"EL AMIGO."'],
+          ['celeste', 'Paid every month, for two years. A friend. Rico has a friend in my house.']] },
+        { set: 'lockup', cast: ['celeste', 'teo'], lines: [
+          ['teo', 'Half this town calls itself somebody\'s friend, Celeste.'],
+          ['celeste', 'Then we find out which half.']] }] } }],
     race3: [{ kind: 'heavies', time: 150, rico: 'Told you. My boys were waiting at the top.', obj: 'Rico\'s boys, at the top of the hill' }],
     courier3: [{ kind: 'heat', stars: 2, say: 'The port police want to see inside the van.', obj: 'Lose the port police' }],
     rampage3: [{ kind: 'crew', at: 'start', men: 4, boss: 'lieutenant', bossLook: { shirt: 0x8a1a2a, pants: 0x1a1a22, skin: 0x9a6a48, hair: 'pompadour', hairCol: 0x0e0c0c }, bossHp: 140,
       time: 200, rico: 'You want Dorado, kid? My lieutenant says come and take it.', obj: 'Rico\'s lieutenant and his men', lost: 'The lieutenant got away.' }],
+    // THE RAT: three lies, three places to watch, one of them answered
+    rat: [
+      { kind: 'stake', at: PLACES.docks, wait: 10, time: 150, obj: 'Watch the docks — Lola\'s lie', quiet: 'Nothing at the docks. It isn\'t Lola.' },
+      { kind: 'stake', at: PLACES.filmLot, wait: 10, time: 150, obj: 'Watch the film lot — Benny\'s lie', quiet: 'Nothing at the film lot. It isn\'t Benny.' },
+      { kind: 'stake', at: PLACES.stadium, wait: 8, time: 150, obj: 'Watch the stadium — Teo\'s lie', quiet: 'A black sedan, pulling up at the stadium gate. Rico\'s men.' },
+      { kind: 'heavies', time: 150, say: 'Rico\'s men — at the stadium. They\'ve seen you.', obj: 'Rico\'s men, at the stadium' },
+      { kind: 'scene', script: call([['celeste', 'The stadium.'], ['celeste', 'That was Teo\'s.'], ['lola', 'He\'s on the strip in the pink car. He knows. He\'s running.']]) },
+      { kind: 'takedown', who: 'teo', car: 'sports', color: 0xff6fb8, armor: 1.4, flee: 24, shoots: 'hurt', early: true, foot: 70, time: 150,
+        obj: 'Teo', say: 'Teo\'s running — in the pink car the Señora bought him.',
+        lastWords: { id: 'teo-last', shots: [{ set: 'here', cast: ['teo', 'you'], lines: [
+          ['teo', 'Forty thousand at the Gull. Rico bought my markers two years ago.'],
+          ['teo', 'You know what Rico does to people who owe him? He makes them useful.'],
+          ['you', 'You told him about me. The plane.'],
+          ['teo', 'He asked what you were. I said you were running. I liked you, kid. I still do.'],
+          ['teo', 'He\'s going. High tide, six o\'clock, the marina. Tell Celeste—']] }] } },
+      { kind: 'scene', script: { id: 'rat-after', shots: [
+        { set: 'lockup', cast: ['lola', 'you'], lines: [
+          ['lola', 'You thought it was me.'],
+          ['you', 'For about an hour.'],
+          ['lola', '…Fair.']] },
+        { set: 'lockup', cast: ['celeste', 'you'], lines: [
+          ['celeste', 'Did he say anything?'],
+          ['you', 'Nothing worth repeating.'],
+          ['celeste', 'He carried my suitcase off a plane in \'79.'],
+          ['celeste', 'And yours.']] }] } }],
     hit2: [
       { kind: 'scene', script: function () {
         return active.ricoDead
@@ -416,18 +567,31 @@ GAME.missions = (function () {
       } },
       { kind: 'crew', at: marinaQuay, boss: function () { return active.ricoDead ? null : 'rico'; }, second: 'manny', men: 3, bossHp: 180,
         time: 200, say: 'Rico\'s making his stand on the marina.', obj: 'Rico and his crew, on the marina', lost: 'Rico got out on the tide.' },
-      { kind: 'scene', script: { id: 'hightide-end', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [
-        ['lola', 'So that\'s Rico Salazar. Gone on his own marina.'],
-        ['you', 'He should have taken the boat earlier.'],
-        ['lola', 'Both islands are ours, kid. Go and enjoy the view — you earned it.']] }] } }
-    ]
+      { kind: 'scene', script: { id: 'epilogue', shots: [
+        { set: null, lines: [['lola', 'It\'s done, kid. The Señora wants you at the Tide.']] },
+        { set: 'tide', cast: ['celeste', 'you'], lines: [
+          ['celeste', 'So that\'s Rico Salazar. Gone on his own marina.'],
+          ['celeste', 'I\'ve had people work for me since \'79. I trusted one of them, and look how that went.'],
+          ['celeste', 'So I\'m done with people working for me. That\'s the key to Villa Salazar. I want a partner.'],
+          ['you', 'Señora—'],
+          ['celeste', 'Celeste. Partners call me Celeste.'],
+          ['celeste', 'You never told me what you were running from.'],
+          ['you', 'Doesn\'t matter. I stopped.'],
+          ['celeste', 'Both islands are ours, kid. Go and enjoy the view — you earned it.']] }] } }
+    ],
+    // side work: the sting in the tail
+    race1: [{ kind: 'heavies', time: 150, say: 'The harbour boys don\'t lose quietly — a black sedan is coming for you.', obj: 'Wreck the sore losers', late: 'They lost you — and they\'ll tell it differently.' }],
+    race2: [{ kind: 'heat', stars: 2, say: 'Somebody downtown called it in.', lola: 'Cops at the finish — some suit lost his shirt on you. Lose them.', obj: 'Lose the cops' }],
+    courier0: [{ kind: 'heat', stars: 2, say: 'The last stop was being watched — the plates were hot.', obj: 'Lose the cops' }],
+    rampage2: [{ kind: 'heat', stars: 3, say: 'Uptown has the police on speed dial.', obj: 'Lose the cops' }],
+    boat1: [{ kind: 'heat', stars: 2, say: 'The coastguard is back — and this time they saw you.', obj: 'Lose the harbour patrol' }]
   };
   DEFS.forEach(function (d) { if (ACTS[d.id]) d.then = ACTS[d.id]; });
   // Rico has his say too, by pager, the first time a job of yours costs him
   var RICO = {
     rampage1: 'Those were MY warehouses for one night. Enjoy them while you can, kid.',
     hit0: 'My collector. You took my collector. I\'ll remember your face — I\'m very good with faces.',
-    race3: 'You like my hills? Come up them again. My boys will be waiting at the top.'
+    race3: 'Long way from home, aren\'t you, kid? Whatever you\'re running from — it was nicer than me.'
   };
 
   // Island mission anchors, resolved after the island registers. A race's
@@ -549,7 +713,9 @@ GAME.missions = (function () {
   var cpMarker = null;
   var resprayCooldown = 0;
 
-  var MARKER_COLORS = { race: 0xff8a3d, courier: 0x38e8ff, rampage: 0xff4fa3, takedown: 0xff3b3b };
+  // (a story job's ring is the story's gold, whatever kind of job it is: the
+  // one ring that moves the story on, picked out from the side work)
+  var MARKER_COLORS = { race: 0xff8a3d, courier: 0x38e8ff, rampage: 0xff4fa3, takedown: 0xff3b3b, story: 0xffc21a };
   var MARKER_HEX = {};
   Object.keys(MARKER_COLORS).forEach(function (k) { MARKER_HEX[k] = '#' + MARKER_COLORS[k].toString(16).padStart(6, '0'); });
   // The radar asks for the blips twenty times a second, so the list and its
@@ -565,7 +731,7 @@ GAME.missions = (function () {
     b.name = name || ''; b.done = !!done;
     blipList[blipN++] = b;
   }
-  var TYPE_LABEL = { race: 'STREET RACE', courier: 'COURIER RUN', rampage: 'RAMPAGE', takedown: 'TAKEDOWN' };
+  var TYPE_LABEL = { race: 'STREET RACE', courier: 'COURIER RUN', rampage: 'RAMPAGE', takedown: 'TAKEDOWN', story: 'STORY' };
   var BOAT_LABEL = { race: 'BOAT RACE', courier: 'SEA RUN' };
   function typeLabel(d) { return (d.boat && BOAT_LABEL[d.type]) || TYPE_LABEL[d.type]; }
   // the POI line's words for a marker (kind 1) or a respray door (kind 2),
@@ -609,7 +775,8 @@ GAME.missions = (function () {
   function reachableStarts() {
     for (var i = 0; i < DEFS.length; i++) {
       var d = DEFS[i];
-      if (!d.start || d.type === 'rampage' || d.boat) continue;
+      // (a story job is walked into, at the door it happens behind)
+      if (!d.start || d.type === 'rampage' || d.type === 'story' || d.boat) continue;
       var rp = GAME.city.nearestRoadPoint(d.start.x, d.start.z);
       var dx = d.start.x - rp.x, dz = d.start.z - rp.z, dl = Math.sqrt(dx * dx + dz * dz);
       if (dl <= KERB_LANE + 0.5) continue;
@@ -617,13 +784,28 @@ GAME.missions = (function () {
     }
   }
 
+  // the story's own jobs start where they happen (DEFS: `at`)
+  function placeStoryDefs() {
+    DEFS.forEach(function (d) {
+      if (!d.at || d.start) return;
+      var at = d.at === 'tide' ? PLACES.tideDoor()
+        : d.at === 'villa' ? PLACES.villaGate()
+          : d.at === 'gull' ? (function () { var g = gullFoot(), rp = GAME.city.nearestRoadPoint(g.x - 30, g.z), k = kerbWaitSpot(rp.x, rp.z); return { x: k[0], z: k[1] }; })()
+            : (function () { var H = GAME.heist, L = H ? H.LOCKUP : { x: -140, z: 206 }, rp = GAME.city.nearestRoadPoint(L.x, L.z); return { x: (L.x + rp.x) / 2, z: (L.z + rp.z) / 2 }; })();
+      d.start = { x: at.x, z: at.z };
+    });
+  }
+  function storyRing(d) { return !!(GAME.story && GAME.story.enabled && GAME.story.isStory(d.id)); }
+  function ringColor(d) { return storyRing(d) ? MARKER_COLORS.story : MARKER_COLORS[d.type]; }
+
   function init() {
     placeIslaDefs();
+    placeStoryDefs();
     reachableStarts();
     for (var i = 0; i < DEFS.length; i++) {
       var d = DEFS[i];
       if (d.isla && !d.start) continue;      // island never registered
-      var mesh = makeMarkerMesh(MARKER_COLORS[d.type], d.boat ? 3.4 : 2.2);
+      var mesh = makeMarkerMesh(ringColor(d), d.boat ? 3.4 : storyRing(d) ? 2.8 : 2.2);
       mesh.position.set(d.start.x, markerFloor(d, d.start.x, d.start.z) + 1.7, d.start.z);
       GAME.scene.add(mesh);
       markers.push({ def: d, mesh: mesh });
@@ -642,8 +824,13 @@ GAME.missions = (function () {
 
   function bestKey(d) { return d.id; }
 
-  // island work only shows up once the bridges are open
-  function defAvailable(d) { return !d.isla || (GAME.isla && GAME.isla.isOpen()); }
+  // island work only shows up once the bridges are open — and a ring is only
+  // out at all where the story has got to (story.js: the next story job, and
+  // the side work it has opened)
+  function defAvailable(d) {
+    if (d.isla && !(GAME.isla && GAME.isla.isOpen())) return false;
+    return !GAME.story || GAME.story.available(d);
+  }
 
   // a kerbside spot between minR and maxR of the origin. Verifies the result is
   // actually that far away — snapping to the road grid can pull a point much
@@ -833,13 +1020,22 @@ GAME.missions = (function () {
     }
     return null;
   }
+  // what the takedown is: the job's own, or the act's when it is a part of
+  // a story job (the last car out of the Neon Tide, Teo)
+  function tdDef() { return active.stage && active.stage.kind === 'takedown' ? active.stage.a : active.def; }
+  function tdAct() { return !!(active.stage && active.stage.kind === 'takedown'); }
   function spawnTarget(def) {
+    var onIsla = def.isla ? true : tdAct() ? !!(GAME.isla && GAME.isla.contains(GAME.focus().x, GAME.focus().z)) : false;
     for (var tries = 0; tries < 6; tries++) {
-      var rp = roadSpotOut(140, 230, !!def.isla);
+      // (one that was right there when it started is a street or two off)
+      var rp = def.near ? roadSpotOut(45, 80, onIsla) : roadSpotOut(140, 230, onIsla);
       if (!rp) return false;
       var car = GAME.vehicles.spawnCar(def.car, rp.x, rp.z, rp.heading,
-        { occupied: 'ai', ai: { mode: 'traffic', desired: 11, laneX: 0, laneZ: 0 }, mission: true, color: 0x14141a });
+        { occupied: 'ai', ai: { mode: 'traffic', desired: 11, laneX: 0, laneZ: 0 }, mission: true, color: def.color || 0x14141a });
       if (!car) continue;
+      // somebody we know at the wheel gets out as himself
+      var who = def.who && lookOf(def.who);
+      if (who) car.lastDriver = { shirt: who.shirt, pants: who.pants, skin: who.skin, hair: who.hair, hairCol: who.hairCol, temper: 1 };
       car.hp = car.spec.hp * def.armor;
       car.perp = true;
       // he sits on his locks (player.js asks rattled() instead of handing it over)
@@ -862,9 +1058,9 @@ GAME.missions = (function () {
   // F at his window. The handle does not give, and he does not sit there to
   // find out what you meant by it: he backs off you and goes.
   function rattled(car) {
-    if (!active || active.def.type !== 'takedown' || active.perp !== car) { GAME.hud.message('Locked.', 1.5); return; }
+    if (!active || (active.def.type !== 'takedown' && !tdAct()) || active.perp !== car) { GAME.hud.message('Locked.', 1.5); return; }
     GAME.audio.horn(car.pos.x, car.pos.z, false);
-    if (!active.fleeing) runFor(car, active.def);
+    if (!active.fleeing) runFor(car, tdDef());
     if (Math.abs(car.speed) < 3) { car.reverseT = 0.9; car.unstickT = 0; }
     GAME.hud.message(active.rattles++ ? 'Locked. Wreck it — or hurt it till he gives it up.'
       : 'Locked — he\'s not opening up for you. He\'s going!', 2.6);
@@ -878,7 +1074,7 @@ GAME.missions = (function () {
     GAME.peds.startFight(ped, { kind: 'player' }, 30);
   }
   function onFoot(ped) {
-    var d = active.def;
+    var d = tdDef();
     // Rico does not stand and fight in the street: he is out of the pickup
     // and away to the marina, where his boat and his men are (ACTS.hit2)
     if (d.flees && actsOn) {
@@ -892,9 +1088,22 @@ GAME.missions = (function () {
       return;
     }
     active.phase = 'foot'; active.foot = ped;
-    armUp(ped, d.foot || 50);
     active.timeLeft = Math.max(active.timeLeft, 45);
-    GAME.hud.message('He\'s out of it — and he\'s pulled a gun. Put him down.', 3);
+    var arm = function () {
+      if (!active || active.foot !== ped || ped.dead || ped.gone) return;
+      ped.mesh.visible = true;
+      armUp(ped, d.foot || 50);
+      GAME.hud.message('He\'s out of it — and he\'s pulled a gun. Put him down.', 3);
+    };
+    // somebody with something to say says it first, face to face
+    if (d.lastWords && !active.lastSaid && GAME.scenes) {
+      active.lastSaid = true;
+      ped.jobPed = true; ped.state = 'wait'; ped.speed = 0; ped.mesh.visible = false;
+      if (GAME.scenes.play(d.lastWords, function () { ped.jobPed = false; arm(); })) return;
+      ped.jobPed = false;
+      sceneOnPager(d.lastWords);
+    }
+    arm();
   }
   // whoever climbed out of this car (vehicles.js remembers which, by serial)
   function outOf(car) {
@@ -905,7 +1114,7 @@ GAME.missions = (function () {
   var TARGET_SPOT_R = 60, TARGET_SHOOT_R = 38, TARGET_GIVE_UP = 0.2, TARGET_LOST_R = 520;
   var FOOT_LOST_R = 150, HURT_SHOOTS = 0.7;
   function updateTakedown(dt, P) {
-    var d = active.def, p = active.perp;
+    var d = tdDef(), p = active.perp;
     active.timeLeft -= dt;
     if (active.phase === 'foot') { updateTargetOnFoot(dt, P); return; }
     if (active.phase === 'ledger' || active.phase === 'deliver') { updateLedger(dt, P); return; }
@@ -978,6 +1187,8 @@ GAME.missions = (function () {
   // The target is down. That is the job — unless he had something on him.
   function targetDown(x, z) {
     active.downAt = { x: x, z: z };
+    // (one that was a part of a story job: the job goes on to its next part)
+    if (tdAct()) { active.lastAt = active.downAt; nextAct(); return; }
     if (!active.def.ledger) { finish(true); return; }
     active.phase = 'ledger';
     active.foot = null;
@@ -1042,8 +1253,8 @@ GAME.missions = (function () {
     active.timeLeft = Math.max(active.timeLeft, 90);
     active.heavies = null; active.heavyT = 4;   // they are a few seconds behind the news
     GAME.audio.pickup();
-    GAME.hud.message('Got the ledger. Get it to Lola\'s lock-up on the harbour road.', 3.5);
-    lola('That\'s my book. Rico\'s boys will know you have it before you\'re round the corner — bring it to the lock-up, and don\'t stop for anybody.', 7);
+    GAME.hud.message('Got Rico\'s books. Get them to Lola\'s lock-up on the harbour road.', 3.5);
+    lola('That\'s Rico\'s book, and the Señora wants it. His boys will know you have it before you\'re round the corner — bring it to the lock-up, and don\'t stop for anybody.', 7);
     updateCp();
     GAME.hud.missionObjective(objectiveText());
   }
@@ -1257,9 +1468,9 @@ GAME.missions = (function () {
   // a part after the job's own, on the mission's title: so the second half
   // reads as the same job going on, not something new out of nowhere
   function partTitle() {
-    var n = 1;
+    var n = active.def.type === 'story' ? 0 : 1;
     for (var i = 0; i <= active.actIndex; i++) if (active.acts[i].kind !== 'scene') n++;
-    return active.def.name + '  ·  PART ' + n;
+    return n > 1 ? active.def.name + '  ·  PART ' + n : active.def.name;
   }
   function nextAct() {
     if (!active) return;
@@ -1290,6 +1501,17 @@ GAME.missions = (function () {
     } else if (a.kind === 'crew') {
       s.at = place(a.at);
       s.men = [];
+      if (a.sedan) parkedSedan(s.at);
+    } else if (a.kind === 'takedown') {
+      active.timeLeft = a.time || 150;
+      active.phase = 'car'; active.lastSaid = false;
+      if (!spawnTarget(a)) { finish(false, 'The target is nowhere to be found.'); return; }
+    } else if (a.kind === 'stake') {
+      s.at = place(a.at); s.held = 0;
+    } else if (a.kind === 'photo') {
+      s.at = place(a.at);
+      photoSpawn(s);
+      s.snap0 = GAME.photo ? GAME.photo.lastSnap : 0;
     } else if (a.kind === 'scene') {
       // nothing ticks under a scene, so it is done when it says so
       var go = function () { if (active && active.stage === s) nextAct(); };
@@ -1342,7 +1564,38 @@ GAME.missions = (function () {
   function endAct(s) {
     if (s.item && s.item.mesh) { GAME.scene.remove(s.item.mesh); disposeTree(s.item.mesh); s.item.mesh = null; }
     if (s.kind === 'deliver' || s.kind === 'heavies') releaseHeavies();
-    if (s.men) s.men.forEach(function (m) { if (m && !m.dead && !m.gone) { m.missionArmed = false; m.missionFoe = false; m.jobPed = false; } });
+    if (s.kind === 'takedown') { releaseTakedown(); active.perp = null; active.foot = null; active.phase = null; active.fleeing = false; }
+    if (s.men) s.men.forEach(function (m) {
+      if (!m || m.dead || m.gone) return;
+      m.missionArmed = false; m.missionFoe = false; m.jobPed = false;
+      if (s.kind === 'photo') { m.state = 'walk'; m.wpT = 0; }   // and off about their business
+    });
+  }
+  // a car they came in, parked by the kerb where they got out of it
+  function parkedSedan(at) {
+    var rp = GAME.city.nearestRoadPoint(at.x, at.z);
+    var h = rp.axis === 'net' ? rp.heading : rp.axis === 'z' ? 0 : Math.PI / 2;
+    var off = U.dist2(rp.x, rp.z, at.x, at.z) > 4 ? 0 : 3.2, sx = Math.cos(h) * off, sz = -Math.sin(h) * off;
+    // (nobody's, once they are out of it: the street tows it in its own time)
+    return GAME.vehicles.spawnCar('sedan', rp.x + sx, rp.z + sz, h, { color: 0x0e0e14 });
+  }
+  // the two people a picture is of, stood face to face where they meet
+  function photoSpawn(s) {
+    s.men = [];
+    (s.a.who || []).forEach(function (id, k) {
+      var r = GAME.resolveCircle(s.at.x + (k ? 0.85 : -0.85), s.at.z, 0.4);
+      var ped = GAME.peds.spawnPed(r.x, r.z, { look: lookOf(id) || THUG });
+      if (!ped) return;
+      ped.jobPed = true; ped.state = 'wait'; ped.speed = 0;
+      ped.heading = k ? -Math.PI / 2 : Math.PI / 2;
+      ped.mesh.rotation.y = ped.heading;
+      s.men.push(ped);
+    });
+  }
+  function midOf(men) {
+    var x = 0, z = 0, n = 0;
+    men.forEach(function (m) { if (!m.gone) { x += m.pos.x; z += m.pos.z; n++; } });
+    return n ? { x: x / n, z: z / n } : null;
   }
   function releaseHeavies() {
     var hv = active.heavies;
@@ -1399,6 +1652,8 @@ GAME.missions = (function () {
       s.men.push(ped);
     });
     s.spawned = true;
+    // (the ones who came to start something do not wait to be found)
+    if (a.hot) s.woke = true;
   }
   // where the traffic drives: within a lane's width either side of a road
   function onCarriageway(x, z) {
@@ -1414,6 +1669,8 @@ GAME.missions = (function () {
     var s = active.stage, a = s.a, f = GAME.focus();
     s.t += dt;
     if (s.kind === 'done' || s.kind === 'scene') return;
+    // (a takedown keeps its own clock, route and readout)
+    if (s.kind === 'takedown') { updateTakedown(dt, P); return; }
     if (a.time) {
       active.timeLeft -= dt;
       GAME.hud.missionTimer(active.timeLeft, true);
@@ -1440,6 +1697,33 @@ GAME.missions = (function () {
       if (heaviesBeaten()) { nextAct(); return; }
     } else if (s.kind === 'heat') {
       if (GAME.police.wanted === 0) { nextAct(); return; }
+    } else if (s.kind === 'stake') {
+      // in sight of the place, and staying there
+      var sr = a.r || 30;
+      s.near = U.dist2(f.x, f.z, s.at.x, s.at.z) < sr * sr && P.state === 'alive';
+      if (s.near) {
+        s.held += dt;
+        if (s.held >= (a.wait || 10)) { if (a.quiet) GAME.hud.message(a.quiet, 3.5); nextAct(); return; }
+      }
+    } else if (s.kind === 'photo') {
+      // both of them in one frame, from far enough off not to be seen
+      if (s.men.some(function (m) { return m.dead || m.hp <= 0; })) { finish(false, a.hurt || 'You were sent for a picture of them, not a body.'); return; }
+      var mid = midOf(s.men);
+      if (!mid) { finish(false, a.made || 'They\'re gone.'); return; }
+      var md0 = Math.sqrt(U.dist2(f.x, f.z, mid.x, mid.z));
+      if (md0 < (a.near || 12)) { finish(false, a.made || 'They saw you coming.'); return; }
+      var snap = GAME.photo ? GAME.photo.lastSnap : 0;
+      if (snap !== s.snap0) {
+        s.snap0 = snap;
+        var cp0 = GAME.cameraObj.position, cdist = Math.sqrt(U.dist2(cp0.x, cp0.z, mid.x, mid.z));
+        if (cdist > (a.max || 85)) GAME.hud.message('Too far — they\'re specks. Closer, but not close.', 2.8);
+        else if (!GAME.inPlainView(mid.x, GAME.city.groundY(mid.x, mid.z) + 0.4, mid.z)) GAME.hud.message('Missed them. Both of them, in the frame.', 2.8);
+        else {
+          GAME.hud.message(a.got || 'Got it — the envelope, going into his jacket.', 3.5);
+          nextAct();
+          return;
+        }
+      }
     } else if (s.kind === 'crew') {
       var d2 = Math.sqrt(U.dist2(f.x, f.z, s.at.x, s.at.z));
       if (!s.spawned && d2 < CREW_SPAWN_R) crewSpawn(s);
@@ -1483,6 +1767,11 @@ GAME.missions = (function () {
       if (s.woke) for (var k = 0; k < s.men.length; k++) if (!s.men[k].dead && !s.men[k].gone) return [s.men[k].pos.x, s.men[k].pos.z];
       return [s.at.x, s.at.z];
     }
+    if (s.kind === 'stake' || s.kind === 'photo') return [s.at.x, s.at.z];
+    if (s.kind === 'takedown') {
+      if (active.phase === 'foot') return active.foot && !active.foot.gone ? [active.foot.pos.x, active.foot.pos.z] : null;
+      return active.perp && !active.perp.gone ? [active.perp.pos.x, active.perp.pos.z] : null;
+    }
     return null;
   }
   function actText() {
@@ -1497,6 +1786,18 @@ GAME.missions = (function () {
     if (s.kind === 'heavies') return (a.obj || 'Deal with Rico\'s men') + m;
     if (s.kind === 'heat') return (a.obj || 'Lose the heat') + '  ·  ' + GAME.police.wanted + '★';
     if (s.kind === 'crew') return (a.obj || 'Take them down') + (s.spawned ? '  ·  ' + (s.left === undefined ? s.men.length : s.left) + ' left' : '') + m;
+    if (s.kind === 'stake') return (a.obj || 'Watch the place') + (s.near ? '  ·  watching ' + Math.max(0, Math.ceil((a.wait || 10) - s.held)) + ' s' : m);
+    if (s.kind === 'photo') {
+      var pk = GAME.isTouch ? '📷' : GAME.controls ? GAME.controls.label('KeyC') : 'C';
+      return (a.obj || 'Take the picture') + ' (' + pk + ')' + m + '  ·  stay back';
+    }
+    if (s.kind === 'takedown') {
+      if (active.phase === 'foot') return 'Put him down' + m;
+      var tg = active.perp;
+      if (!tg) return a.obj || 'Find the target';
+      var arm = Math.max(0, Math.round(100 * (tg.hp - active.maxHp * TARGET_GIVE_UP) / (active.maxHp * (1 - TARGET_GIVE_UP))));
+      return (a.obj || 'Stop the target') + m + '  ·  ' + arm + '% left in it';
+    }
     return '';
   }
 
@@ -2213,7 +2514,17 @@ GAME.missions = (function () {
     start(def);
   }
 
-  function start(def, briefed) {
+  // A story job you have passed, played again from Lola's menu for the time:
+  // nothing in the town changes, it pays nothing, and the best is kept.
+  function replay(id) {
+    var d = DEFS.filter(function (x) { return x.id === id; })[0], P = GAME.player;
+    if (!d || !d.start || active || GAME.onJob() || !storyRing(d) || !GAME.story.passed(id)) return false;
+    if (d.isla && !(GAME.isla && GAME.isla.isOpen())) return false;
+    if (GAME.police.wanted > 0) { GAME.hud.message('Lose the stars first — nobody starts a run with the heat on you.', 2.5); return false; }
+    relaunch({ def: d, carType: P.inCar && P.car && !P.car.spec.heli && !P.car.spec.plane ? P.car.type : null, replay: true });
+    return !!active;
+  }
+  function start(def, briefed, isReplay) {
     var P = GAME.player;
     GAME.track('mission-started-' + def.type);
     retry = null;
@@ -2223,7 +2534,8 @@ GAME.missions = (function () {
       carType: P.inCar && P.car && !P.car.spec.heli && !P.car.spec.plane ? P.car.type : null,
       timeLeft: def.time || 0, racers: [], state: 'fade', countdown: 3,
       // a fresh set of drops every time you take the run
-      stops: def.type === 'courier' ? rollCourierStops(def) : null
+      stops: def.type === 'courier' ? rollCourierStops(def) : null,
+      replay: !!isReplay
     };
     // races and couriers line you up on the first objective — but the
     // about-face happens behind a fade to black, because watching your own
@@ -2231,6 +2543,19 @@ GAME.missions = (function () {
     // everyone waits out the countdown; nothing starts until GO. The blackout
     // runs on game time, not a timer: pausing holds it, and a throttled tab
     // can't leave a mission stranded half-started.
+    // A story job of its own is nothing but its acts, one after another,
+    // from the moment you walk into the ring: no blackout, no countdown.
+    if (def.type === 'story') {
+      active.state = 'run';
+      active.acts = def.then || []; active.actIndex = -1; active.stage = null;
+      active.lastAt = { x: def.start.x, z: def.start.z };
+      setMarkersVisible(false);
+      GAME.hud.missionStart(def.name, '');
+      GAME.audio.pickup();
+      if (LOLA[def.id] && !briefed) lola(LOLA[def.id][0]);
+      nextAct();
+      return;
+    }
     var first = def.type === 'race' ? def.cps[0] : active.stops ? active.stops[0] : null;
     function arm() {
       if (def.type === 'race' && (!P.inCar || !P.car)) {
@@ -2360,9 +2685,9 @@ GAME.missions = (function () {
       var pt = currentCp(), pf = GAME.focus();
       var pm = pt ? Math.round(Math.sqrt(U.dist2(pf.x, pf.z, pt[0], pt[1]))) : 0;
       if (active.phase === 'foot') return 'Put him down  ·  ' + pm + ' m';
-      if (active.phase === 'ledger') return 'Take the ledger off him  ·  ' + pm + ' m';
+      if (active.phase === 'ledger') return 'Take Rico\'s books off him  ·  ' + pm + ' m';
       var hv = active.heavies, chased = hv && !hv.out ? !hv.car.dead : hv && hv.men.some(function (m) { return !m.dead && !m.gone; });
-      return 'The ledger to Lola\'s lock-up  ·  ' + pm + ' m' + (chased ? '  ·  Rico\'s men on you' : '');
+      return 'Rico\'s books to Lola\'s lock-up  ·  ' + pm + ' m' + (chased ? '  ·  Rico\'s men on you' : '');
     }
     if (d.type === 'takedown') {
       var tg = active.perp, tf = GAME.focus();
@@ -2422,17 +2747,25 @@ GAME.missions = (function () {
     if (win && hasActs(d) && !active.stage) { beginActs(); return; }
     if (GAME.guide) GAME.guide.finished(d, win, reason === ABANDONED);
     if (d.id === 'icecream') clearIceServed();   // the wasted/failed path skips endJob
-    var reward = active.reward || d.reward || 0;
+    // (a replay of a story job pays in best times, not money)
+    var reward = active.replay ? 0 : active.reward || d.reward || 0;
     if (win) {
       var value = d.type === 'rampage' ? Math.floor(active.score) : Math.round((active.wonT !== undefined ? active.wonT : active.t) * 10) / 10;
       var bests = GAME.bests || (GAME.bests = {});
       var prev = bests[bestKey(d)];
       var isBest = d.type === 'rampage' ? (!prev || value > prev) : (!prev || value < prev);
       if (isBest) bests[bestKey(d)] = value;
+      // a story job moves the story on (story.js): its ring is gone, the
+      // next one is called, and whatever it changes in the town follows
+      var story = storyRing(d), moved = story && GAME.story.advance(d.id);
       // Rico's last ride makes the papers (herald.js — the once-only story)
-      if (d.id === 'hit2' && prev === undefined && GAME.herald) GAME.herald.front('rico');
+      if (d.id === 'hit2' && prev === undefined && !active.replay && GAME.herald) GAME.herald.front('rico');
+      // and the Señora's key is the end of the story: Rico's villa is yours
+      if (d.id === 'hit2' && moved && GAME.shops && GAME.shops.deed && GAME.shops.deed('salazar')) {
+        GAME.hud.message('VILLA SALAZAR is yours — the key to Rico\'s house in Las Colinas. Step on the mat at the portico to go in.', 6);
+      }
       GAME.addCash(reward);
-      // finishing enough work is what opens the channel
+      // the story getting far enough is what opens the channel
       var opened = GAME.isla && GAME.isla.checkUnlock();
       GAME.audio.sting('win');
       GAME.haptics.win();
@@ -2450,12 +2783,6 @@ GAME.missions = (function () {
       if (cooled) GAME.police.setWanted(RAMPAGE_HEAT_LEFT);
       GAME.hud.message(head + reward + (isBest ? '  ·  NEW BEST!' : '') +
         (cooled ? '  ·  your people cooled it down to two stars' : ''), 4.5);
-      // what it counts toward, while the channel is still shut — said only on
-      // the title and pause screens before, never in play
-      if (!d.job && !opened && GAME.isla && !GAME.isla.isOpen()) {
-        var up = GAME.isla.unlockProgress();
-        GAME.hud.message(up.done + ' of ' + up.need + ' missions toward the bridges to Isla Verde', 4.5);
-      }
       GAME.track('mission-completed-' + d.type);
       // a finished run is worth showing off — the card carries the numbers
       var cardStats = [{ label: 'Reward', value: '$' + reward }];
@@ -2470,19 +2797,19 @@ GAME.missions = (function () {
       if (isBest) cardStats.push({ label: 'Result', value: 'NEW BEST' });
       // Lola's word on it, the first time — and the next chapter when the
       // bridges open, or the last when there is no work of hers left
-      if (prev === undefined && LOLA[d.id]) lola(LOLA[d.id][1]);
-      if (prev === undefined && RICO[d.id]) rico(RICO[d.id], 7);
-      if (opened) lola('The bridges east are open. Isla Verde is waiting for you — and so is Rico. Find my rings over there.', 7);
-      else if (prev === undefined && !d.job && namedDone() === DEFS.length) {
-        lola('That\'s every job I had. The town is yours to enjoy — and somebody told me about tapes hidden all over it…', 8);
+      if (prev === undefined && LOLA[d.id] && !opened && !active.replay) lola(LOLA[d.id][1]);
+      if (prev === undefined && RICO[d.id] && !active.replay) rico(RICO[d.id], 7);
+      if (opened) lola('The barriers are up — the bridges east are open. Isla Verde is across the water, and so is the rest of Rico.', 7);
+      else if (moved && GAME.story.complete) {
+        lola('That was the last of it, kid. The town is yours — and somebody told me about tapes hidden all over it…', 8);
       }
       if (opened) return cleanup();     // the bridges card takes the screen
       GAME.share.show({
         slug: d.id,
-        eyebrow: typeLabel(d) || 'COSTA ROSA · 1986',
-        title: d.type === 'race' ? 'RACE WON' : 'MISSION PASSED',
+        eyebrow: story ? (active.replay ? 'STORY REPLAY · ' : 'STORY · ') + 'ACT ' + ['I', 'II', 'III'][GAME.story.actOf(d.id)] + ' · ' + GAME.story.actName(d.id) : typeLabel(d) || 'COSTA ROSA · 1986',
+        title: d.type === 'race' && !story ? 'RACE WON' : 'MISSION PASSED',
         subtitle: d.name,
-        accent: d.type === 'race' ? '#ff8a3d' : d.type === 'rampage' ? '#ff4fa3' : d.type === 'takedown' ? '#ff3b3b' : '#38e8ff',
+        accent: story ? '#ffc21a' : d.type === 'race' ? '#ff8a3d' : d.type === 'rampage' ? '#ff4fa3' : d.type === 'takedown' ? '#ff3b3b' : '#38e8ff',
         stats: cardStats
       });
     } else {
@@ -2497,7 +2824,7 @@ GAME.missions = (function () {
       }
       // a death or an arrest offers it once you are back on your feet
       var down = GAME.player.state !== 'alive';
-      if (!d.job) retry = { def: d, carType: active.carType, until: GAME.time + RETRY_WINDOW, waitRespawn: down };
+      if (!d.job) retry = { def: d, carType: active.carType, until: GAME.time + RETRY_WINDOW, waitRespawn: down, replay: active.replay };
       GAME.hud.message((quit ? 'MISSION ABANDONED' : 'MISSION FAILED — ' + reason) + tail + (retry && !down ? '  ·  ' + retryHint() : ''), 4);
     }
     cleanup();
@@ -2523,7 +2850,7 @@ GAME.missions = (function () {
       retry.until = GAME.time + RETRY_WINDOW;
       GAME.hud.message(retryHint() + ': ' + retry.def.name, 4);
     }
-    if (GAME.time > retry.until || !defAvailable(retry.def)) { retry = null; return false; }
+    if (GAME.time > retry.until || (!defAvailable(retry.def) && !retry.replay)) { retry = null; return false; }
     if (GAME.keyPressed('KeyY') || GAME.input.touch.retry) {
       GAME.input.touch.retry = false;
       if (hot) {
@@ -2554,7 +2881,7 @@ GAME.missions = (function () {
       P.pos.set(d.start.x, GAME.city.groundY(d.start.x, d.start.z), d.start.z);
       P.velY = 0; P.airborne = false;
     }
-    start(d);
+    start(d, false, !!r.replay);
     // a run with no first objective to turn you toward arms at once, with no
     // blackout of its own to lift
     if (active && active.state !== 'fade') GAME.hud.fadeSet(0);
@@ -2616,7 +2943,7 @@ GAME.missions = (function () {
   var ABANDON_CONFIRM = 3, ABANDONED = 'abandoned', abandonAsk = 0;
   function abandon() {
     abandonAsk = 0;
-    if (!active) return (GAME.strangers && GAME.strangers.abandon()) || (GAME.heist ? GAME.heist.abandon() : false);
+    if (!active) return (GAME.strangers && GAME.strangers.abandon()) || (GAME.heist && GAME.heist.abandon()) || (GAME.prologue ? GAME.prologue.abandon() : false);
     GAME.track('mission-abandoned');
     if (active.def.job) endJob('clocked off');
     else finish(false, ABANDONED);
@@ -2757,6 +3084,8 @@ GAME.missions = (function () {
   function storyIntro(dt, P) {
     if (!GAME.started || P.state !== 'alive' || active) return;
     if (GAME.prefs && GAME.prefs.storyIntro) return;
+    // a brand new story starts on the plane in (prologue.js), not here
+    if (GAME.prologue && GAME.prologue.pending) return;
     introT += dt;
     if (introT < 3) return;
     GAME.prefs = GAME.prefs || {};
@@ -2764,7 +3093,8 @@ GAME.missions = (function () {
     GAME.save();
     // a brand new save: she offers to show you around instead (guide.js)
     if (GAME.guide && GAME.guide.offer()) return;
-    lola('Welcome to Costa Rosa, kid. I\'m Lola — I run the strip. You need work, I have work: the rings on your map are mine. Start with a race, and win it.', 9);
+    lola('Lola here — I run the Señora\'s phones. You need work, she has work: the rings on your map are hers. ' +
+      (GAME.story && GAME.story.enabled ? 'The gold one is what she wants next.' : 'Start with a race, and win it.'), 9);
   }
 
   function update(dt) {
@@ -3118,16 +3448,29 @@ GAME.missions = (function () {
   // fight belongs), and a million dollars, once. It used to pin your cash at $9,999,999 for good,
   // which ended the economy: nothing cost anything again, and every payout
   // after that was a number that changed nothing.
+  // the marked jobs as the tally has them: a story job done is done whether
+  // or not it left a time on file (an old save's story walked past it), and
+  // the story's new jobs are not on a board that is playing the old one
+  function counted(d) { return !(d.isNew && GAME.story && !GAME.story.enabled); }
+  function defDone(d) {
+    return (GAME.bests || {})[d.id] !== undefined || (storyRing(d) && GAME.story.passed(d.id));
+  }
   function namedDone() {
-    var b = GAME.bests || {}, n = 0;
-    for (var i = 0; i < DEFS.length; i++) if (b[DEFS[i].id] !== undefined) n++;
+    var n = 0;
+    for (var i = 0; i < DEFS.length; i++) if (counted(DEFS[i]) && defDone(DEFS[i])) n++;
+    return n;
+  }
+  function namedTotal() {
+    var n = 0;
+    for (var i = 0; i < DEFS.length; i++) if (counted(DEFS[i])) n++;
     return n;
   }
   // a hundred per cent: every marked job, every jump on both islands, every
   // lost tape
   function completionDone() {
     var S = GAME.stunts, T = GAME.tapes;
-    return namedDone() >= DEFS.length && !!(S && S.complete && S.islaComplete) && !!(!T || T.complete);
+    return namedDone() >= namedTotal() && (!GAME.story || !GAME.story.enabled || GAME.story.complete) &&
+      !!(S && S.complete && S.islaComplete) && !!(!T || T.complete);
   }
   var COMPLETION_BONUS = 1000000;
   function applyComplete() {
@@ -3219,6 +3562,15 @@ GAME.missions = (function () {
   return {
     DEFS: DEFS,
     checkCompletion: checkCompletion,
+    // the tally of marked jobs, for the pause screen and Lola
+    get named() { return { done: namedDone(), total: namedTotal() }; },
+    replay: replay,
+    // the story jobs that can be played again (lola.js): passed, and on a ring
+    replays: function () {
+      return DEFS.filter(function (d) { return storyRing(d) && d.start && GAME.story.passed(d.id) && (!d.isla || (GAME.isla && GAME.isla.isOpen())); })
+        .sort(function (a, b) { return GAME.story.index(a.id) - GAME.story.index(b.id); });   // in the order they were played
+    },
+    isDone: defDone,
     get acts() { return actsOn; },
     set acts(v) { actsOn = !!v; },
     // headless: which act a story job is on, and what it is
@@ -3242,7 +3594,7 @@ GAME.missions = (function () {
     objectiveText: objectiveText,
     getRoutePoints: function () {
       // (a stranger's favour has its own way there: strangers.js)
-      if (!active) return (GAME.strangers && GAME.strangers.route()) || (GAME.heist ? GAME.heist.route() : null);
+      if (!active) return (GAME.strangers && GAME.strangers.route()) || (GAME.heist && GAME.heist.route()) || (GAME.prologue ? GAME.prologue.route() : null);
       if (active.state === 'fade' || active.state === 'countdown') return null;
       if (active.stage) return active.courierRoute || null;
       if (active.def.type === 'race') return active.raceRoute || active.def.cps.slice(active.cpIndex);
@@ -3251,7 +3603,7 @@ GAME.missions = (function () {
     },
     // the immediate target marker (checkpoint / stop / pickup / drop-off)
     getObjectivePoint: function () {
-      if (!active) return (GAME.strangers && GAME.strangers.target()) || (GAME.heist ? GAME.heist.target() : null);
+      if (!active) return (GAME.strangers && GAME.strangers.target()) || (GAME.heist && GAME.heist.target()) || (GAME.prologue ? GAME.prologue.target() : null);
       if (active.state === 'fade' || active.state === 'countdown') return null;
       return currentCp();
     },
@@ -3267,8 +3619,8 @@ GAME.missions = (function () {
         for (var i = 0; i < markers.length && !GAME.onJob(); i++) {
           var d = markers[i].def;
           if (!defAvailable(d)) continue;
-          var kind = d.type === 'race' ? 'race' : d.type === 'courier' ? 'courier' : d.type === 'takedown' ? 'takedown' : 'rampage';
-          putBlip(d.start.x, d.start.z, MARKER_HEX[d.type], 4, kind, d.name, (GAME.bests || {})[d.id] !== undefined);
+          var kind = storyRing(d) ? 'story' : d.type === 'race' ? 'race' : d.type === 'courier' ? 'courier' : d.type === 'takedown' ? 'takedown' : 'rampage';
+          putBlip(d.start.x, d.start.z, kind === 'story' ? MARKER_HEX.story : MARKER_HEX[d.type], kind === 'story' ? 5.5 : 4, kind, d.name, (GAME.bests || {})[d.id] !== undefined);
         }
       } else {
         // every waiting fare/patient shows on the map, not just the nearest

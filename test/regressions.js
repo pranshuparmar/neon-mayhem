@@ -531,6 +531,12 @@ function withTimeout(p, ms) {
     // three seconds in. Every group below measures the game as it was
     // before she offered; group 5q asks it for itself.
     GAME.prefs.guide = 'done';
+    // And the jobs as they were before the story was a chain (story.js): every
+    // ring out from the start, in any order, as often as you like, and the
+    // bridges opened by four of them or every jump. Every group below plays
+    // and measures the jobs that way; the story group turns the chain on for
+    // itself. (With it off, nobody is on a plane in either: prologue.js.)
+    GAME.story.enabled = false;
     // And the bay empty: the leisure fleet (sealife.js) puts boats out
     // wherever there is sea near you, and the groups on the water measure
     // races, swims and moorings as they were before anybody else was out
@@ -1697,6 +1703,7 @@ function withTimeout(p, ms) {
   }, null, { timeout: 90000 });
   var hybrid = await hpage.evaluate(function () {
     GAME.prefs.guide = 'done';   // her welcome answered, as on the main page
+    GAME.story.enabled = false;   // and the jobs as they were, no plane in
     if (GAME.strangers) GAME.strangers.enabled = false;   // and the strangers stood down, as there
     if (GAME.heist) GAME.heist.enabled = false;
     if (GAME.scenes) GAME.scenes.enabled = false;   // and the scenes off
@@ -3548,8 +3555,9 @@ function withTimeout(p, ms) {
     if (P.inCar) GAME.exitCar();
     // every vehicle job's ring within reach of a car in the lane
     r.far = GAME.missions.DEFS.filter(function (d) {
-      // (a job run on the water starts on the water)
-      if (!d.start || d.type === 'rampage' || d.boat) return false;
+      // (a job run on the water starts on the water, and a story job of its
+      // own is walked into at the door it happens behind: story.js)
+      if (!d.start || d.type === 'rampage' || d.type === 'story' || d.boat) return false;
       var rp = C.nearestRoadPoint(d.start.x, d.start.z);
       return Math.hypot(rp.x - d.start.x, rp.z - d.start.z) > 3.6;
     }).map(function (d) { return d.id; });
@@ -3674,7 +3682,8 @@ function withTimeout(p, ms) {
     while (sd.stage < 2 && knocks < 40) { V.damageCar(sd, 20, 'wall'); knocks++; }
     r.knocks = knocks;
     V.removeCar(sd);
-    r.targets = M.DEFS.filter(function (d) { return d.type === 'takedown'; }).map(function (d) {
+    // (the three that were tuned: LEFTOVERS, after the story, is a job of its own)
+    r.targets = M.DEFS.filter(function (d) { return d.type === 'takedown' && /^hit[012]$/.test(d.id); }).map(function (d) {
       return Math.round(V.TYPES[d.car].hp * d.armor);
     });
 
@@ -11635,6 +11644,7 @@ function withTimeout(p, ms) {
   });
   var stick = await tpage.evaluate(function () {
     GAME.prefs.guide = 'done';   // her welcome answered, as on the main page
+    GAME.story.enabled = false;   // and the jobs as they were, no plane in
     if (GAME.strangers) GAME.strangers.enabled = false;   // and the strangers stood down, as there
     if (GAME.heist) GAME.heist.enabled = false;
     if (GAME.scenes) GAME.scenes.enabled = false;   // and the scenes off
@@ -12483,8 +12493,8 @@ function withTimeout(p, ms) {
     if (M.active) M.failActive('test');
     if (GAME.share && GAME.share.hide) GAME.share.hide();
     var bests = GAME.bests || (GAME.bests = {});
-    var keep0 = bests.rampage0, keep2 = bests.rampage2;
-    delete bests.rampage0; delete bests.rampage2;
+    var keep0 = bests.rampage0, keep2 = bests.rampage1;
+    delete bests.rampage0; delete bests.rampage1;
     for (var w = 0; w < 40 && GAME.hud.pagerText; w++) GAME.test.fastForward(0.5);
     var def = M.DEFS.filter(function (d) { return d.id === 'rampage0'; })[0];
     function walkIn(d) {
@@ -12542,8 +12552,9 @@ function withTimeout(p, ms) {
     r.retryNoScene = S.played === played1 && !S.active;
     if (M.active) M.failActive('test');
     GAME.test.fastForward(0.3);
-    // Esc cuts it short, and the job still starts
-    var def2 = M.DEFS.filter(function (d) { return d.id === 'rampage2'; })[0];
+    // Esc cuts it short, and the job still starts (HARBOUR HAVOC: side work
+    // like UPTOWN HAVOC has a pager line and no scene now)
+    var def2 = M.DEFS.filter(function (d) { return d.id === 'rampage1'; })[0];
     GAME.test.teleport(def.start.x + 30, def.start.z);
     GAME.test.fastForward(0.5);
     walkIn(def2);
@@ -12552,12 +12563,12 @@ function withTimeout(p, ms) {
     GAME.onKeyDown('Escape');
     r.skipped = !S.active;
     GAME.test.fastForward(0.2);
-    r.skipStarts = !!(M.active && M.active.def.id === 'rampage2');
+    r.skipStarts = !!(M.active && M.active.def.id === 'rampage1');
     r.notPaused = !GAME.paused;
     if (M.active) M.failActive('test');
     GAME.test.fastForward(0.2);
     // a job you have passed goes straight in
-    bests.rampage2 = 1000;
+    bests.rampage1 = 1000;
     var played2 = S.played;
     GAME.test.teleport(def.start.x + 30, def.start.z);
     GAME.test.fastForward(0.5);
@@ -12567,7 +12578,7 @@ function withTimeout(p, ms) {
     GAME.test.fastForward(0.2);
     S.enabled = false;
     if (keep0 === undefined) delete bests.rampage0; else bests.rampage0 = keep0;
-    if (keep2 === undefined) delete bests.rampage2; else bests.rampage2 = keep2;
+    if (keep2 === undefined) delete bests.rampage1; else bests.rampage1 = keep2;
     if (GAME.share && GAME.share.hide) GAME.share.hide();
     GAME.test.teleport(def.start.x + 40, def.start.z);
     GAME.test.fastForward(0.5);
@@ -14458,7 +14469,7 @@ function withTimeout(p, ms) {
   check('briefing: who she is, 1986, Isla Verde, Rico and his colours, the law — and to ask again',
     wb.told && wb.told.lola && wb.told.year && !wb.told.hoods && wb.told.island && wb.told.gangs && wb.told.law && wb.told.askAgain, JSON.stringify(wb.told));
   check('briefing: TELL ME ABOUT COSTA ROSA has it all to read, part by part, and it follows the story',
-    wb.menu && wb.parts === 6 && wb.gangs && wb.back && wb.after, JSON.stringify(wb));
+    wb.menu && wb.parts === 7 && wb.gangs && wb.back && wb.after, JSON.stringify(wb));
 
   // ---------- 42: the rest of the cheats, and two more skies ----------
   // Nineteen more codes for the CHEATS box. Most of them switch a way the
@@ -15740,6 +15751,188 @@ function withTimeout(p, ms) {
   });
   check('getaway: it does not pull over for the cruiser on its tail — it runs, and the cruiser stays behind it',
     gy.on && !gy.yielded && gy.top > 15 && !gy.copAhead && gy.chasing, JSON.stringify(gy));
+
+  // ---------- 55: the story is a chain ----------
+  // Every ring was out from the first minute, in any order, as often as you
+  // liked: four of anything (or every stunt jump) opened the bridges, and
+  // HIGH TIDE — Rico's last stand — could be the first real job you took,
+  // and the tenth time he died. The story is a chain now (story.js): a new
+  // game opens on the plane in with Teo (prologue.js), one gold ring is out
+  // at a time, each is played once, the bridges open with it and only with
+  // it, and the side work opens as it goes. Every group above plays the jobs
+  // as they were; this one turns the chain on.
+  var st = await page.evaluate(function () {
+    var r = {}, P = GAME.player, M = GAME.missions, Sy = GAME.story, I = GAME.isla, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = window.__storyKeep = { prefs: JSON.stringify(GAME.prefs), bests: JSON.stringify(GAME.bests || {}), cash: P.cash, open: I.isOpen(),
+      sc: GAME.scenes.enabled, acts: M.acts, heist: GAME.heist.enabled, guide: GAME.prefs.guide };
+    var spawned = keep.spawned = [];
+    function named() { return M.getBlips().filter(function (b) { return b.name; }).map(function (b) { return b.name + (b.kind === 'story' ? '*' : ''); }); }
+    function out(id) { var d = M.DEFS.filter(function (x) { return x.id === id; })[0]; return named().some(function (n) { return n.replace('*', '') === d.name; }); }
+    function def(id) { return M.DEFS.filter(function (x) { return x.id === id; })[0]; }
+    // a story job played through, each part of it done the quick way
+    function play(id) {
+      var d = def(id), log = [], g = 0;
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.test.teleport(d.start.x, d.start.z); ff(0.5);
+      if (!M.active && d.type === 'takedown') { var c0 = GAME.test.spawnCar('sedan', d.start.x, d.start.z); spawned.push(c0); ff(0.1); GAME.test.enterNearestCar(c0); ff(1.5); }
+      for (var w = 0; w < 120 && M.active && M.active.state !== 'run'; w++) ff(1 / 30);
+      while (M.active && g++ < 300) {
+        var a = M.active, s = a.stage;
+        P.health = 100;
+        if (!s) {
+          // (a takedown's own part, with the acts off)
+          if (a.phase === 'foot' && a.foot) { GAME.peds.kill(a.foot, 'test', true); ff(0.3); continue; }
+          if (a.perp && !a.perp.dead) { GAME.test.teleport(a.perp.pos.x + 12, a.perp.pos.z + 12); ff(0.1); a.perp.hp = 1; }
+          ff(0.3); continue;
+        }
+        if (log[log.length - 1] !== s.kind) log.push(s.kind);
+        if (s.kind === 'crew') {
+          if (!s.spawned) { GAME.test.teleport(s.at.x + 20, s.at.z); ff(0.3); continue; }
+          s.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m, 'test', true); });
+        } else if (s.kind === 'takedown') {
+          if (a.phase === 'foot' && a.foot) GAME.peds.kill(a.foot, 'test', true);
+          else if (a.perp && !a.perp.dead) { GAME.test.teleport(a.perp.pos.x + 12, a.perp.pos.z + 12); ff(0.1); a.perp.hp = 1; }
+        } else if (s.kind === 'heavies' || (s.kind === 'deliver' && a.heavies)) {
+          var hv = a.heavies;
+          if (hv && !hv.out) { hv.car.hp = 1; GAME.test.teleport(hv.car.pos.x + 10, hv.car.pos.z + 10); }
+          else if (hv) hv.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m, 'test', true); });
+          if (s.kind === 'deliver' && (!hv || hv.out)) GAME.test.teleport(s.to.x, s.to.z);
+        } else if (s.kind === 'deliver') GAME.test.teleport(s.to.x, s.to.z);
+        else if (s.kind === 'grab') GAME.test.teleport(s.item.x, s.item.z);
+        else if (s.kind === 'heat') GAME.police.clearWanted();
+        else if (s.kind === 'stake') { GAME.test.teleport(s.at.x + 5, s.at.z); ff((s.a.wait || 10) + 0.5); }
+        else if (s.kind === 'photo') {
+          var mx = (s.men[0].pos.x + s.men[1].pos.x) / 2, mz = (s.men[0].pos.z + s.men[1].pos.z) / 2;
+          GAME.test.teleport(mx - 30, mz); ff(0.2);
+          GAME.cam.yaw = Math.atan2(30, 0); P.heading = GAME.cam.yaw; ff(0.5);
+          GAME.photo.snap();
+        }
+        ff(0.4);
+      }
+      return log;   // (the cuts between parts go by on the pager: the scenes are off)
+    }
+    window.__storyPlay = play;
+    try {
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.prefs.guide = 'done';
+      Sy.enabled = true;
+      // --- a brand new story starts on the plane in, beside Teo
+      GAME.bests = {}; delete GAME.prefs.story; delete GAME.prefs.storyIntro; delete GAME.prefs.heist;
+      I.syncUnlock();
+      r.fresh = { next: Sy.next(), legacy: Sy.legacy, shut: !I.isOpen() };
+      ff(1);
+      var ap = GAME.prologue.apron(), car = GAME.prologue.car;
+      r.plane = { phase: GAME.prologue.phase, car: !!car && car.type === 'sports', atAirport: Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z) < 8, noRings: named().length === 0 };
+      // in his car, he gets in; at the club, the Señora, and the first ring
+      if (car) { GAME.test.enterNearestCar(car); ff(3); }
+      r.aboard = GAME.prologue.aboard;
+      var door = GAME.prologue.door();
+      if (car) { car.pos.set(door.x - 9, GAME.city.groundY(door.x - 9, door.z), door.z); car.speed = 0; }
+      ff(2);
+      r.met = { next: Sy.next(), done: !GAME.prologue.pending, intro: !!GAME.prefs.storyIntro };
+      // --- one ring out: the story's next, in gold
+      r.first = named();
+      // --- the bridges: four jobs and every jump do not open them any more
+      GAME.bests = { race0: 1, race1: 1, race2: 1, courier0: 1 };
+      GAME.prefs.stunts = { found: {}, rewarded: true, v: 2 };
+      I.syncUnlock();
+      r.jumpsShut = !I.isOpen();
+      Sy.step = 'villa';   // past FRIENDS IN HIGH PLACES
+      I.syncUnlock();
+      r.storyOpens = I.isOpen();
+      // --- with them open, HIGH TIDE is not the island's first job
+      Sy.step = 'race3'; GAME.bests = {};
+      r.island = { climb: out('race3'), tide: out('hit2'), score: GAME.heist.offered() };
+      Sy.step = 'heist'; r.island.scoreLater = GAME.heist.offered();
+      // --- side work opens with the story, and a story ring once passed is gone
+      Sy.step = 'race0';
+      r.side = { shut: !out('race2') };
+      Sy.step = 'rampage0';
+      r.side.open = out('race2') && !out('race0');
+      // --- an old save walks into the chain where its record leaves off
+      GAME.bests = { race0: 1, courier2: 1, rampage0: 1, hit1: 1 }; delete GAME.prefs.story; GAME.prefs.stunts = { found: {} };
+      I.syncUnlock();
+      r.old = { next: Sy.next(), legacy: Sy.legacy, open: I.isOpen() };
+      Sy.step = 'hit0'; Sy.advance('hit0');
+      r.old.skipsDone = Sy.next() === 'vega';
+      GAME.bests = { hit2: 1 }; delete GAME.prefs.story;
+      r.old.ricoGone = Sy.complete && !out('hit2');
+      // --- THE NEON TIDE: a job of parts — the door held twice, the last car
+      // stopped — and Rico's price on you after it
+      delete GAME.prefs.story; GAME.bests = {}; Sy.step = 'tide';
+      M.acts = true;
+      r.tide = { parts: play('tide'), next: Sy.next(), hostile: GAME.gangs.hostile ? GAME.gangs.hostile() : null };
+    } catch (e) { r.error = String(e); }
+    return r;
+  });
+  // (a picture is taken when the next frame is drawn: let one be, so the
+  // camera is not still holding an earlier group's)
+  await page.waitForFunction(function () { return !GAME.photo.pending; }, null, { timeout: 10000 }).catch(function () {});
+  var st2 = await page.evaluate(function () {
+    var r = {}, P = GAME.player, M = GAME.missions, Sy = GAME.story, I = GAME.isla, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = window.__storyKeep, spawned = keep.spawned, play = window.__storyPlay;
+    function named() { return M.getBlips().filter(function (b) { return b.name; }).map(function (b) { return b.name + (b.kind === 'story' ? '*' : ''); }); }
+    function out(id) { var d = M.DEFS.filter(function (x) { return x.id === id; })[0]; return named().some(function (n) { return n.replace('*', '') === d.name; }); }
+    function def(id) { return M.DEFS.filter(function (x) { return x.id === id; })[0]; }
+    try {
+      // --- FRIENDS IN HIGH PLACES: the picture, the film home — and the bridges
+      I.setOpen(false);
+      Sy.step = 'vega';
+      r.vega = { parts: play('vega'), next: Sy.next(), open: I.isOpen() };
+      // --- VILLA SALAZAR and THE RAT
+      r.villa = { parts: play('villa'), next: Sy.next() };
+      Sy.step = 'rat';
+      r.rat = { parts: play('rat'), next: Sy.next() };
+      // --- HIGH TIDE, once: passed, its ring is gone, and the villa is yours
+      M.acts = false;
+      Sy.step = 'hit2';
+      play('hit2');
+      r.end = { complete: Sy.complete, gone: !out('hit2'), villa: GAME.shops.owns('salazar') };
+      var d2 = def('hit2');
+      if (P.inCar) GAME.exitCar();
+      var c2 = GAME.test.spawnCar('sedan', d2.start.x, d2.start.z); spawned.push(c2); ff(0.1);
+      GAME.test.enterNearestCar(c2); ff(2);
+      r.end.again = !M.active;
+    } finally {
+      if (M.active) M.failActive('test');
+      ff(0.3);
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      if (GAME.lola.isOpen) GAME.lola.close();
+      if (P.inCar) GAME.exitCar();
+      spawned.forEach(function (c) { if (!c.gone) GAME.vehicles.removeCar(c); });
+      GAME.prologue.reset();
+      Sy.enabled = false;
+      GAME.prefs = JSON.parse(keep.prefs); GAME.bests = JSON.parse(keep.bests); P.cash = keep.cash;
+      I.setOpen(keep.open);
+      GAME.scenes.enabled = keep.sc; M.acts = keep.acts; GAME.heist.enabled = keep.heist;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); ff(0.5);
+      window.__storyPlay = window.__storyKeep = null;
+    }
+    return r;
+  });
+  for (var sk in st2) st[sk] = st2[sk];
+  check('story: a new game opens on the plane in — Teo\'s car at the airport, and no rings yet',
+    st.fresh && st.fresh.next === 'arrival' && !st.fresh.legacy && st.fresh.shut && st.plane.phase === 'getin' && st.plane.car && st.plane.atAirport && st.plane.noRings, JSON.stringify([st.fresh, st.plane]));
+  check('story: Teo gets in, and at the Neon Tide the Señora hands you to Lola',
+    st.aboard && st.met && st.met.next === 'courier2' && st.met.done && st.met.intro, JSON.stringify([st.aboard, st.met]));
+  check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));
+  check('story: four jobs and every stunt jump do not open the bridges; FRIENDS IN HIGH PLACES does', st.jumpsShut && st.storyOpens, JSON.stringify(st));
+  check('story: with the bridges open, HIGH TIDE is not the island\'s first job, and the big score waits its turn',
+    st.island && st.island.climb && !st.island.tide && !st.island.score && st.island.scoreLater, JSON.stringify(st.island));
+  check('story: side work opens with the story, and a story ring once passed is gone', st.side && st.side.shut && st.side.open, JSON.stringify(st.side));
+  check('story: an old save walks into the chain where its record leaves off, and keeps its bridges',
+    st.old && st.old.next === 'courier1' && st.old.legacy && st.old.open && st.old.skipsDone && st.old.ricoGone, JSON.stringify(st.old));
+  check('story: THE NEON TIDE — the door held twice, the last car stopped — and then Rico has a price on you',
+    st.tide && st.tide.parts.join() === 'crew,takedown' && st.tide.next === 'rampage1' && st.tide.hostile === true, JSON.stringify(st.tide));
+  check('story: FRIENDS IN HIGH PLACES — the picture, the film home, and the bridges open',
+    st.vega && st.vega.parts.join() === 'photo,deliver' && st.vega.next === 'villa' && st.vega.open, JSON.stringify(st.vega));
+  check('story: VILLA SALAZAR — the gardens, the safe, the book home', st.villa && st.villa.parts.join() === 'crew,grab,deliver' && st.villa.next === 'race3', JSON.stringify(st.villa));
+  check('story: THE RAT — three places watched, Rico\'s men at the third, and Teo', st.rat && st.rat.parts.join() === 'stake,heavies,takedown' && st.rat.next === 'hit2', JSON.stringify(st.rat));
+  check('story: HIGH TIDE is played once — passed, its ring is gone, and Villa Salazar is yours',
+    st.end && st.end.complete && st.end.gone && st.end.villa && st.end.again, JSON.stringify(st.end));
 
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the

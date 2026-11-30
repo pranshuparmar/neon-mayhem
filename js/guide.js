@@ -37,6 +37,7 @@ GAME.guide = (function () {
   }
 
   function prefs() { GAME.prefs = GAME.prefs || {}; return GAME.prefs; }
+  function story() { return !!(GAME.story && GAME.story.enabled); }
   function save() { if (GAME.save) GAME.save(); }
   function touch() { return !!GAME.isTouch; }
   function onPad() { return !!(GAME.controls && GAME.controls.usingPad && GAME.controls.usingPad()); }
@@ -57,6 +58,9 @@ GAME.guide = (function () {
   }
   function fresh() {
     for (var k in (GAME.bests || {})) return false;
+    // (in the story, a save is new until its first job: story.js — the flight
+    // in and the Señora are only the start of the first day)
+    if (GAME.story && GAME.story.enabled && GAME.story.step > 1) return false;
     return true;
   }
   function landCar(c) { return !!c && !c.dead && !c.spec.heli && !c.spec.plane && !c.spec.boat; }
@@ -135,9 +139,9 @@ GAME.guide = (function () {
   // Paid: she comes to you and says so, face to face (scenes.js — the
   // pager in the corner undersold your first job), then marks the barber.
   var FIRST_PAY = { id: 'guide-paid', shots: [{ set: 'here', cast: ['lola', 'you'], lines: [
-    ['lola', 'Three drops, on the clock, and not a scratch on the merchandise. You did good, kid.'],
+    ['lola', 'That\'s your first pay, and the Señora heard you counted it out to the dollar. You did good, kid.'],
     ['you', 'Easiest money I ever made.'],
-    ['lola', 'Don\'t get used to easy. And no offence — you look like you got off the bus this morning.'],
+    ['lola', 'Don\'t get used to easy. And no offence — the Señora says you look like you just got off a plane. Nobody takes you seriously looking like that.'],
     ['lola', 'Go get yourself a new look. Whatever you like, your money. CORTES CUTS does a good cut, up in Las Colinas by the hospital.'],
     ['lola', 'I\'ve marked it on your map. Walk in off the mat at the door.']
   ] }] };
@@ -151,7 +155,7 @@ GAME.guide = (function () {
     // tip would say it again on the way in
     var pr = prefs(); pr.lolaSeen = pr.lolaSeen || {}; pr.lolaSeen.shop = true;
     if (GAME.scenes && GAME.scenes.play(FIRST_PAY)) return;
-    say('That\'s your first pay. You did good, kid. Now — no offence — you look like you got off the bus this morning. Get yourself a new look: CORTES CUTS does a good cut, up in Las Colinas by the hospital. I\'ve marked it. Walk in off the mat at the door.', 9);
+    say('That\'s your first pay. Now — no offence — the Señora says you look like you just got off a plane. Get yourself a new look: CORTES CUTS does a good cut, up in Las Colinas by the hospital. I\'ve marked it. Walk in off the mat at the door.', 9);
   }
   function threadsLoc() {
     return GAME.shops ? GAME.shops.locations().filter(function (l) { return l.kind === 'dress'; })[0] : null;
@@ -194,16 +198,18 @@ GAME.guide = (function () {
   // the island, while it is still shut: mentioned, and no more than that
   function islandTease(lead) {
     if (GAME.isla && GAME.isla.isOpen()) return '';
-    return lead + 'Isla Verde. The bridges are shut for now — stick with me and that changes.';
+    return lead + 'Isla Verde. The bridges are shut for now — stick with the Señora and that changes.';
   }
   function islandLine() {
-    if (GAME.isla && GAME.isla.isOpen()) return 'The bridges to Isla Verde are open — my rings over there are waiting too.';
+    if (GAME.isla && GAME.isla.isOpen()) return 'The bridges to Isla Verde are open — there\'s work over there too.';
+    if (story()) return 'The bridges to Isla Verde are shut — City Hall\'s doing, and the Señora\'s working on it. Follow the gold rings and you\'ll get there.';
     return 'Win any four of them and the bridges to Isla Verde open — or clear every stunt jump in town, and they open for that too.';
   }
   // the end of it: the wider picture, and that she is a call away
   function wrap(first) {
     if (first) say(first, 6);
-    say('From here, it\'s your town. The other rings on my map are races, rampages and takedowns. ' + islandLine() + ' Need me? ' + callMe() + '.', 10);
+    say(story() ? 'From here, it\'s your town. The gold ring on your map is the Señora\'s business — the next thing she wants. Other rings are side work, and more of it opens as you go. ' + islandLine() + ' Need me? ' + callMe() + '.'
+      : 'From here, it\'s your town. The other rings on my map are races, rampages and takedowns. ' + islandLine() + ' Need me? ' + callMe() + '.', 10);
     finishUp('done');
     if (GAME.track) GAME.track('guide-done');
   }
@@ -233,8 +239,9 @@ GAME.guide = (function () {
     if (pr.guide || !fresh() || !GAME.lola || !GAME.lola.offer) return false;
     function card(after) {
       return GAME.lola.offer({
-        say: after ? 'So, kid — I can put you to work and show you how things go round here, or you can find your own feet. Your call.'
-          : 'Welcome to Costa Rosa, kid. I\'m Lola — I run the strip. You look new. I can put you to work and show you how things go round here, or you can find your own feet. Your call.',
+        say: after ? 'So, kid — I can show you how things go round here, or you can find your own feet. Your call.'
+          : story() ? 'Lola, on your new pager. I run the Señora\'s phones. She says you\'re new — I can show you how things go round here, or you can find your own feet. Your call.'
+            : 'Welcome to Costa Rosa, kid. I\'m Lola — I run the Señora\'s phones. You look new. I can put you to work and show you how things go round here, or you can find your own feet. Your call.',
         top: true,
         escSays: 'to find your own way',
         list: [
@@ -245,7 +252,8 @@ GAME.guide = (function () {
         onClose: function () { skip(); }
       });
     }
-    var scene = !!(GAME.lola.introScene && GAME.lola.introScene(function () { if (!card(true)) skip(); }));
+    // (the story has told it already, on the way in from the airport)
+    var scene = !story() && !!(GAME.lola.introScene && GAME.lola.introScene(function () { if (!card(true)) skip(); }));
     if (!scene && !card(false)) return false;
     pr.guide = 'offered';
     save();
@@ -256,7 +264,7 @@ GAME.guide = (function () {
     // (and if she was part way through, that is over too)
     if (step) finishUp('skipped');
     else { prefs().guide = 'skipped'; save(); }
-    say('Suit yourself. The rings on your map are my jobs — ' + mapKey() + ' opens it. ' +
+    say('Suit yourself. ' + (story() ? 'The gold ring on your map is what the Señora wants next' : 'The rings on your map are the Señora\'s jobs') + ' — ' + mapKey() + ' opens it. ' +
       islandTease('That island across the water, by the way? ') + (GAME.isla && GAME.isla.isOpen() ? '' : ' ') + 'Need me? ' + callMe() + '.', 10);
     if (GAME.track) GAME.track('guide-skipped');
   }

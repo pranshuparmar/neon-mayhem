@@ -1,23 +1,25 @@
 // The two sides of the story, out in the street: Rico Salazar's crew and
-// Lola's people, each in their colours, each with streets of their own.
+// the Señora's people — Celeste Navarro's — each in their colours, each
+// with streets of their own.
 //
-// Salazar's men wear plum and black and drive black sedans; Lola's people
-// wear her pink and white and drive pink sports cars. Their turf is where the
-// story says it is: Lola has the strip from the start; Rico holds the harbour
-// (Puerto Viejo) until LOOSE ENDS takes the ledger and him with it, and
-// Puerto Dorado on the island until HIGH TIDE — and whatever he loses, her
-// people move into.
+// Salazar's men wear plum and black and drive black sedans; the Señora's
+// people wear her pink and white and drive pink sports cars. Their turf is
+// where the story says it is (story.js): she has the strip from the start;
+// Rico holds the harbour (Puerto Viejo) until LOOSE ENDS takes his books and
+// the harbour with them, and Puerto Dorado on the island until HIGH TIDE —
+// and whatever he loses, her people move into.
 //
-// Before the warehouses (WAREHOUSE) his men are only a colour on the corner.
-// After it Rico has put a price on you, and in his streets they draw on sight
-// — on foot, and from the windows of their cars. Meet each other and the two
-// sides go at it. Lola's people are on your side: they never start anything
-// with you (hit one and he hits back, like anybody would).
+// Until his men shoot up the Neon Tide (THE NEON TIDE) they are only a colour
+// on the corner. After it Rico has put a price on you, and in his streets
+// they draw on sight — on foot, and from the windows of their cars. Meet
+// each other and the two sides go at it. The Señora's people are on your
+// side: they never start anything with you (hit one and he hits back, like
+// anybody would). (The internal id of her side is still 'lola'.)
 GAME.gangs = (function () {
   var GANGS = {
     salazar: { name: 'SALAZAR CREW', shirt: 0x4a2a5a, pants: 0x14141a, hair: ['crew', 'pompadour', 'flattop'], hairCol: 0x0e0c0c,
       car: 'sedan', carColor: 0x1c1428, hp: 45 },
-    lola: { name: 'LOLA\'S PEOPLE', shirt: 0xff4fa3, pants: 0xf2eee4, hair: ['mullet', 'ponytail', 'afro', 'crew'], hairCol: 0x24160f,
+    lola: { name: 'THE SEÑORA\'S PEOPLE', shirt: 0xff4fa3, pants: 0xf2eee4, hair: ['mullet', 'ponytail', 'afro', 'crew'], hairCol: 0x24160f,
       car: 'sports', carColor: 0xff6fb8, hp: 40 }
   };
   var SKINS = [0xeac8a8, 0xc89878, 0x8a6848, 0x6a4c34, 0xb98260];
@@ -26,10 +28,15 @@ GAME.gangs = (function () {
   var spawnT = 0, carT = 4, told = false;
 
   function prefs() { GAME.prefs = GAME.prefs || {}; return GAME.prefs.gangs || (GAME.prefs.gangs = {}); }
-  // where the story stands: a job passed is a job in GAME.bests
-  function beat(id) { return !!(GAME.bests && GAME.bests[id] !== undefined); }
-  // Rico's price on you: from the warehouses until he is gone
-  function hostile() { return beat('rampage1') && !beat('hit2'); }
+  // where the story stands (story.js; with it switched off, a job passed is
+  // a job in GAME.bests, as it always was)
+  function beat(id) { return GAME.story ? GAME.story.passed(id) : !!(GAME.bests && GAME.bests[id] !== undefined); }
+  // Rico's price on you: from the night at the Neon Tide until he is gone
+  // (from the warehouses, with the story off)
+  function hostile() {
+    var from = GAME.story && GAME.story.enabled ? 'tide' : 'rampage1';
+    return beat(from) && !beat('hit2');
+  }
 
   // ---------- turf ----------
   // whose streets these are, or null for nobody's
@@ -128,11 +135,11 @@ GAME.gangs = (function () {
     var pr = prefs();
     if (hostile() && !pr.warned && GAME.hud.pager) {
       pr.warned = true; GAME.save();
-      GAME.hud.pager('LOLA', 'Rico\'s put a price on you, kid. His crew wears plum and black — in his streets they\'ll shoot on sight. Mine wear pink, and they\'ve got your back.', 9);
+      GAME.hud.pager('LOLA', 'Rico\'s put a price on you, kid. His crew wears plum and black — in his streets they\'ll shoot on sight. The Señora\'s people wear pink, and they\'ve got your back.', 9);
     }
     if (beat('hit2') && pr.warned && !pr.ended && GAME.hud.pager) {
       pr.ended = true; GAME.save();
-      GAME.hud.pager('LOLA', 'Salazar\'s crew is finished. My people are moving into Puerto Dorado — wave if you see them.', 8);
+      GAME.hud.pager('LOLA', 'Salazar\'s crew is finished. The Señora\'s people are moving into Puerto Dorado — wave if you see them.', 8);
     }
     spawnT -= dt;
     if (here && spawnT <= 0) {

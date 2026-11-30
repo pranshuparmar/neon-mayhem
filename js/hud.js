@@ -47,18 +47,13 @@ GAME.hud = (function () {
     // personal best on file, out of how many exist — "Best runs saved: 7"
     // answered a question nobody asked. While the channel is still closed,
     // the same count doubles as the road to the island, so say that too.
-    var bests = GAME.bests || {};
-    var defs = (GAME.missions && GAME.missions.DEFS) || [];
-    var beaten = 0;
-    for (var di = 0; di < defs.length; di++) if (bests[defs[di].id] !== undefined) beaten++;
-    if (beaten) {
-      var bl = 'Missions beaten: ' + beaten + ' of ' + defs.length;
-      if (GAME.isla && !GAME.isla.isOpen()) {
-        var need = GAME.isla.required || 4;
-        bl += '  ·  ' + Math.min(beaten, need) + ' of ' + need + ' toward the bridges';
-      }
+    // (and where the story has got to: story.js)
+    var named = GAME.missions ? GAME.missions.named : { done: 0, total: 0 }, beaten = named.done, Sy = GAME.story;
+    if (beaten || (Sy && Sy.step > 1)) {
+      var bl = 'Missions beaten: ' + beaten + ' of ' + named.total;
+      if (Sy && Sy.enabled) bl += Sy.complete ? '  ·  Story complete' : '  ·  Story: Act ' + ['I', 'II', 'III'][Sy.actOf(Sy.next())] + ', next ' + Sy.name(Sy.next());
       el['title-best'].textContent = bl + '  ·  Cash: $' + GAME.player.cash;
-    } else if (GAME.player.cash !== 250) {
+    } else if (GAME.player.cash !== 40) {
       el['title-best'].textContent = 'Cash: $' + GAME.player.cash;
     }
 
@@ -440,6 +435,7 @@ GAME.hud = (function () {
   // ---------- toggleable legend ----------
   var HOSPITAL_HEX = '#f2f4f8', DEST_HEX = '#c6ff3d', DEPOT_HEX = '#ffe9b0';
   var LEGEND = [
+    ['#ffc21a', '★ Story', 'story'],
     ['#ff8a3d', 'Race', 'race'], ['#38e8ff', 'Courier', 'courier'], ['#ff4fa3', 'Rampage', 'rampage'], ['#ff3b3b', 'Takedown', 'takedown'],
     // no two families a near-match: armour was the courier's cyan, and the
     // hospital, the destination and the depot were three more pinks beside
@@ -1413,11 +1409,12 @@ GAME.hud = (function () {
     if (!box) return;
     var rows = [], isOpen = !GAME.isla || GAME.isla.isOpen();
     rows.push(['CASH', '$' + Math.floor(GAME.player.cash).toLocaleString(), 'gold']);
-    var done = 0;
+    var done = 0, total = 0, Sy = GAME.story;
+    if (Sy && Sy.enabled) rows.push(['STORY', Sy.step + ' / ' + Sy.total + (Sy.complete ? ' ✓' : '')]);
     if (GAME.missions) {
-      var defs = GAME.missions.DEFS, bests = GAME.bests || {};
-      for (var mi = 0; mi < defs.length; mi++) if (bests[defs[mi].id] !== undefined) done++;
-      rows.push(['MISSIONS', done + ' / ' + defs.length + (done >= defs.length ? ' ✓' : '')]);
+      var nm = GAME.missions.named;
+      done = nm.done; total = nm.total;
+      rows.push(['MISSIONS', done + ' / ' + total + (done >= total ? ' ✓' : '')]);
     }
     if (GAME.strangers && GAME.strangers.total) rows.push(['STRANGERS', GAME.strangers.done + ' / ' + GAME.strangers.total]);
     if (GAME.stunts) {
@@ -1433,8 +1430,11 @@ GAME.hud = (function () {
     }).join('');
     // what the mission count is FOR while the bridges are still shut
     var pm = $('pause-missions');
-    if (pm) pm.textContent = !GAME.missions ? '' : isOpen ? (done >= GAME.missions.DEFS.length ? 'Every mission done.' : '')
-      : Math.min(done, 4) + ' of 4 missions to open the bridges to Isla Verde.';
+    if (pm) pm.textContent = !GAME.missions ? '' : Sy && Sy.enabled
+      ? (Sy.complete ? (done >= total ? 'Every mission done.' : 'The story is done — the side work is still out there.')
+        : 'Next in the story: ' + Sy.name(Sy.next()) + (isOpen ? '' : '  ·  The bridges open with the story.'))
+      : isOpen ? (done >= total ? 'Every mission done.' : '')
+        : Math.min(done, 4) + ' of 4 missions to open the bridges to Isla Verde.';
     var sj = $('pause-stunts');
     if (sj) sj.textContent = GAME.stunts && GAME.stunts.complete ? 'Every stunt jump found.' : '';
   }
@@ -1477,16 +1477,21 @@ GAME.hud = (function () {
   // the only guidance there was.
   var tipT = 0, TIPS = [
     { at: 7, text: function () {
+      if (GAME.story && GAME.story.enabled) return 'The gold ring is the story — what the Señora wants next. Stop in it to start it. ' +
+        (GAME.isTouch ? 'Tap the radar for the map.' : 'P opens the map.');
       return 'The coloured rings are missions — races, deliveries, rampages and takedowns. Stop in one to start it. ' +
         (GAME.isTouch ? 'Tap the radar for the map.' : 'P opens the map.');
     } },
     { at: 17, text: function () {
+      if (GAME.story && GAME.story.enabled) return GAME.isla && !GAME.isla.isOpen() ? 'The other colours are side work, and more of it opens as the story goes. The bridges east open with the story.' : '';
       return GAME.isla && !GAME.isla.isOpen() ? 'Pass any 4 of them and the bridges east to Isla Verde open.' : '';
     } }
   ];
   function stepTips(dt) {
     var pr = GAME.prefs || {};
     if (pr.tipsSeen || !GAME.started) return;
+    // (the flight in and the ride with Teo first: prologue.js)
+    if (GAME.prologue && GAME.prologue.pending) return;
     // Lola's welcome (guide.js) covers both, in her own words and her order
     if (pr.guide) { pr.tipsSeen = true; return; }
     // a save with missions in it already knows all this
@@ -1533,7 +1538,8 @@ GAME.hud = (function () {
     if (!p || !el.pager) { paging = false; if (el.pager) el.pager.classList.remove('on'); return; }
     paging = true;
     pageT = p.dur;
-    el['pager-from'].textContent = '📟 ' + p.from;
+    // (somebody beside you in the car says it out loud: no pager, no beep)
+    el['pager-from'].textContent = (p.spoken ? '💬 ' : '📟 ') + p.from;
     el['pager-text'].textContent = p.text;
     // and who it is from, by their face (cast.js)
     var id = GAME.cast && GAME.cast.idFor(p.from);
@@ -1541,10 +1547,11 @@ GAME.hud = (function () {
     // under the radar on a phone, where it moves up into this corner
     el.pager.style.top = GAME.isTouch ? '152px' : '';
     el.pager.classList.add('on');
-    if (GAME.audio.pagerBeep) GAME.audio.pagerBeep();
+    if (p.spoken) { if (id && GAME.cast) GAME.cast.say(id, p.text, 1.6); }
+    else if (GAME.audio.pagerBeep) GAME.audio.pagerBeep();
   }
-  function pager(from, text, dur) {
-    pages.push({ from: from, text: String(text), dur: dur || Math.max(5, Math.min(10, String(text).length * 0.065)) });
+  function pager(from, text, dur, spoken) {
+    pages.push({ from: from, text: String(text), dur: dur || Math.max(5, Math.min(10, String(text).length * 0.065)), spoken: !!spoken });
     if (!paging && gapT <= 0) nextPage();
   }
   function stepPager(dt) {
