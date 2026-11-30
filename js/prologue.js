@@ -15,7 +15,7 @@
 GAME.prologue = (function () {
   var phase = null;        // 'getin', 'go', 'wait' (walked away), 'meet', or null
   var car = null, teo = null, plane = null, ring = null, route = null, routeT = 0;
-  var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, lastHarbour = false;
+  var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, abandonAsk = 0;
 
   function P() { return GAME.player; }
   function S() { return GAME.story; }
@@ -181,6 +181,12 @@ GAME.prologue = (function () {
       return;
     }
     if (phase === 'meet') return;
+    // X twice walks away from it, as from a favour or a part of the big score
+    if ((phase === 'getin' || phase === 'go') && GAME.keyPressed('KeyX')) {
+      if (GAME.time < abandonAsk) { abandon(); return; }
+      abandonAsk = GAME.time + 3;
+      GAME.hud.message((GAME.controls ? GAME.controls.label('KeyX') : 'X') + ' again to walk away from THE LAST SEAT', 3);
+    }
     stepRing();
     var d = door(), f = GAME.focus(), dd = Math.sqrt(U.dist2(f.x, f.z, d.x, d.z));
 
@@ -245,12 +251,14 @@ GAME.prologue = (function () {
       var cop = GAME.world.cars.filter(function (c) { return c.isPolice && !c.dead && U.dist2(c.pos.x, c.pos.z, f.x, f.z) < 70 * 70; })[0];
       if (cop) { said.cops = true; say('Cops. Stars on you and they come. Don\'t give them a reason tonight.', 6); return; }
     }
-    if (dist === 'strip' && !said.strip) {
+    // (the club stands at the strip's own end: from the harbour side you are
+    // on it for a block at most, so he says it as it comes into view)
+    if ((dist === 'strip' || dd < 260) && !said.strip) {
       said.strip = true;
-      say('And this is the Ocean Strip. This is ours. The Señora\'s — and her people wear pink.', 7);
+      say('And up ahead — the Ocean Strip. That\'s ours. The Señora\'s — and her people wear pink.', 7);
       return;
     }
-    if (dd < 130 && !said.club) { said.club = true; say('The Neon Tide. Pull up out front.', 4); }
+    if (dd < 90 && said.strip && !said.club) { said.club = true; say('The Neon Tide. Pull up out front.', 4); }
   }
   // he gets out of it (and out of the street): there is a cab in his future
   function lose() {
@@ -340,6 +348,7 @@ GAME.prologue = (function () {
     if (phase !== 'getin' && phase !== 'go') return false;
     lose();
     aboard = false;
+    if (car && !car.gone) car.mission = false;   // (his car stays where it is, anybody's)
     phase = 'wait'; route = null;
     GAME.hud.missionEnd();
     say('Suit yourself, rookie. The Neon Tide, south end of the strip — any time. The ring\'s on your map.', 7);
@@ -353,6 +362,8 @@ GAME.prologue = (function () {
     // (walked away, it is not a job you are on: the street is yours)
     get busy() { return phase === 'getin' || phase === 'go' || phase === 'meet'; },
     get phase() { return phase; },
+    // (what the pause screen's ABANDON walks away from: hud.js)
+    get activeJob() { return phase === 'getin' || phase === 'go' ? { def: { job: false } } : null; },
     get aboard() { return aboard; },
     get car() { return car; },
     route: function () { return phase === 'go' ? route : null; },

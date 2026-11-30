@@ -99,7 +99,7 @@ Run locally (or from `file://`), the game makes no network requests at all. The 
 
 - Plain JavaScript and [three.js](https://threejs.org/) r128 (MIT, see [THREE.LICENSE](THREE.LICENSE)), vendored at `js/lib/three.min.js`. No build step; it runs from `file://` or any static host.
 - All music and sound are synthesized at runtime with the Web Audio API.
-- Every change ships only after headless verification: `test/smoke.js` and `test/regressions.js` run in CI on every push.
+- Every change ships only after headless verification: `test/smoke.js` and `test/regressions.js` run in CI on every push, and `test/story.js` plays the whole story through from a new game.
 - More in [Under the hood](docs/FEATURES.md#under-the-hood).
 
 ## Analytics

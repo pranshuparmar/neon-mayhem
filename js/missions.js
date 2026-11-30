@@ -1510,6 +1510,7 @@ GAME.missions = (function () {
       s.at = place(a.at); s.held = 0;
     } else if (a.kind === 'photo') {
       s.at = place(a.at);
+      s.view = vantage(s.at);
       photoSpawn(s);
       s.snap0 = GAME.photo ? GAME.photo.lastSnap : 0;
     } else if (a.kind === 'scene') {
@@ -1591,6 +1592,27 @@ GAME.missions = (function () {
       ped.mesh.rotation.y = ped.heading;
       s.men.push(ped);
     });
+    // who the picture is of: a small arrow over the two of them
+    var g = new THREE.ConeGeometry(0.45, 0.9, 4);
+    g.rotateX(Math.PI);
+    s.item = { mesh: new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: 0xffe14f })) };
+    s.item.mesh.position.set(s.at.x, GAME.city.groundY(s.at.x, s.at.z) + 2.9, s.at.z);
+    GAME.scene.add(s.item.mesh);
+  }
+  // Where to take a picture from: far enough off not to be seen, on dry land,
+  // toward where the job started — the marker and the route lead there and
+  // not to the two of them (stood on, the marker was where you got made)
+  var VANTAGE_R = 28;
+  function vantage(at) {
+    var st = active.def.start, dx = st.x - at.x, dz = st.z - at.z, dl = Math.hypot(dx, dz) || 1, base = Math.atan2(dx / dl, dz / dl);
+    for (var k = 0; k < 12; k++) {
+      var a = base + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.4;
+      var x = at.x + Math.sin(a) * VANTAGE_R, z = at.z + Math.cos(a) * VANTAGE_R;
+      if (GAME.city.isInWater(x, z) && !GAME.city.isOnPier(x, z)) continue;
+      var r = GAME.resolveCircle(x, z, 0.5);
+      return { x: r.x, z: r.z };
+    }
+    return { x: st.x, z: st.z };
   }
   function midOf(men) {
     var x = 0, z = 0, n = 0;
@@ -1706,12 +1728,14 @@ GAME.missions = (function () {
         if (s.held >= (a.wait || 10)) { if (a.quiet) GAME.hud.message(a.quiet, 3.5); nextAct(); return; }
       }
     } else if (s.kind === 'photo') {
+      if (s.item && s.item.mesh) s.item.mesh.rotation.y += dt * 1.6;
       // both of them in one frame, from far enough off not to be seen
       if (s.men.some(function (m) { return m.dead || m.hp <= 0; })) { finish(false, a.hurt || 'You were sent for a picture of them, not a body.'); return; }
       var mid = midOf(s.men);
       if (!mid) { finish(false, a.made || 'They\'re gone.'); return; }
       var md0 = Math.sqrt(U.dist2(f.x, f.z, mid.x, mid.z));
       if (md0 < (a.near || 12)) { finish(false, a.made || 'They saw you coming.'); return; }
+      if (md0 < 20 && !s.warned) { s.warned = true; GAME.hud.message('Close enough — any closer and they\'ll see you.', 3); }
       var snap = GAME.photo ? GAME.photo.lastSnap : 0;
       if (snap !== s.snap0) {
         s.snap0 = snap;
@@ -1767,7 +1791,9 @@ GAME.missions = (function () {
       if (s.woke) for (var k = 0; k < s.men.length; k++) if (!s.men[k].dead && !s.men[k].gone) return [s.men[k].pos.x, s.men[k].pos.z];
       return [s.at.x, s.at.z];
     }
-    if (s.kind === 'stake' || s.kind === 'photo') return [s.at.x, s.at.z];
+    if (s.kind === 'stake') return [s.at.x, s.at.z];
+    // (and once you are there, out of the way of the picture)
+    if (s.kind === 'photo') { var fv = GAME.focus(); return U.dist2(fv.x, fv.z, s.view.x, s.view.z) < 9 * 9 ? null : [s.view.x, s.view.z]; }
     if (s.kind === 'takedown') {
       if (active.phase === 'foot') return active.foot && !active.foot.gone ? [active.foot.pos.x, active.foot.pos.z] : null;
       return active.perp && !active.perp.gone ? [active.perp.pos.x, active.perp.pos.z] : null;
@@ -1789,7 +1815,8 @@ GAME.missions = (function () {
     if (s.kind === 'stake') return (a.obj || 'Watch the place') + (s.near ? '  ·  watching ' + Math.max(0, Math.ceil((a.wait || 10) - s.held)) + ' s' : m);
     if (s.kind === 'photo') {
       var pk = GAME.isTouch ? '📷' : GAME.controls ? GAME.controls.label('KeyC') : 'C';
-      return (a.obj || 'Take the picture') + ' (' + pk + ')' + m + '  ·  stay back';
+      var dv = Math.round(Math.sqrt(U.dist2(f.x, f.z, s.view.x, s.view.z)));
+      return (a.obj || 'Take the picture') + ' (' + pk + ')' + (dv > 6 ? '  ·  a spot to shoot from, ' + dv + ' m' : '  ·  from here — face them and shoot') + '  ·  don\'t go near';
     }
     if (s.kind === 'takedown') {
       if (active.phase === 'foot') return 'Put him down' + m;
@@ -2800,9 +2827,7 @@ GAME.missions = (function () {
       if (prev === undefined && LOLA[d.id] && !opened && !active.replay) lola(LOLA[d.id][1]);
       if (prev === undefined && RICO[d.id] && !active.replay) rico(RICO[d.id], 7);
       if (opened) lola('The barriers are up — the bridges east are open. Isla Verde is across the water, and so is the rest of Rico.', 7);
-      else if (moved && GAME.story.complete) {
-        lola('That was the last of it, kid. The town is yours — and somebody told me about tapes hidden all over it…', 8);
-      }
+      // (the end of the story has its own last word: story.js, once the card is put away)
       if (opened) return cleanup();     // the bridges card takes the screen
       GAME.share.show({
         slug: d.id,

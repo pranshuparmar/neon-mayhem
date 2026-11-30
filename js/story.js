@@ -57,10 +57,11 @@ GAME.story = (function () {
     rampage3: 'Rico\'s lieutenant holds Puerto Dorado. The Señora wants the town shaken till he falls out of it.',
     heist: 'The Señora has something bigger than a ring on a map. Call me — THE BIG SCORE.',
     rat: 'The Señora wants you at the lock-up. Now. It\'s about the bank.',
-    hit2: 'Rico\'s running. Tonight, at high tide. The ring\'s on your map — don\'t be late.'
+    // (the Señora pages nobody — that is what Lola is for — but for this)
+    hit2: ['CELESTE', 'This ends today, kid. Rico runs for the marina at high tide. The ring is on your map.']
   };
   // (and the last of it, once Rico is gone: what is left to do)
-  var AFTER = 'One of Rico\'s leftovers is still driving round like he owns the place. There\'s a ring at the lock-up whenever you want him. And any story job you want to play again — call me, REPLAY.';
+  var AFTER = 'That was the last of it, kid. The town is yours. One of Rico\'s leftovers is still driving round like he owns the place — there\'s a ring at the lock-up whenever you want him. Any story job you want to play again: call me, REPLAY. And somebody told me about tapes hidden all over town…';
   var enabled = true;
   var callT = -1, called = null;
 
@@ -162,9 +163,12 @@ GAME.story = (function () {
       GAME.hud.message('New on your map: ' + s.newSide.join(', ') + ' — side work, run it as often as you like.', 5);
       s.newSide = null;
     }
+    // (the big score is begun from her menu: once it is, she has called)
+    if (n === 'heist' && GAME.heist && (GAME.heist.busy || GAME.heist.step > 0)) called = n;
     if (n && CALLS[n] && called !== n) {
       called = n;
-      if (GAME.hud && GAME.hud.pager) GAME.hud.pager('LOLA', CALLS[n], 9);
+      var c = CALLS[n], from = Array.isArray(c) ? c[0] : 'LOLA', text = Array.isArray(c) ? c[1] : c;
+      if (GAME.hud && GAME.hud.pager) GAME.hud.pager(from, text, 9);
     } else if (!n && called !== 'after') {
       called = 'after';
       if (GAME.hud && GAME.hud.pager) GAME.hud.pager('LOLA', AFTER, 10);
@@ -193,7 +197,7 @@ GAME.story = (function () {
       var M = GAME.missions, d = M && M.DEFS.filter(function (x) { return x.id === id; })[0];
       return d ? d.name : id;
     },
-    call: function (id) { return CALLS[id] || ''; },
+    call: function (id) { var c = CALLS[id]; return Array.isArray(c) ? c[1] : c || ''; },
     // how far along, for the pause screen and Lola's tally
     get step() { return Math.min(state().step, CHAIN.length); },
     // headless: put the story at a step (an index or a chain id)
