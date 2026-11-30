@@ -15772,10 +15772,14 @@ function withTimeout(p, ms) {
     // a story job played through, each part of it done the quick way
     function play(id) {
       var d = def(id), log = [], g = 0;
+      // (the last job's result card put away, as a player would: the camera
+      // will not take a picture over it)
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
       if (P.inCar) GAME.exitCar();
       GAME.police.clearWanted();
       GAME.test.teleport(d.start.x, d.start.z); ff(0.5);
-      if (!M.active && d.type === 'takedown') { var c0 = GAME.test.spawnCar('sedan', d.start.x, d.start.z); spawned.push(c0); ff(0.1); GAME.test.enterNearestCar(c0); ff(1.5); }
+      // (a car beside you: test.spawnCar places it from where you stand)
+      if (!M.active && d.type === 'takedown') { var c0 = GAME.test.spawnCar('sedan', 3, 0); spawned.push(c0); ff(0.1); GAME.test.enterNearestCar(c0); ff(1.5); }
       for (var w = 0; w < 120 && M.active && M.active.state !== 'run'; w++) ff(1 / 30);
       while (M.active && g++ < 300) {
         var a = M.active, s = a.stage;
@@ -15806,6 +15810,7 @@ function withTimeout(p, ms) {
           var mx = (s.men[0].pos.x + s.men[1].pos.x) / 2, mz = (s.men[0].pos.z + s.men[1].pos.z) / 2;
           GAME.test.teleport(mx - 30, mz); ff(0.2);
           GAME.cam.yaw = Math.atan2(30, 0); P.heading = GAME.cam.yaw; ff(0.5);
+          if (GAME.share && GAME.share.hide) GAME.share.hide();
           GAME.photo.snap();
         }
         ff(0.4);
@@ -15892,9 +15897,10 @@ function withTimeout(p, ms) {
       r.end = { complete: Sy.complete, gone: !out('hit2'), villa: GAME.shops.owns('salazar') };
       var d2 = def('hit2');
       if (P.inCar) GAME.exitCar();
-      var c2 = GAME.test.spawnCar('sedan', d2.start.x, d2.start.z); spawned.push(c2); ff(0.1);
+      GAME.test.teleport(d2.start.x, d2.start.z); ff(0.3);
+      var c2 = GAME.test.spawnCar('sedan', 3, 0); spawned.push(c2); ff(0.1);
       GAME.test.enterNearestCar(c2); ff(2);
-      r.end.again = !M.active;
+      r.end.again = P.inCar && !M.active;
     } finally {
       if (M.active) M.failActive('test');
       ff(0.3);
