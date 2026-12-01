@@ -234,8 +234,32 @@ GAME.guide = (function () {
   // town, its neighbourhoods, Rico and his colours, the law (lola.js
   // introScene) — face to face. Without a scene to be had, the card says
   // the short of it itself.
+  // (in the story nobody asks: the Señora said you start small, so Lola
+  // pages and you are on your way to the first job — BEACH RUN is not a
+  // choice, and until it is done she keeps you on it. The barber and
+  // THREADS after it are hers to suggest and yours to skip.)
+  function firstJob() {
+    var pr = prefs();
+    if (pr.guide || !fresh()) return false;
+    pr.guide = 'offered';
+    save();
+    if (GAME.track) GAME.track('guide-offered');
+    say('Lola, on your new pager. I run the Señora\'s phones. You start today: six bars on the sand need their supplies before the lunch crowd. The ring\'s on your map.', 9);
+    if (GAME.story.hush) GAME.story.hush('courier2');   // (that was the story's call for it)
+    begin(true);
+    return true;
+  }
+  // before the first job is passed, in the story, there is no walking off it
+  function held() { return story() && GAME.story && !GAME.story.passed(COURIER); }
+  var nagT = 0;
+  function nag(line) {
+    if (GAME.time < nagT) return;
+    nagT = GAME.time + 25;
+    say(line, 7);
+  }
   function offer() {
     var pr = prefs();
+    if (story()) return firstJob();
     if (pr.guide || !fresh() || !GAME.lola || !GAME.lola.offer) return false;
     function card(after) {
       return GAME.lola.offer({
@@ -268,7 +292,7 @@ GAME.guide = (function () {
       islandTease('That island across the water, by the way? ') + (GAME.isla && GAME.isla.isOpen() ? '' : ' ') + 'Need me? ' + callMe() + '.', 10);
     if (GAME.track) GAME.track('guide-skipped');
   }
-  function begin() {
+  function begin(quiet) {
     if (step) return;
     saidHeat = saidGo = saidWrongRide = false;
     prefs().guide = 'on';
@@ -276,12 +300,12 @@ GAME.guide = (function () {
     var P = GAME.player;
     if (P.inCar && landCar(P.car)) {
       toRing();
-      say('Good, you\'ve got wheels. I have a delivery for you — the ring\'s on your map. Follow the line, pull in and stop.', 7);
+      if (!quiet) say('Good, you\'ve got wheels. I have a delivery for you — the ring\'s on your map. Follow the line, pull in and stop.', 7);
     } else {
       toRide();
-      say('Good. First, wheels. See the arrow? That bike\'s yours for the day — ' + getIn() + ' to get on.', 7);
+      say((quiet ? 'First, wheels. ' : 'Good. First, wheels. ') + 'See the arrow? That bike\'s yours for the day — ' + getIn() + ' to get on.', 7);
     }
-    var tease = islandTease('And that island across the water? ');
+    var tease = !quiet && islandTease('And that island across the water? ');
     if (tease) say(tease, 7);
     if (GAME.track) GAME.track('guide-begun');
   }
@@ -302,7 +326,11 @@ GAME.guide = (function () {
   function finished(d, win, quit) {
     if (step !== 'job' || (d.orig || d).id !== COURIER) return;
     if (win) { go('paid'); waitT = 1.5; return; }
-    if (quit) { leave('Fine — the ring\'s there when you want it.'); return; }
+    if (quit) {
+      if (held()) { toRing(); say('Walking out on your first job? The ring\'s still there, kid — and the Señora\'s still waiting on those takings.', 7); return; }
+      leave('Fine — the ring\'s there when you want it.');
+      return;
+    }
     // a failed first run: go again, no lecture
     toRing();
     say('Happens to everybody. ' + retryKey() + ' runs it again right away — or drive back to the ring.', 7);
@@ -327,7 +355,7 @@ GAME.guide = (function () {
         U.dist2(car.pos.x, car.pos.z, f.x, f.z) > 140 * 140) car = pickCar();
       if (car && !P.interior) showArrow(car); else hideArrow();
       objective('FIRST DAY', 'Get on the bike under the arrow — ' + getIn());
-      if (a) leave('Already on something? Good.');
+      if (a && !held()) leave('Already on something? Good.');
       return;
     }
 
@@ -346,7 +374,10 @@ GAME.guide = (function () {
       objective('FIRST DAY', 'Drive into the delivery ring on your map and stop');
       if (GAME.police.wanted > 0 && !saidHeat) { saidHeat = true; say('Lose the stars first — nobody starts a job with the heat on you.', 6); }
       if (ringAt && GAME.nav && !GAME.nav.dest && U.dist2(f.x, f.z, ringAt.x, ringAt.z) > 30 * 30) route(ringAt.x, ringAt.z);
-      if (walkedOff(ringAt, 550)) leave('Changed your mind? No problem — the job\'s on your map whenever you want it.');
+      if (walkedOff(ringAt, 550)) {
+        if (held()) { nag('Wrong way, kid. The bars need their supplies — BEACH RUN, the ring on your map. The Señora\'s waiting on those takings.'); route(ringAt.x, ringAt.z); }
+        else leave('Changed your mind? No problem — the job\'s on your map whenever you want it.');
+      }
       return;
     }
 

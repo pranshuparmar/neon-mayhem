@@ -366,7 +366,7 @@ var HEIST = async function () {
     GAME.test.teleport(door.x - 8, door.z); E.ff(1);
     r.meeting = GAME.scenes.active;
     E.scenes();
-    r.met = { next: GAME.story.next(), offer: GAME.lolaOpen, options: GAME.lolaOpen ? GAME.lola.options() : [] };
+    r.met = { next: GAME.story.next(), offer: GAME.lolaOpen, guide: GAME.guide.step };
     return r;
   });
   check('new game: the story starts at the flight in, with $40', a.title.next === 'arrival' && a.title.cash === 40, JSON.stringify(a.title));
@@ -375,18 +375,23 @@ var HEIST = async function () {
   check('new game: Teo gets in, and has you take the long way — the harbour, downtown, the strip — talking it through',
     a.aboard && a.drove > 1500 && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Centro Alto/.test(p); }) &&
     a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify({ drove: a.drove, teo: a.teo }));
-  check('new game: at the Neon Tide the Señora — and then Lola\'s offer to show you around',
-    a.meeting && a.met.next === 'courier2' && a.met.offer && a.met.options.some(function (o) { return /SHOW ME AROUND/.test(o); }), JSON.stringify(a.met));
+  check('new game: at the Neon Tide the Señora — and then Lola puts you straight onto your first job, no question asked',
+    a.meeting && a.met.next === 'courier2' && !a.met.offer && a.met.guide === 'ring', JSON.stringify(a.met));
   console.log('  info  the flight in, unhurried: ' + a.flightSecs + ' s');
 
   // --- Lola's first day: shown around ---
   var g = await page.evaluate(function () {
-    var r = {}, E = window.E2E, M = GAME.missions, G = GAME.guide;
-    GAME.lola.choose(/SHOW ME AROUND/); E.ff(0.5);
-    r.step = G.step; r.rings = E.rings();
+    var r = {}, E = window.E2E, M = GAME.missions, G = GAME.guide, P = GAME.player;
+    E.ff(0.5);
+    r.step = G.step; r.rings = E.rings(); r.strangers = GAME.strangers.total;
+    // and it is not a choice: drive off the other way and she sends you back
+    var f = GAME.focus();
+    GAME.test.teleport(f.x - 600, f.z - 400); E.ff(2);
+    r.held = G.step === 'ring' && GAME.prefs.guide === 'on' && E.log.pages.some(function (p) { return /Wrong way, kid/.test(p); });
     return r;
   });
-  check('first day: SHOW ME AROUND routes you to BEACH RUN, the one ring out', g.step === 'ring' && g.rings.join() === 'BEACH RUN*', JSON.stringify(g));
+  check('first day: Lola routes you to BEACH RUN, the one ring out, no favours on the streets yet', g.step === 'ring' && g.rings.join() === 'BEACH RUN*' && g.strangers === 0, JSON.stringify(g));
+  check('first day: drive off the other way and Lola sends you back — the first job is not optional', g.held, JSON.stringify(g));
   var beach = await play(page, 'courier2');
   check('first day: BEACH RUN ends at the lock-up, with Lola at her switchboard', beach.scenes.indexOf('lola-meet') >= 0, JSON.stringify(beach.scenes));
   var g2 = await page.evaluate(function () {

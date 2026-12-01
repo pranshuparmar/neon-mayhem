@@ -198,6 +198,8 @@ GAME.story = (function () {
       return d ? d.name : id;
     },
     call: function (id) { var c = CALLS[id]; return Array.isArray(c) ? c[1] : c || ''; },
+    // somebody else has called you about this one already (guide.js)
+    hush: function (id) { called = id; },
     // how far along, for the pause screen and Lola's tally
     get step() { return Math.min(state().step, CHAIN.length); },
     // headless: put the story at a step (an index or a chain id)

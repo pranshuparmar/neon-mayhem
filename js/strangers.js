@@ -28,7 +28,12 @@ GAME.strangers = (function () {
   function done(id) { var s = prefs().strangers || {}; return !!s[id]; }
   function doneCount() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (done(DEFS[i].id)) n++; return n; }
   // the island's six are there once the bridges are
-  function avail(d) { return !d.isla || !!(GAME.isla && GAME.isla.isOpen()); }
+  // (and in the story, nobody asks a favour of somebody who has not done
+  // their first job yet: they are about once BEACH RUN is passed)
+  function avail(d) {
+    if (GAME.story && GAME.story.enabled && !GAME.story.passed('courier2')) return false;
+    return !d.isla || !!(GAME.isla && GAME.isla.isOpen());
+  }
   function reachable() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (avail(DEFS[i])) n++; return n; }
   function onIsla(x, z) { return !!(GAME.isla && GAME.isla.contains(x, z)); }
   function say(t, s) { GAME.hud.message(t, s || 3.5); }

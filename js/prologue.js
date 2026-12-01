@@ -14,7 +14,10 @@
 //
 // Kill him before he is in the car and it is over, and it starts again at
 // the airport (he is somebody the story needs); wreck the car with him in it
-// and he gets out and takes a cab.
+// and he gets out and takes a cab. Every leg of the way has a clock on it —
+// fair for somebody following the line on the map, no time to wander off
+// with him — and so does the way to the club when he has taken a cab: run
+// one out and that is no way to start either.
 //
 // It is the story's first step (story.js 'arrival'), and nothing else is on
 // offer while it runs. Walking away (X twice) leaves the club's gold ring on
@@ -23,7 +26,9 @@ GAME.prologue = (function () {
   var phase = null;        // 'getin', 'go', 'wait' (walked away), 'meet', 'again' (failed), or null
   var car = null, teo = null, plane = null, ring = null, route = null, routeT = 0;
   var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, abandonAsk = 0;
-  var leg = 0, drive = null, againT = 0;
+  var leg = 0, drive = null, againT = 0, legT = -1, legWarned = false;
+  // the clock for a leg: the road there at a fair lick, and some to spare
+  var LEG_PACE = 13, LEG_SLACK = 20, LEG_MIN = 35;
 
   function P() { return GAME.player; }
   function S() { return GAME.story; }
@@ -157,6 +162,8 @@ GAME.prologue = (function () {
   // ---------- starting ----------
   function begin(again) {
     var p = P(), C = GAME.city, ap = apron();
+    if (p.inCar) GAME.exitCar();   // (out of his car before it goes)
+    legT = -1; GAME.hud.missionTimer(null);
     if (car && !car.gone) GAME.vehicles.removeCar(car);
     if (teo && !teo.gone) GAME.peds.removePed(teo);
     car = null; teo = null;
@@ -235,7 +242,7 @@ GAME.prologue = (function () {
     if (teo && teo.dead && (phase === 'getin' || phase === 'go')) { fail('Teo\'s dead — nobody vouches for you now.'); return; }
     if (p.state !== 'alive') {
       // down on the way: he takes a cab, and waits at the club
-      if (phase === 'getin' || phase === 'go') { aboard = false; lose(); phase = 'go'; said.cab = true; }
+      if (phase === 'getin' || phase === 'go') { aboard = false; lose(); phase = 'go'; said.cab = true; legT = -1; }
       return;
     }
     if (phase === 'meet') return;
@@ -261,6 +268,7 @@ GAME.prologue = (function () {
         }
         aboard = true; phase = 'go'; routeT = 0; leg = 0;
         drive = { t: 0, hp0: car.hp, stars: 0 };
+        startLeg();
         obj('The long way — ' + STOPS[0].name + ' (1 of ' + STOPS.length + ')');
         say('Not straight there — the club\'s round the corner, and I want to see what you can do. The long way. Out the gate, the harbour first. Don\'t scratch it.', 8);
         return;
@@ -272,7 +280,7 @@ GAME.prologue = (function () {
         lose();
         if (GAME.track) GAME.track('prologue-cab');
         say('Fine — I\'ll get a cab. The Neon Tide, south end of the strip. Don\'t be long.', 7);
-        phase = 'go'; routeT = 0;
+        phase = 'go'; routeT = 0; startLeg();
         obj('Get to the Neon Tide — Teo\'s meeting you there');
       }
       return;
@@ -285,17 +293,30 @@ GAME.prologue = (function () {
         aboard = false;
         say('My car! Look at it! Forget it — I\'ll get a cab. The Neon Tide. Try not to wreck anything on the way.', 7);
         obj('Get to the Neon Tide — Teo\'s meeting you there');
-        routeT = 0;
+        routeT = 0; startLeg();
       }
       if (aboard && !inHisCar()) aboard = car && !car.dead && U.dist2(f.x, f.z, car.pos.x, car.pos.z) < 30 * 30 && !p.inCar;
       if (aboard && inHisCar()) { watch(dt); talk(f, dd); }
-      if (phase === 'go') stepRoute(dt);
+      if (phase === 'go') {
+        stepRoute(dt);
+        if (legT < 0) startLeg();
+        legT -= dt;
+        GAME.hud.missionTimer(legT, true);
+        if (legT < 12 && !legWarned) {
+          legWarned = true;
+          say(aboard ? 'Clock\'s ticking, rookie. I said I wanted to see you drive.' : 'Where are you? I\'m not standing outside this club all night.', 5);
+        }
+        if (legT <= 0) {
+          fail(aboard ? 'too slow — Teo got out and called a cab. That\'s no way to start.' : 'Teo got tired of waiting outside the club.');
+          return;
+        }
+      }
       // the long way, a stop at a time
       if (aboard && leg < STOPS.length) {
         var sp = stop(leg);
         if (U.dist2(f.x, f.z, sp.x, sp.z) < STOP_R * STOP_R) {
           say(STOPS[leg].line, 9);
-          leg++; routeT = 0;
+          leg++; routeT = 0; startLeg();
           obj(leg < STOPS.length ? 'The long way — ' + STOPS[leg].name + ' (' + (leg + 1) + ' of ' + STOPS.length + ')' : 'Drive Teo to the Neon Tide');
           if (GAME.audio.pickup) GAME.audio.pickup();
         } else if (dd < 15 && !said.early) {
@@ -341,13 +362,22 @@ GAME.prologue = (function () {
     if (drive.t > PAR * 1.6) return 'Drives like my mother — but gets there, and not a scratch on the car.';
     return 'Drives like the devil — I watched.';
   }
+  // a leg's clock, from where you are to where it goes
+  function startLeg() {
+    var f = GAME.focus(), to = next(), nodes = GAME.nav.roadPath(f.x, f.z, to.x, to.z), len = 0;
+    for (var i = 1; i < nodes.length; i++) len += Math.sqrt(U.dist2(nodes[i].x, nodes[i].z, nodes[i - 1].x, nodes[i - 1].z));
+    len += Math.sqrt(U.dist2(f.x, f.z, to.x, to.z)) * (nodes.length ? 0 : 1);
+    legT = Math.max(LEG_MIN, Math.round(len / LEG_PACE + LEG_SLACK));
+    legWarned = false;
+  }
   // gone wrong: said, and back to the airport in a moment
   function fail(reason) {
+    legT = -1; GAME.hud.missionTimer(null);
     phase = 'again'; againT = 3; said.fade = false; aboard = false;
     if (teo && !teo.gone && !teo.dead) { GAME.peds.removePed(teo); teo = null; }
     GAME.hud.missionEnd();
     GAME.audio.sting('wasted');
-    GAME.hud.message('THE LAST SEAT FAILED — ' + reason, 4);
+    GAME.hud.message('THE LAST SEAT FAILED — ' + reason.charAt(0).toUpperCase() + reason.slice(1), 4);
     if (GAME.track) GAME.track('prologue-failed');
   }
   // he gets out of it (and out of the street): there is a cab in his future
@@ -377,6 +407,7 @@ GAME.prologue = (function () {
   }
   function meet() {
     phase = 'meet';
+    legT = -1; GAME.hud.missionTimer(null);
     GAME.hud.missionEnd();
     var done = function () { finishUp(); };
     var sc = meetScene();
@@ -396,7 +427,7 @@ GAME.prologue = (function () {
     GAME.audio.sting('win');
     GAME.save();
     if (GAME.track) GAME.track('prologue-done');
-    // Lola, on the new pager: shown around, or your own way (guide.js)
+    // Lola, on the new pager, and straight to the first job (guide.js)
     if (GAME.guide && GAME.guide.offer && GAME.guide.offer()) return;
   }
 
@@ -436,7 +467,7 @@ GAME.prologue = (function () {
     lose();
     aboard = false;
     if (car && !car.gone) car.mission = false;   // (his car stays where it is, anybody's)
-    phase = 'wait'; route = null;
+    phase = 'wait'; route = null; legT = -1; GAME.hud.missionTimer(null);
     if (GAME.track) GAME.track('prologue-walked-away');
     GAME.hud.missionEnd();
     say('Suit yourself, rookie. The Neon Tide, south end of the strip — any time. The ring\'s on your map.', 7);
@@ -454,6 +485,7 @@ GAME.prologue = (function () {
     get activeJob() { return phase === 'getin' || phase === 'go' ? { def: { job: false } } : null; },
     get aboard() { return aboard; },
     get teo() { return teo; },
+    get legTime() { return legT; },
     get car() { return car; },
     route: function () { return phase === 'go' ? route : null; },
     target: function () { if (phase !== 'go' && phase !== 'wait') return null; var d = next(); return [d.x, d.z]; },

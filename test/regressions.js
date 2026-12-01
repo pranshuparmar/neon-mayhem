@@ -15852,6 +15852,18 @@ function withTimeout(p, ms) {
       car = GAME.prologue.car;
       // in his car, he gets in
       if (car) { GAME.test.enterNearestCar(car); ff(3); }
+      // Every leg has a clock — you could take Teo and wander off with him
+      // for as long as you liked. Sat still past it, THE LAST SEAT fails and
+      // starts again at the airport.
+      var lt0 = GAME.prologue.legTime;
+      r.clock = { lt: Math.round(lt0), timed: lt0 > 30 && lt0 < 120 };
+      ff(lt0 + 0.5);
+      r.clock.phase = GAME.prologue.phase;
+      r.clock.msg = (window.__msgs || []).filter(function (m) { return /LAST SEAT FAILED.*slow/i.test(m); }).length > 0;
+      ff(4);
+      r.clock.back = GAME.prologue.phase === 'getin' && !!GAME.prologue.car;
+      car = GAME.prologue.car;
+      if (car) { GAME.test.enterNearestCar(car); ff(3); }
       r.aboard = GAME.prologue.aboard;
       // The club was three hundred metres from the airport gate — no drive at
       // all for a man who wants to see you drive. He has you take the long
@@ -15884,6 +15896,24 @@ function withTimeout(p, ms) {
       r.wreck0 = P.state;
       r.wreckSaid = said2.some(function (t) { return /^TEO: My car/.test(t); });
       r.wreck = { aboard: GAME.prologue.aboard, phase: GAME.prologue.phase, dead: !!(car2 && car2.dead) };
+      // And after the Señora, the first job is not a choice: no "show me
+      // around / find my own way", Lola puts you on BEACH RUN, walking off is
+      // not leaving it, and shifts and favours wait until it is done.
+      var guide0 = GAME.prefs.guide;
+      delete GAME.prefs.guide;
+      var dr2 = GAME.prologue.door();
+      GAME.test.teleport(dr2.x - 6, dr2.z); ff(1.5);
+      r.firstJob = { next: Sy.next(), card: GAME.lola.isOpen, step: GAME.guide.step, guide: GAME.prefs.guide, strangers: GAME.strangers.total };
+      var away = GAME.city.nearestRoadPoint(dr2.x - 380, dr2.z - 420);   // (downtown, well off the way: on dry land)
+      GAME.test.teleport(away.x, away.z); ff(3);
+      r.firstJob.held = GAME.prefs.guide === 'on' && !!GAME.guide.step;
+      var cab = GAME.test.spawnCar('taxi', 3, 0); spawned.push(cab); ff(0.1);
+      GAME.test.enterNearestCar(cab); ff(1.5);
+      GAME.test.pressKey('KeyJ', true); ff(1 / 60); GAME.test.pressKey('KeyJ', false); ff(0.5);
+      r.firstJob.noShift = !M.active && (window.__msgs || []).some(function (m) { return /first job waiting/.test(m); });
+      if (!r.firstJob.noShift) r.firstJob.why = { inCar: P.inCar, type: P.car && P.car.type, avail: GAME.jobAvailable, active: !!M.active, onJob: GAME.onJob(), wanted: GAME.police.wanted, last: (window.__msgs || []).slice(-3) };
+      if (P.inCar) GAME.exitCar(); ff(0.4);
+      GAME.guide.skip(); GAME.prefs.guide = guide0 || 'done';
       GAME.prologue.reset(); Sy.step = 'courier2'; ff(0.5);
       // --- one ring out: the story's next, in gold
       r.first = named();
@@ -15978,6 +16008,11 @@ function withTimeout(p, ms) {
     st.longWay > 1500 && st.early && st.early.phase === 'go' && st.early.next === 'arrival' && st.leg === 3, JSON.stringify({ way: st.longWay, early: st.early, leg: st.leg }));
   check('story: Teo gets in, and at the Neon Tide the Señora hands you to Lola',
     st.aboard && st.met && st.met.next === 'courier2' && st.met.done && st.met.intro, JSON.stringify([st.aboard, st.met]));
+  check('story: every leg of Teo\'s drive has a clock — sat still past it, THE LAST SEAT fails and starts again',
+    st.clock && st.clock.timed && st.clock.phase === 'again' && st.clock.msg && st.clock.back, JSON.stringify(st.clock));
+  check('story: after the Señora the first job is not a choice — Lola puts you on BEACH RUN and keeps you on it; shifts and favours wait',
+    st.firstJob && st.firstJob.next === 'courier2' && !st.firstJob.card && !!st.firstJob.step && st.firstJob.guide === 'on' && st.firstJob.strangers === 0 && st.firstJob.held && st.firstJob.noShift,
+    JSON.stringify(st.firstJob));
   check('story: his car wrecked with him in it, Teo is out of it and takes a cab',
     st.wreck && st.wreck.dead && !st.wreck.aboard && st.wreck.phase === 'go' && st.wreck0 === 'alive' && st.wreckSaid, JSON.stringify([st.wreck, st.wreck0, st.wreckSaid]));
   check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));

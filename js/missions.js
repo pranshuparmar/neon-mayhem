@@ -3167,6 +3167,11 @@ GAME.missions = (function () {
       if (retry && stepRetry(dt, P, hot)) return;
       if (jobKind && (GAME.keyPressed('KeyJ') || GAME.input.touch.job)) {
         GAME.input.touch.job = false;
+        // (in the story, the first job comes first: guide.js)
+        if (GAME.story && GAME.story.enabled && !GAME.story.passed('courier2')) {
+          GAME.hud.message('Lola\'s got your first job waiting — BEACH RUN, the gold ring on your map. Shifts after that.', 3.5);
+          return;
+        }
         if (jobHot) {
           GAME.hud.message('Nobody rides with the heat on you — lose the stars first.', 2.5);
           return;
