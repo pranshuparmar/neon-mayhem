@@ -349,9 +349,19 @@ var HEIST = async function () {
     // in his car: he walks round and gets in
     GAME.test.enterNearestCar(car); E.ff(4);
     r.aboard = GAME.prologue.aboard && GAME.prologue.phase === 'go';
-    // the drive: along the roads from the airport to the club, a hop at a time
-    var door = GAME.prologue.door(), f = GAME.focus(), nodes = GAME.nav.roadPath(f.x, f.z, door.x, door.z);
-    for (var i = 0; i < nodes.length; i++) { GAME.test.teleport(nodes[i].x, nodes[i].z); E.ff(0.4); }
+    // the drive: the long way he asks for, along the roads, a hop at a time —
+    // the harbour, downtown, the north end of the strip, then the club
+    var door = GAME.prologue.door(), legs = GAME.prologue.stops().concat([door]);
+    r.drove = 0;
+    legs.forEach(function (to) {
+      var f = GAME.focus(), nodes = GAME.nav.roadPath(f.x, f.z, to.x, to.z);
+      for (var i = 0; i < nodes.length; i++) {
+        r.drove += i ? Math.hypot(nodes[i].x - nodes[i - 1].x, nodes[i].z - nodes[i - 1].z) : 0;
+        GAME.test.teleport(nodes[i].x, nodes[i].z); E.ff(0.4);
+      }
+      if (to !== door) { GAME.test.teleport(to.x, to.z); E.ff(0.6); }
+    });
+    r.drove = Math.round(r.drove);
     r.teo = E.log.pages.filter(function (p) { return /^TEO:/.test(p); });
     GAME.test.teleport(door.x - 8, door.z); E.ff(1);
     r.meeting = GAME.scenes.active;
@@ -362,8 +372,9 @@ var HEIST = async function () {
   check('new game: the story starts at the flight in, with $40', a.title.next === 'arrival' && a.title.cash === 40, JSON.stringify(a.title));
   check('new game: the title opens on the plane — Teo talking, a scene of three shots', a.flying && a.firstLine === 'teo' && a.shots === 3, JSON.stringify(a));
   check('new game: down at the airport by his pink car, and no rings out yet', a.landed.phase === 'getin' && a.landed.car && a.landed.near && a.landed.rings === 0, JSON.stringify(a.landed));
-  check('new game: Teo gets in, and talks the drive through Rico\'s harbour onto the strip',
-    a.aboard && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify(a.teo));
+  check('new game: Teo gets in, and has you take the long way — the harbour, downtown, the strip — talking it through',
+    a.aboard && a.drove > 1500 && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Centro Alto/.test(p); }) &&
+    a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify({ drove: a.drove, teo: a.teo }));
   check('new game: at the Neon Tide the Señora — and then Lola\'s offer to show you around',
     a.meeting && a.met.next === 'courier2' && a.met.offer && a.met.options.some(function (o) { return /SHOW ME AROUND/.test(o); }), JSON.stringify(a.met));
   console.log('  info  the flight in, unhurried: ' + a.flightSecs + ' s');

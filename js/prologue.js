@@ -3,19 +3,27 @@
 // the seat beside Teo Marín — gold chain, pink shirt, a friend to everybody
 // — who asks what you do, hears that you are running, and says he will put
 // in a word with his boss. You land, he carries your bag out to his car and
-// tosses you the keys (he wants to see you drive before he vouches for you),
-// and you drive him through Rico's harbour onto the Señora's strip, with
-// him telling you whose streets are whose on the way, to the Neon Tide. He
-// walks you in, Celeste Navarro looks you over, remembers her own plane in
-// '79, and hands you a pager: when it goes off, it's Lola.
+// tosses you the keys: he wants to see you drive before he vouches for you,
+// and the club is a few blocks from the airport, so he has you take the long
+// way — through Rico's harbour, up through downtown, onto the north end of
+// the Señora's strip and down it — telling you whose streets are whose as
+// you go, and watching how you drive. At the Neon Tide he walks you in, and
+// what he tells her about your driving is what he saw. Celeste Navarro looks
+// you over, remembers her own plane in '79, and hands you a pager: when it
+// goes off, it's Lola.
+//
+// Kill him before he is in the car and it is over, and it starts again at
+// the airport (he is somebody the story needs); wreck the car with him in it
+// and he gets out and takes a cab.
 //
 // It is the story's first step (story.js 'arrival'), and nothing else is on
 // offer while it runs. Walking away (X twice) leaves the club's gold ring on
 // the map: walk up to its door whenever you like and the meeting goes on.
 GAME.prologue = (function () {
-  var phase = null;        // 'getin', 'go', 'wait' (walked away), 'meet', or null
+  var phase = null;        // 'getin', 'go', 'wait' (walked away), 'meet', 'again' (failed), or null
   var car = null, teo = null, plane = null, ring = null, route = null, routeT = 0;
   var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, abandonAsk = 0;
+  var leg = 0, drive = null, againT = 0;
 
   function P() { return GAME.player; }
   function S() { return GAME.story; }
@@ -39,6 +47,26 @@ GAME.prologue = (function () {
     var L = GAME.landmarks, d = L && L.at ? L.at('tide', 2.5, 12) : null;
     return d || { x: 198, z: 430 };
   }
+  // The long way round. The club is three hundred metres from the airport
+  // gate, which is no drive at all; he wants to see what you can do, and he
+  // wants you to see the town: Rico's harbour, the money downtown, and the
+  // Señora's strip from its north end, the bridges out over the water.
+  var STOPS = [
+    { x: -300, z: 150, name: 'the harbour',
+      line: 'Puerto Viejo — the harbour. Rico Salazar\'s. See the plum shirts on the corner? Don\'t stop here. Up into downtown next.' },
+    { x: -40, z: -50, name: 'downtown',
+      line: 'Centro Alto. The towers, the film lot, the money. None of it ours. Yet. Now the strip — the north end of it.' },
+    { x: 300, z: -250, name: 'the north end of the strip',
+      line: 'The Ocean Strip. That\'s ours — the Señora\'s, and her people wear pink. Out over the water, Isla Verde: the bridges are shut, Rico\'s friends at City Hall. Now down the strip to the Neon Tide.' }
+  ];
+  function stop(i) {
+    var s = STOPS[i];
+    if (!s.rp) { var r = GAME.city.nearestRoadPoint(s.x, s.z); s.rp = { x: r.x, z: r.z }; }
+    return s.rp;
+  }
+  var STOP_R = 16;
+  // where the way leads now: the next stop with him in the car, else the club
+  function next() { return aboard && leg < STOPS.length ? stop(leg) : door(); }
 
   // ---------- the flight in (scenes.js, with a shot of its own) ----------
   // The island hopper — the airport's own white Skywhistle — circling out
@@ -65,14 +93,19 @@ GAME.prologue = (function () {
     var A = GAME.city.airport, a = CRUISE.a0 + CRUISE.w * t;
     return { x: A.cx + Math.cos(a) * CRUISE.r, z: A.cz + Math.sin(a) * CRUISE.r, h: Math.atan2(-Math.sin(a), Math.cos(a)) };
   }
-  // finals from the west: down over the threshold, then the roll-out
+  // Finals from the west, down a glide slope that crosses the airport fence
+  // with height to spare (it came in on a curve that had it under the fence
+  // and through it), a flare, wheels down well along the runway, and the
+  // roll-out toward the terminal.
+  var LAND = { app: 10, roll: 5, slope: 0.1, run: 700, past: 110, rollout: 130, flare: 40 };
   function landingAt(t) {
-    var A = GAME.city.airport, x0 = A.minX - 560, x1 = A.minX + 10, x2 = A.minX + 120;
-    if (t < 9) {
-      var k = t / 9;
-      return { x: x0 + (x1 - x0) * k, y: 1.2 + 70 * (1 - k) * (1 - k), z: A.cz, pitch: 0.08 * (1 - k) };
+    var A = GAME.city.airport, x1 = A.minX + LAND.past, x0 = x1 - LAND.run, x2 = x1 + LAND.rollout;
+    if (t < LAND.app) {
+      var x = x0 + (x1 - x0) * (t / LAND.app), d = x1 - x;
+      var y = 1.2 + LAND.slope * d * Math.min(1, d / LAND.flare);
+      return { x: x, y: y, z: A.cz, pitch: -0.05 };
     }
-    var r = Math.min(1, (t - 9) / 4), e = 1 - (1 - r) * (1 - r);
+    var r = Math.min(1, (t - LAND.app) / LAND.roll), e = 1 - (1 - r) * (1 - r);
     return { x: x1 + (x2 - x1) * e, y: 1.2, z: A.cz, pitch: 0 };
   }
   function flight() {
@@ -98,11 +131,14 @@ GAME.prologue = (function () {
           ['teo', 'Everybody can drive.'],
           ['you', 'Not like me.'],
           ['teo', 'My boss is always looking for people who don\'t ask questions. I\'ll put in a word.']] },
-      { set: null, minT: 11,
+      { set: null, minT: LAND.app + LAND.roll - 1,
         act: function (dt, t) { var l = landingAt(t); putPlane(l.x, l.y, l.z, Math.PI / 2, l.pitch, 0); },
+        // (on the near side of the runway, between it and the fence, a little
+        // short of where the wheels go down: the terminal and the tower stand
+        // behind the plane as it rolls, not between it and the camera)
         view: function (t) {
           var l = landingAt(t);
-          return { pos: { x: A.minX + 40, y: 4.5, z: A.cz + 30 }, look: { x: l.x, y: l.y + 1, z: l.z }, fov: 42 };
+          return { pos: { x: A.minX + LAND.past - 40, y: 4.5, z: A.cz - 22 }, look: { x: l.x, y: l.y + 1, z: l.z }, fov: 42 };
         },
         lines: [['teo', 'Welcome to Costa Rosa, rookie.']] },
       // (beside his car, on the driver's side, the car between them and the
@@ -112,13 +148,18 @@ GAME.prologue = (function () {
         lines: [
           ['teo', 'Your bag. Old habits — I worked that baggage belt six years.'],
           ['you', 'Thanks.'],
-          ['teo', 'That\'s my car. You drive. If I\'m putting my name next to yours, I want to see it.']] }
+          ['teo', 'That\'s my car. You drive. If I\'m putting my name next to yours, I want to see it.'],
+          ['you', 'Where to?'],
+          ['teo', 'The long way. I\'ll tell you where.']] }
     ] };
   }
 
   // ---------- starting ----------
-  function begin() {
+  function begin(again) {
     var p = P(), C = GAME.city, ap = apron();
+    if (car && !car.gone) GAME.vehicles.removeCar(car);
+    if (teo && !teo.gone) GAME.peds.removePed(teo);
+    car = null; teo = null;
     // clear the apron, and his car on it
     GAME.world.cars.slice().forEach(function (c) {
       if (c !== p.car && U.dist2(c.pos.x, c.pos.z, ap.x, ap.z) < 18 * 18) GAME.vehicles.removeCar(c);
@@ -131,8 +172,15 @@ GAME.prologue = (function () {
     GAME.cam.yaw = p.heading; GAME.cam.x = GAME.cam.y = GAME.cam.z = null;
     teo = GAME.peds.spawnPed(ap.x + 2.6, ap.z + 1.2, { look: look('teo') });
     if (teo) { teo.jobPed = true; teo.state = 'wait'; teo.speed = 0; teo.heading = -Math.PI / 2; teo.mesh.rotation.y = teo.heading; }
-    aboard = false; waited = 0; said = {}; nagT = 0;
+    aboard = false; waited = 0; said = {}; nagT = 0; leg = 0; drive = null;
     phase = 'getin';
+    // (again, after it went wrong: straight to the car, no second flight)
+    if (again) {
+      GAME.police.clearWanted();
+      obj('Get in Teo\'s car — ' + getInKey());
+      say('Let\'s try that again, rookie. You drive, I vouch. That\'s the deal.', 6);
+      return;
+    }
     if (GAME.track) GAME.track('prologue-begun');
     makePlane();
     var go = function () { dropPlane(); if (teo && !teo.gone) teo.mesh.visible = true; obj('Get in Teo\'s car — ' + getInKey()); };
@@ -175,6 +223,16 @@ GAME.prologue = (function () {
       return;
     }
     if (!pending()) { tidy(); return; }
+    // gone wrong: a moment, a blackout, and back at the airport
+    if (phase === 'again') {
+      if (p.state !== 'alive') return;
+      againT -= dt;
+      if (againT <= 0.5 && !said.fade) { said.fade = true; GAME.hud.fadeSet(1); }
+      if (againT <= 0) { begin(true); GAME.hud.fadeSet(0); }
+      return;
+    }
+    // he is somebody the story needs: dead, and it is over
+    if (teo && teo.dead && (phase === 'getin' || phase === 'go')) { fail('Teo\'s dead — nobody vouches for you now.'); return; }
     if (p.state !== 'alive') {
       // down on the way: he takes a cab, and waits at the club
       if (phase === 'getin' || phase === 'go') { aboard = false; lose(); phase = 'go'; said.cab = true; }
@@ -201,9 +259,10 @@ GAME.prologue = (function () {
           }
           return;
         }
-        aboard = true; phase = 'go'; routeT = 0;
-        obj('Drive Teo to the Neon Tide');
-        say('Out the gate, rookie. I\'ll tell you where. Don\'t scratch it.', 5);
+        aboard = true; phase = 'go'; routeT = 0; leg = 0;
+        drive = { t: 0, hp0: car.hp, stars: 0 };
+        obj('The long way — ' + STOPS[0].name + ' (1 of ' + STOPS.length + ')');
+        say('Not straight there — the club\'s round the corner, and I want to see what you can do. The long way. Out the gate, the harbour first. Don\'t scratch it.', 8);
         return;
       }
       waited += dt;
@@ -220,9 +279,31 @@ GAME.prologue = (function () {
     }
 
     if (phase === 'go' || phase === 'wait') {
+      // his car wrecked with him in it: he is out of it, and done with you
+      // driving him anywhere
+      if (aboard && car && car.dead) {
+        aboard = false;
+        say('My car! Look at it! Forget it — I\'ll get a cab. The Neon Tide. Try not to wreck anything on the way.', 7);
+        obj('Get to the Neon Tide — Teo\'s meeting you there');
+        routeT = 0;
+      }
       if (aboard && !inHisCar()) aboard = car && !car.dead && U.dist2(f.x, f.z, car.pos.x, car.pos.z) < 30 * 30 && !p.inCar;
-      if (aboard && inHisCar()) talk(f, dd);
+      if (aboard && inHisCar()) { watch(dt); talk(f, dd); }
       if (phase === 'go') stepRoute(dt);
+      // the long way, a stop at a time
+      if (aboard && leg < STOPS.length) {
+        var sp = stop(leg);
+        if (U.dist2(f.x, f.z, sp.x, sp.z) < STOP_R * STOP_R) {
+          say(STOPS[leg].line, 9);
+          leg++; routeT = 0;
+          obj(leg < STOPS.length ? 'The long way — ' + STOPS[leg].name + ' (' + (leg + 1) + ' of ' + STOPS.length + ')' : 'Drive Teo to the Neon Tide');
+          if (GAME.audio.pickup) GAME.audio.pickup();
+        } else if (dd < 15 && !said.early) {
+          said.early = true;
+          say('Not yet — I said the long way. ' + STOPS[leg].name.charAt(0).toUpperCase() + STOPS[leg].name.slice(1) + ' first.', 5);
+        }
+        return;
+      }
       // at the door, stopped, and clean
       var slow = !p.inCar || Math.abs(p.car.speed) < 4;
       if (dd < 15 && slow) {
@@ -235,31 +316,39 @@ GAME.prologue = (function () {
       }
     }
   }
-  // what he says on the way, about where you are
+  // what he says on the way that is not about a stop: a cruiser going by,
+  // the club coming up
   function talk(f, dd) {
-    var dist = GAME.city.districtAt(f.x, f.z);
-    if (dist === 'harbor' && !said.harbour) {
-      said.harbour = true;
-      say('This is Puerto Viejo, the harbour. Rico Salazar\'s. See the plum shirts on the corner? Don\'t stop here.', 8);
-      return;
-    }
-    if (said.harbour && dist !== 'harbor' && !said.isla) {
-      said.isla = true;
-      say('Across the water east — Isla Verde. The bridges are shut. Rico\'s friends at City Hall. Nobody goes over: not by road, not by boat, not by air.', 9);
-      return;
-    }
     if (!said.cops) {
       var cop = GAME.world.cars.filter(function (c) { return c.isPolice && !c.dead && U.dist2(c.pos.x, c.pos.z, f.x, f.z) < 70 * 70; })[0];
       if (cop) { said.cops = true; say('Cops. Stars on you and they come. Don\'t give them a reason tonight.', 6); return; }
     }
-    // (the club stands at the strip's own end: from the harbour side you are
-    // on it for a block at most, so he says it as it comes into view)
-    if ((dist === 'strip' || dd < 260) && !said.strip) {
-      said.strip = true;
-      say('And up ahead — the Ocean Strip. That\'s ours. The Señora\'s — and her people wear pink.', 7);
-      return;
-    }
-    if (dd < 90 && said.strip && !said.club) { said.club = true; say('The Neon Tide. Pull up out front.', 4); }
+    if (leg >= STOPS.length && dd < 90 && !said.club) { said.club = true; say('The Neon Tide. Pull up out front.', 4); }
+  }
+  // and how you drive it: the clock, the dents, the law
+  function watch(dt) {
+    if (!drive) return;
+    drive.t += dt;
+    drive.stars = Math.max(drive.stars, GAME.police.wanted);
+  }
+  // what he tells her about it, from what he saw
+  var PAR = 120;   // seconds for the long way, driven like you mean it
+  function verdict() {
+    if (!drive || !car) return 'Drives like the devil — I watched.';
+    var dent = Math.max(0, 1 - car.hp / Math.max(1, drive.hp0));
+    if (drive.stars > 0) return 'Drives like the devil — the cops thought so too.';
+    if (dent > 0.35) return 'Drives like the devil. My car does not agree.';
+    if (drive.t > PAR * 1.6) return 'Drives like my mother — but gets there, and not a scratch on the car.';
+    return 'Drives like the devil — I watched.';
+  }
+  // gone wrong: said, and back to the airport in a moment
+  function fail(reason) {
+    phase = 'again'; againT = 3; said.fade = false; aboard = false;
+    if (teo && !teo.gone && !teo.dead) { GAME.peds.removePed(teo); teo = null; }
+    GAME.hud.missionEnd();
+    GAME.audio.sting('wasted');
+    GAME.hud.message('THE LAST SEAT FAILED — ' + reason, 4);
+    if (GAME.track) GAME.track('prologue-failed');
   }
   // he gets out of it (and out of the street): there is a cab in his future
   function lose() {
@@ -270,7 +359,7 @@ GAME.prologue = (function () {
   // ---------- the club, and the Señora ----------
   function meetScene() {
     var first = aboard
-      ? [['teo', 'Celeste. This is the kid from the plane. Needs work. Drives like the devil — I watched.']]
+      ? [['teo', 'Celeste. This is the kid from the plane. Needs work. ' + verdict()]]
       : [['teo', 'There you are. Took a cab — what kept you?'], ['teo', 'Celeste. This is the kid from the plane. Needs work. Drives like the devil.']];
     return { id: 'the-senora', shots: [
       { set: 'tide', cast: ['teo', 'celeste'], lines: first.concat([
@@ -297,10 +386,8 @@ GAME.prologue = (function () {
     done();
   }
   function finishUp() {
-    var d = door();
-    // and in he goes, to the bar
-    var q = GAME.peds.spawnPed(d.x + 1.5, d.z + 1, { look: look('teo') });
-    if (q) { q.jobPed = true; GAME.peds.walkInto(q, d.x, d.z - 4, 12); }
+    // (he goes in to the bar with her, inside the scene: no Teo is left in the
+    // street to be run over, and turn up alive in the next one)
     if (car && !car.gone) car.mission = false;   // his car is yours tonight
     car = null;
     GAME.prefs = GAME.prefs || {};
@@ -316,7 +403,7 @@ GAME.prologue = (function () {
 
   // ---------- the ring, and the way there ----------
   function stepRing() {
-    var d = door();
+    var d = next();
     if (!ring) {
       ring = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 6, 20, 1, true),
         new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
@@ -330,7 +417,7 @@ GAME.prologue = (function () {
     routeT -= dt;
     if (routeT > 0) return;
     routeT = 1;
-    var f = GAME.focus(), d = door();
+    var f = GAME.focus(), d = next();
     var nodes = GAME.nav.roadPath(f.x, f.z, d.x, d.z), pts = [];
     for (var i = 0; i < nodes.length; i++) pts.push([nodes[i].x, nodes[i].z]);
     pts.push([d.x, d.z]);
@@ -362,14 +449,20 @@ GAME.prologue = (function () {
     abandon: abandon,
     get pending() { return pending(); },
     // (walked away, it is not a job you are on: the street is yours)
-    get busy() { return phase === 'getin' || phase === 'go' || phase === 'meet'; },
+    get busy() { return phase === 'getin' || phase === 'go' || phase === 'meet' || phase === 'again'; },
     get phase() { return phase; },
     // (what the pause screen's ABANDON walks away from: hud.js)
     get activeJob() { return phase === 'getin' || phase === 'go' ? { def: { job: false } } : null; },
     get aboard() { return aboard; },
+    get teo() { return teo; },
     get car() { return car; },
     route: function () { return phase === 'go' ? route : null; },
-    target: function () { if (phase !== 'go' && phase !== 'wait') return null; var d = door(); return [d.x, d.z]; },
+    target: function () { if (phase !== 'go' && phase !== 'wait') return null; var d = next(); return [d.x, d.z]; },
+    get leg() { return leg; },
+    stops: function () { return STOPS.map(function (s, i) { return stop(i); }); },
+    get verdict() { return verdict(); },
+    // headless: the landing, sampled (seconds into the shot), and its shape
+    landing: landingAt, LAND: LAND,
     // headless: the whole of it put away
     reset: tidy,
     door: door,

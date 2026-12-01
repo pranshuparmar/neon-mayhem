@@ -15830,13 +15830,61 @@ function withTimeout(p, ms) {
       ff(1);
       var ap = GAME.prologue.apron(), car = GAME.prologue.car;
       r.plane = { phase: GAME.prologue.phase, car: !!car && car.type === 'sports', atAirport: Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z) < 8, noRings: named().length === 0 };
-      // in his car, he gets in; at the club, the Señora, and the first ring
+      // The landing came in on a curve that had it under the airport fence
+      // and through it, wheels down at the runway's very end: it crosses the
+      // fence with height to spare now, and lands a hundred metres on.
+      var A = GAME.city.airport, Lp = GAME.prologue.LAND, atFence = null, down = null;
+      for (var lt = 0; lt <= Lp.app + Lp.roll; lt += 0.02) {
+        var ls = GAME.prologue.landing(lt);
+        if (atFence === null && ls.x >= A.fx0) atFence = ls.y;
+        if (down === null && ls.y <= 1.25) down = ls.x;
+      }
+      r.landing = { overFence: +atFence.toFixed(1), downAt: Math.round(down - A.minX) };
+      // Teo shot before he is in the car: he lay there, and was in the car
+      // alive and talking the moment you sat in it. Now it is over, and it
+      // starts again at the airport, Teo and all.
+      var teo0 = GAME.prologue.teo;
+      GAME.peds.kill(teo0, 'test', true); ff(0.5);
+      r.teoDead = { phase: GAME.prologue.phase, msg: (window.__msgs || []).filter(function (m) { return /LAST SEAT FAILED/.test(m); }).length > 0 };
+      ff(4);
+      var teo1 = GAME.prologue.teo;
+      r.teoDead.again = GAME.prologue.phase === 'getin' && !!teo1 && teo1 !== teo0 && !teo1.dead && !!GAME.prologue.car && !GAME.prologue.car.gone;
+      car = GAME.prologue.car;
+      // in his car, he gets in
       if (car) { GAME.test.enterNearestCar(car); ff(3); }
       r.aboard = GAME.prologue.aboard;
+      // The club was three hundred metres from the airport gate — no drive at
+      // all for a man who wants to see you drive. He has you take the long
+      // way, and straight to the club is not it.
       var door = GAME.prologue.door();
       if (car) { car.pos.set(door.x - 9, GAME.city.groundY(door.x - 9, door.z), door.z); car.speed = 0; }
       ff(2);
+      r.early = { phase: GAME.prologue.phase, next: Sy.next() };
+      var stops = GAME.prologue.stops(), way = [[ap.x, ap.z]], longWay = 0;
+      stops.forEach(function (sp) { way.push([sp.x, sp.z]); });
+      way.push([door.x, door.z]);
+      for (var wi = 1; wi < way.length; wi++) {
+        var wn = GAME.nav.roadPath(way[wi - 1][0], way[wi - 1][1], way[wi][0], way[wi][1]);
+        for (var wj = 1; wj < wn.length; wj++) longWay += Math.hypot(wn[wj].x - wn[wj - 1].x, wn[wj].z - wn[wj - 1].z);
+      }
+      r.longWay = Math.round(longWay);
+      stops.forEach(function (sp) { if (car) { car.pos.set(sp.x, GAME.city.groundY(sp.x, sp.z), sp.z); car.speed = 0; } ff(0.6); });
+      r.leg = GAME.prologue.leg;
+      if (car) { car.pos.set(door.x - 9, GAME.city.groundY(door.x - 9, door.z), door.z); car.speed = 0; }
+      ff(2);
       r.met = { next: Sy.next(), done: !GAME.prologue.pending, intro: !!GAME.prefs.storyIntro };
+      // and his car wrecked with him in it: he is out, and takes a cab
+      delete GAME.prefs.story; delete GAME.prefs.storyIntro; GAME.bests = {}; ff(1);
+      var car2 = GAME.prologue.car;
+      // (stood a little off it first: this is about him, not about you going up with it)
+      var said2 = [], pg2 = GAME.hud.pager;
+      GAME.hud.pager = function (f, t) { said2.push(f + ': ' + t); return pg2.apply(GAME.hud, arguments); };
+      if (car2) { GAME.test.enterNearestCar(car2); ff(3); GAME.exitCar(); ff(0.5); GAME.test.teleport(car2.pos.x + 12, car2.pos.z); ff(0.2); GAME.vehicles.damageCar(car2, 1e5, 'test'); ff(1); }
+      GAME.hud.pager = pg2;
+      r.wreck0 = P.state;
+      r.wreckSaid = said2.some(function (t) { return /^TEO: My car/.test(t); });
+      r.wreck = { aboard: GAME.prologue.aboard, phase: GAME.prologue.phase, dead: !!(car2 && car2.dead) };
+      GAME.prologue.reset(); Sy.step = 'courier2'; ff(0.5);
       // --- one ring out: the story's next, in gold
       r.first = named();
       // --- the bridges: four jobs and every jump do not open them any more
@@ -15922,8 +15970,16 @@ function withTimeout(p, ms) {
   for (var sk in st2) st[sk] = st2[sk];
   check('story: a new game opens on the plane in — Teo\'s car at the airport, and no rings yet',
     st.fresh && st.fresh.next === 'arrival' && !st.fresh.legacy && st.fresh.shut && st.plane.phase === 'getin' && st.plane.car && st.plane.atAirport && st.plane.noRings, JSON.stringify([st.fresh, st.plane]));
+  check('story: the plane in crosses the airport fence high, and lands a hundred metres down the runway',
+    st.landing && st.landing.overFence > 8 && st.landing.downAt >= 100, JSON.stringify(st.landing));
+  check('story: Teo killed before he is in the car — THE LAST SEAT fails, and starts again at the airport with him in one piece',
+    st.teoDead && st.teoDead.phase === 'again' && st.teoDead.msg && st.teoDead.again, JSON.stringify(st.teoDead));
+  check('story: Teo has you take the long way — a real drive, and straight to the club is not it',
+    st.longWay > 1500 && st.early && st.early.phase === 'go' && st.early.next === 'arrival' && st.leg === 3, JSON.stringify({ way: st.longWay, early: st.early, leg: st.leg }));
   check('story: Teo gets in, and at the Neon Tide the Señora hands you to Lola',
     st.aboard && st.met && st.met.next === 'courier2' && st.met.done && st.met.intro, JSON.stringify([st.aboard, st.met]));
+  check('story: his car wrecked with him in it, Teo is out of it and takes a cab',
+    st.wreck && st.wreck.dead && !st.wreck.aboard && st.wreck.phase === 'go' && st.wreck0 === 'alive' && st.wreckSaid, JSON.stringify([st.wreck, st.wreck0, st.wreckSaid]));
   check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));
   check('story: four jobs and every stunt jump do not open the bridges; FRIENDS IN HIGH PLACES does', st.jumpsShut && st.storyOpens, JSON.stringify(st));
   check('story: with the bridges open, HIGH TIDE is not the island\'s first job, and the big score waits its turn',
