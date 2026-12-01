@@ -15840,6 +15840,19 @@ function withTimeout(p, ms) {
         if (down === null && ls.y <= 1.25) down = ls.x;
       }
       r.landing = { overFence: +atFence.toFixed(1), downAt: Math.round(down - A.minX) };
+      // Teo said "Teo." and you never said a word about who you were: the
+      // whole town was built around a man with no name. On the plane you
+      // trade names, in full; at the club Teo hands you to the Señora by
+      // name, and she gives hers.
+      var said = function (sc) { var o = []; sc.shots.forEach(function (sh) { sh.lines.forEach(function (l) { o.push(l); }); }); return o; };
+      var fl = said(GAME.prologue.script('flight')), mt = said(GAME.prologue.script('meet'));
+      var full = GAME.cast.full('you'), first = GAME.cast.first('you');
+      r.names = { full: full, label: GAME.cast.name('you'),
+        teo: fl.some(function (l) { return l[0] === 'teo' && /Teo Marín/.test(l[1]); }),
+        you: fl.some(function (l) { return l[0] === 'you' && l[1].indexOf(full) >= 0; }),
+        back: fl.some(function (l) { return l[0] === 'teo' && l[1].indexOf(first) >= 0; }),
+        vouch: mt.some(function (l) { return l[0] === 'teo' && l[1].indexOf(full) >= 0; }),
+        her: mt.some(function (l) { return l[0] === 'celeste' && /Celeste Navarro/.test(l[1]); }) };
       // Teo shot before he is in the car: he lay there, and was in the car
       // alive and talking the moment you sat in it. Now it is over, and it
       // starts again at the airport, Teo and all.
@@ -16000,6 +16013,8 @@ function withTimeout(p, ms) {
   for (var sk in st2) st[sk] = st2[sk];
   check('story: a new game opens on the plane in — Teo\'s car at the airport, and no rings yet',
     st.fresh && st.fresh.next === 'arrival' && !st.fresh.legacy && st.fresh.shut && st.plane.phase === 'getin' && st.plane.car && st.plane.atAirport && st.plane.noRings, JSON.stringify([st.fresh, st.plane]));
+  check('story: on the plane you and Teo trade names in full, and at the club he gives yours to the Señora and she gives hers',
+    st.names && /\S+ \S+/.test(st.names.full) && st.names.label !== 'YOU' && st.names.teo && st.names.you && st.names.back && st.names.vouch && st.names.her, JSON.stringify(st.names));
   check('story: the plane in crosses the airport fence high, and lands a hundred metres down the runway',
     st.landing && st.landing.overFence > 8 && st.landing.downAt >= 100, JSON.stringify(st.landing));
   check('story: Teo killed before he is in the car — THE LAST SEAT fails, and starts again at the airport with him in one piece',

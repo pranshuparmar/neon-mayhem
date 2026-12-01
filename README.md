@@ -44,7 +44,7 @@ Want the details? **[Read the full tour →](docs/FEATURES.md)**
 
 ## What's new
 
-- 📖 **A story, in order** — a new game opens on the plane in, beside Teo Marín, who drives in with you and walks you in to meet the Señora, Celeste Navarro. Seventeen story jobs in three acts, one gold ring at a time, each played once; four new ones (THE NEON TIDE, FRIENDS IN HIGH PLACES, VILLA SALAZAR, THE RAT); the bridges open with the story and only with it; side work that opens as you go; Villa Salazar for your trouble; and every story job there to replay from Lola's menu.
+- 📖 **A story, in order** — a new game opens on the plane in — you're Danny Byrne, $40 to your name — beside Teo Marín, who drives in with you and walks you in to meet the Señora, Celeste Navarro. Seventeen story jobs in three acts, one gold ring at a time, each played once; four new ones (THE NEON TIDE, FRIENDS IN HIGH PLACES, VILLA SALAZAR, THE RAT); the bridges open with the story and only with it; side work that opens as you go; Villa Salazar for your trouble; and every story job there to replay from Lola's menu.
 - 🚐 **The security van** — SECURITY down its sides and an amber light on the roof: knock it about till the back doors give, or take it off the guard, shake the law, and drive it into Lola's lock-up.
 - 🏎 **MINI MAYHEM RACE** — toy buggies, two laps round the pitch at Memorial Stadium.
 - 🏗 **Import/export** — two lists of wanted cars for the crane on the docks, paid by condition, with a bonus for each full list.

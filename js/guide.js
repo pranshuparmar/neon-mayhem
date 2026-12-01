@@ -244,7 +244,7 @@ GAME.guide = (function () {
     pr.guide = 'offered';
     save();
     if (GAME.track) GAME.track('guide-offered');
-    say('Lola, on your new pager. I run the Señora\'s phones. You start today: six bars on the sand need their supplies before the lunch crowd. The ring\'s on your map.', 9);
+    say((GAME.cast ? GAME.cast.first('you') : 'Danny') + '? Lola, on your new pager. I run the Señora\'s phones. You start today: six bars on the sand need their supplies before the lunch crowd. The ring\'s on your map.', 9);
     if (GAME.story.hush) GAME.story.hush('courier2');   // (that was the story's call for it)
     begin(true);
     return true;

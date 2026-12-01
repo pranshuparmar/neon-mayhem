@@ -113,6 +113,8 @@ GAME.prologue = (function () {
     var r = Math.min(1, (t - LAND.app) / LAND.roll), e = 1 - (1 - r) * (1 - r);
     return { x: x1 + (x2 - x1) * e, y: 1.2, z: A.cz, pitch: 0 };
   }
+  // the player's name, as he gives it and as they say it (cast.js)
+  function me(full) { var C = GAME.cast; return C ? (full ? C.full('you') : C.first('you')) : (full ? 'Danny Byrne' : 'Danny'); }
   function flight() {
     var A = GAME.city.airport, ap = apron();
     return { id: 'last-seat', shots: [
@@ -126,10 +128,11 @@ GAME.prologue = (function () {
         lines: [
           ['teo', 'First time in Costa Rosa?'],
           ['you', 'That obvious?'],
-          ['teo', 'You\'ve been looking at that ocean like it owes you money. Teo.'],
-          ['teo', 'Flying back from my mother\'s birthday. What brings you down here?'],
+          ['teo', 'You\'ve been looking at that ocean like it owes you money. I\'m Teo — Teo Marín. Born and raised down there.'],
+          ['you', me(true) + '.'],
+          ['teo', 'Good to know you, ' + me() + '. I\'m flying back from my mother\'s birthday. What brings you down here?'],
           ['you', 'Needed somewhere nobody knows me.'],
-          ['teo', 'Running from something.'],
+          ['teo', 'Well — somebody does now. Running from something?'],
           ['you', 'From everything. Put everything I had left on this ticket. Forty dollars says I\'m staying.'],
           ['teo', 'Then you picked the right town. Everybody in Costa Rosa is running from something. What do you do?'],
           ['you', 'Whatever pays. I can drive.'],
@@ -389,14 +392,14 @@ GAME.prologue = (function () {
   // ---------- the club, and the Señora ----------
   function meetScene() {
     var first = aboard
-      ? [['teo', 'Celeste. This is the kid from the plane. Needs work. ' + verdict()]]
-      : [['teo', 'There you are. Took a cab — what kept you?'], ['teo', 'Celeste. This is the kid from the plane. Needs work. Drives like the devil.']];
+      ? [['teo', 'Celeste — this is ' + me(true) + ', the kid from the plane. Needs work. ' + verdict()]]
+      : [['teo', 'There you are. Took a cab — what kept you?'], ['teo', 'Celeste — this is ' + me(true) + ', the kid from the plane. Needs work. Drives like the devil.']];
     // (the three of them, out front of the club: one shot, nobody trading places)
     return { id: 'the-senora', shots: [
       { set: 'tide', cast: ['celeste', 'teo', 'you'], lines: first.concat([
         ['celeste', 'Teo brings me strays from that airport.'],
         ['teo', 'Some of us turned out all right.'],
-        ['celeste', 'Where are you from, kid?'],
+        ['celeste', 'Celeste Navarro. On the strip they call me the Señora. Where are you from, ' + me() + '?'],
         ['you', 'Nowhere, now.'],
         ['celeste', 'I got off a plane in this town in \'79 with one suitcase. A kid on the baggage ramp carried it out to the taxis and wouldn\'t take a tip.'],
         ['celeste', 'So I hired him instead.'],
@@ -494,6 +497,8 @@ GAME.prologue = (function () {
     get verdict() { return verdict(); },
     // headless: the landing, sampled (seconds into the shot), and its shape
     landing: landingAt, LAND: LAND,
+    // headless: the scripts as they would play — the flight, or the meeting
+    script: function (id) { return id === 'meet' ? meetScene() : flight(); },
     // headless: the whole of it put away
     reset: tidy,
     door: door,

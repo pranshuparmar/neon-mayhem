@@ -58,9 +58,11 @@ GAME.cast = (function () {
       voice: { base: 134, wave: 'sawtooth', cps: 30, spread: 6, formant: 900, q: 1.8 },
       fig: { shirt: 0x5a6a8a, pants: 0x3a4458, skin: 0xeac8a8, hair: 'crew', hairCol: 0x8a8a90 }
     },
-    // the player: nobody in town ever got a name (herald.js), so YOU
+    // the player: off the plane with $40 and a name he gives once, to Teo.
+    // (The papers never get it: herald.js.) Change it here and everybody
+    // who says it says the new one.
     you: {
-      name: 'YOU', full: 'You', color: '#5ff0ff',
+      name: 'DANNY', first: 'Danny', full: 'Danny Byrne', color: '#5ff0ff',
       face: { bg: ['#38e8ff', '#2a1460'], sun: '#ff8a3d', rim: '#9ff6ff', skin: '#e2b48e', hair: 'short', hairCol: '#4a2c18',
         eyes: 'plain', eyeCol: '#3a5a7a', brows: 'flat', outfit: 'crockett', col: '#f4f4f8', col2: '#4fd6c8', extras: ['stubble'] },
       voice: { base: 168, wave: 'square', cps: 38, spread: 6, formant: 1100, q: 1.8 }
@@ -367,6 +369,10 @@ GAME.cast = (function () {
     // the portrait's own colours, for a body that has to match it (strangers.js)
     face: function (id) { return CAST[id] ? CAST[id].face : null; },
     name: function (id) { return CAST[id] ? CAST[id].name : ''; },
+    // what they are called to their face, and in full (the player's own
+    // name goes into the lines that say it: prologue.js, guide.js)
+    first: function (id) { var c = CAST[id]; return c ? c.first || (c.full || c.name).split(' ')[0] : ''; },
+    full: function (id) { var c = CAST[id]; return c ? c.full || c.name : ''; },
     color: function (id) { return CAST[id] ? CAST[id].color : '#ffffff'; },
     // (a stranger stands in a scene as they stand in the street: strangers.js)
     fig: function (id) { return CAST[id] && CAST[id].fig ? CAST[id].fig : GAME.strangers && GAME.strangers.look ? GAME.strangers.look(id) : null; },
