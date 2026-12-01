@@ -478,11 +478,10 @@ GAME.missions = (function () {
         say: 'The last car is running — the one that shot up the marquee. Stop it!', obj: 'Stop the last car' },
       { kind: 'scene', script: { id: 'tide-after', shots: [
         { set: null, lines: [['celeste', 'Upstairs. Now.']] },
-        { set: 'tide', cast: ['celeste', 'you'], lines: [
+        { set: 'tide', cast: ['celeste', 'you', 'teo'], lines: [
           ['celeste', 'He came to my house. On my night.'],
           ['you', 'They won\'t be coming back.'],
-          ['celeste', 'No. So now we go to his.']] },
-        { set: 'tide', cast: ['teo', 'you'], lines: [
+          ['celeste', 'No. So now we go to his.'],
           ['teo', 'Flat tyre on the causeway. Of all the nights. You all right?'],
           ['you', 'Rico has a price on my head now.'],
           ['teo', 'Then you\'re somebody, rookie. Stay out of his streets in a hurry.']] }] } }],
@@ -522,12 +521,11 @@ GAME.missions = (function () {
       { kind: 'deliver', time: 180, heavies: true, heavyT: 8, lola: 'He went over the bridge. Bring the book home, kid.',
         obj: 'Rico\'s book to Lola\'s lock-up', late: 'Out of time — the book never made it.' },
       { kind: 'scene', script: { id: 'el-amigo', shots: [
-        { set: 'lockup', cast: ['celeste', 'you'], lines: [
+        { set: 'lockup', cast: ['you', 'celeste', 'teo'], lines: [
           ['celeste', 'You opened those bridges for us. He used them first.'],
           ['celeste', 'His own book. Most of these names I bought years ago. But this one…'],
           ['you', '"EL AMIGO."'],
-          ['celeste', 'Paid every month, for two years. A friend. Rico has a friend in my house.']] },
-        { set: 'lockup', cast: ['celeste', 'teo'], lines: [
+          ['celeste', 'Paid every month, for two years. A friend. Rico has a friend in my house.'],
           ['teo', 'Half this town calls itself somebody\'s friend, Celeste.'],
           ['celeste', 'Then we find out which half.']] }] } }],
     race3: [{ kind: 'heavies', time: 150, rico: 'Told you. My boys were waiting at the top.', obj: 'Rico\'s boys, at the top of the hill' }],
@@ -550,11 +548,10 @@ GAME.missions = (function () {
           ['teo', 'He asked what you were. I said you were running. I liked you, kid. I still do.'],
           ['teo', 'He\'s going. High tide, six o\'clock, the marina. Tell Celeste—']] }] } },
       { kind: 'scene', script: { id: 'rat-after', shots: [
-        { set: 'lockup', cast: ['lola', 'you'], lines: [
+        { set: 'lockup', cast: ['lola', 'you', 'celeste'], lines: [
           ['lola', 'You thought it was me.'],
           ['you', 'For about an hour.'],
-          ['lola', '…Fair.']] },
-        { set: 'lockup', cast: ['celeste', 'you'], lines: [
+          ['lola', '…Fair.'],
           ['celeste', 'Did he say anything?'],
           ['you', 'Nothing worth repeating.'],
           ['celeste', 'He carried my suitcase off a plane in \'79.'],

@@ -361,19 +361,18 @@ GAME.prologue = (function () {
     var first = aboard
       ? [['teo', 'Celeste. This is the kid from the plane. Needs work. ' + verdict()]]
       : [['teo', 'There you are. Took a cab — what kept you?'], ['teo', 'Celeste. This is the kid from the plane. Needs work. Drives like the devil.']];
+    // (the three of them, out front of the club: one shot, nobody trading places)
     return { id: 'the-senora', shots: [
-      { set: 'tide', cast: ['teo', 'celeste'], lines: first.concat([
+      { set: 'tide', cast: ['celeste', 'teo', 'you'], lines: first.concat([
         ['celeste', 'Teo brings me strays from that airport.'],
-        ['teo', 'Some of us turned out all right.']]) },
-      { set: 'tide', cast: ['celeste', 'you'], lines: [
+        ['teo', 'Some of us turned out all right.'],
         ['celeste', 'Where are you from, kid?'],
         ['you', 'Nowhere, now.'],
         ['celeste', 'I got off a plane in this town in \'79 with one suitcase. A kid on the baggage ramp carried it out to the taxis and wouldn\'t take a tip.'],
         ['celeste', 'So I hired him instead.'],
         ['celeste', 'We start small. Here — a pager. When it goes off, it\'s Lola. She runs my phones.'],
-        ['celeste', 'Don\'t make Teo look stupid.']] },
-      { set: 'tide', cast: ['teo', 'you'], lines: [
-        ['teo', 'Keep the car tonight. Don\'t scratch it.']] }
+        ['celeste', 'Don\'t make Teo look stupid.'],
+        ['teo', 'Keep the car tonight. Don\'t scratch it.']]) }
     ] };
   }
   function meet() {

@@ -196,10 +196,15 @@ GAME.scenes = (function () {
     c.at = sh.set ? stage(sh.set) : null;
     if (c.at) {
       var at = c.at, rx = at.nz, rz = -at.nx;      // the camera's right, along the ground
+      // Two face to face; three in a row, the one in the middle to the
+      // camera and the two either side turned in to them — so a scene with
+      // three people in it is one shot, and nobody swaps places with anybody
+      // on the cut (the Señora and Teo took turns on the same mark).
+      var nCast = (sh.cast || []).length, three = nCast > 2, gap = three ? 1.15 : 0.8;
       (sh.cast || []).forEach(function (id, i) {
         var m = figure(id);
         if (!m) return;
-        var side = i ? 1 : -1, x = at.x + rx * 0.8 * side, z = at.z + rz * 0.8 * side;
+        var side = three ? i - 1 : i ? 1 : -1, x = at.x + rx * gap * side, z = at.z + rz * gap * side;
         var y = GAME.city.groundY(x, z);
         m.position.set(x, y, z);
         // facing the other one, cheated a little toward the camera
@@ -235,8 +240,10 @@ GAME.scenes = (function () {
     c.who = ln[0]; c.text = String(ln[1]);
     c.typed = 0; c.hold = 0; c.after = 0; c.lineT = 0; c.blips = 0;
     // the first line of a shot is the two of them; then over the listener's
-    // shoulder onto whoever is talking, and back out every third line
-    c.cam = c.line === 0 || c.line % 3 === 2 || !who(c.who) || c.on.length < 2 ? 'two' : 'ots';
+    // shoulder onto whoever is talking, and back out every third line (every
+    // other one with three of them, so nobody is out of the picture long)
+    var wide = c.on.length > 2 ? c.line % 2 === 0 : c.line % 3 === 2;
+    c.cam = c.line === 0 || wide || !who(c.who) || c.on.length < 2 ? 'two' : 'ots';
     var face = $('scene-face'), name = $('scene-name'), sub = $('scene-sub');
     if (face) {
       if (!c.faces[c.who]) c.faces[c.who] = GAME.cast.portrait(c.who);
@@ -353,8 +360,13 @@ GAME.scenes = (function () {
     var cam = GAME.cameraObj, k = Math.min(1, c.lineT / 6), y = at.y;
     var fov = 38;
     if (c.cam === 'ots') {
-      var sp = who(c.who), ls = null;
-      for (var i = 0; i < c.on.length; i++) if (c.on[i] !== sp) ls = c.on[i];
+      var sp = who(c.who), ls = null, lsd = 1e9;
+      // (over the shoulder of whoever stands nearest the one talking)
+      for (var i = 0; i < c.on.length; i++) {
+        if (c.on[i] === sp || !sp) continue;
+        var ld = U.dist2(c.on[i].x, c.on[i].z, sp.x, sp.z);
+        if (ld < lsd) { lsd = ld; ls = c.on[i]; }
+      }
       if (sp && ls) {
         var bx = ls.x - sp.x, bz = ls.z - sp.z, bl = Math.hypot(bx, bz) || 1;
         bx /= bl; bz /= bl;
@@ -364,7 +376,7 @@ GAME.scenes = (function () {
         fov = 30;
       }
     } else {
-      var dd = 5.6 - 0.5 * k;
+      var dd = (c.on.length > 2 ? 7.0 : 5.6) - 0.5 * k;
       cam.position.set(at.x + at.nx * dd, y + 1.45, at.z + at.nz * dd);
       cam.lookAt(at.x, y + 1.5, at.z);
     }
