@@ -58,8 +58,10 @@ function serve() {
 // reached in a hop, the men it sends put down where they stand.
 var IN_PAGE = function () {
   var M = GAME.missions, P = GAME.player, Sy = GAME.story, H = GAME.heist, C = GAME.city;
-  var log = { pages: [], msgs: [], scenes: [], fails: [], closed: [] };
-  var pg0 = GAME.hud.pager, ms0 = GAME.hud.message, sp0 = GAME.scenes.play;
+  var log = { pages: [], msgs: [], scenes: [], fails: [], closed: [], tracks: [] };
+  var pg0 = GAME.hud.pager, ms0 = GAME.hud.message, sp0 = GAME.scenes.play, tr0 = GAME.track;
+  // what would go to the counter (it sends nothing from localhost: analytics.js)
+  GAME.track = function (name) { if (log.tracks.indexOf(name) < 0) log.tracks.push(name); return tr0.apply(GAME, arguments); };
   GAME.hud.pager = function (f, t) { log.pages.push(f + ': ' + t); return pg0.apply(GAME.hud, arguments); };
   GAME.hud.message = function (t) {
     var s = String(t);
@@ -423,6 +425,7 @@ var HEIST = async function () {
   // ============ 2. A RELOAD, part way through Act III ============
   var before = await page.evaluate(function () { return { step: GAME.story.step, next: GAME.story.next(), open: GAME.isla.isOpen(), cash: GAME.player.cash, rings: window.E2E.rings() }; });
   if (process.env.STORY_DUMP) dump.push({ before: await page.evaluate(function () { return { pages: window.E2E.log.pages, scenes: window.E2E.log.scenes }; }) });
+  var tracks = await page.evaluate(function () { return window.E2E.log.tracks.slice(); });
   await page.reload();
   await page.waitForFunction(function () { return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0; }, null, { timeout: 60000 });
   await page.evaluate(function () { GAME.test.hold(true); });
@@ -525,6 +528,20 @@ var HEIST = async function () {
   check('after the story: a replay from Lola\'s menu plays the job again, pays nothing and changes nothing',
     rep.menu && rep.list === 15 && rep.on && rep.paid === 0 && rep.complete, JSON.stringify(rep));
   var pace = await page.evaluate(function () { return { fails: window.E2E.log.fails, closed: window.E2E.log.closed, scenes: window.E2E.log.scenes.length, pages: window.E2E.log.pages.length }; });
+  // the counter's view of it: the story's funnel, step by step, both halves
+  (await page.evaluate(function () { return window.E2E.log.tracks.slice(); })).forEach(function (t) { if (tracks.indexOf(t) < 0) tracks.push(t); });
+  var chain = await page.evaluate(function () { return GAME.story.CHAIN.slice(); });
+  var want = ['started-desktop', 'prologue-begun', 'prologue-done', 'scene-last-seat', 'scene-the-senora', 'guide-offered', 'isla-unlocked',
+    'heist-done', 'villa-salazar', 'story-replay', 'mission-completed-story', 'interior-home_salazar', 'scene-epilogue'];
+  chain.forEach(function (id) {
+    want.push('story-' + id);
+    if (id !== 'arrival' && id !== 'heist') want.push('story-started-' + id);
+  });
+  var missing = want.filter(function (t) { return tracks.indexOf(t) < 0; });
+  check('analytics: every story step is counted started and passed, the flight in, the bridges, the villa and a replay — ' + want.length + ' events',
+    missing.length === 0, 'missing ' + JSON.stringify(missing));
+  check('analytics: no scene goes to the counter without a name', tracks.indexOf('scene-untitled') < 0, JSON.stringify(tracks.filter(function (t) { return /^scene-/.test(t); })));
+  console.log('  info  ' + tracks.length + ' kinds of event counted on the way');
   // (STORY_DUMP=file writes what was said and shown, in order, to read through)
   if (process.env.STORY_DUMP) fs.writeFileSync(process.env.STORY_DUMP, JSON.stringify(await page.evaluate(function () { return window.E2E.log; }), null, 1) + '\n' + JSON.stringify(dump, null, 1));
   check('the whole way: no job failed that was not meant to', pace.fails.filter(function (f) { return !/abandoned|e2e|went down|WASTED/i.test(f); }).length === 0, JSON.stringify(pace.fails));

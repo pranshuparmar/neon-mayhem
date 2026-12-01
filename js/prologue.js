@@ -211,6 +211,7 @@ GAME.prologue = (function () {
       var far = teo && !teo.gone ? Math.sqrt(U.dist2(f.x, f.z, teo.pos.x, teo.pos.z)) > 90 : true;
       if (waited > 75 || far || (p.inCar && p.car !== car)) {
         lose();
+        if (GAME.track) GAME.track('prologue-cab');
         say('Fine — I\'ll get a cab. The Neon Tide, south end of the strip. Don\'t be long.', 7);
         phase = 'go'; routeT = 0;
         obj('Get to the Neon Tide — Teo\'s meeting you there');
@@ -350,6 +351,7 @@ GAME.prologue = (function () {
     aboard = false;
     if (car && !car.gone) car.mission = false;   // (his car stays where it is, anybody's)
     phase = 'wait'; route = null;
+    if (GAME.track) GAME.track('prologue-walked-away');
     GAME.hud.missionEnd();
     say('Suit yourself, rookie. The Neon Tide, south end of the strip — any time. The ring\'s on your map.', 7);
     return true;

@@ -436,7 +436,7 @@ GAME.missions = (function () {
     return M ? { x: M.x + 10, z: M.z - 4 } : { x: active.def.start.x, z: active.def.start.z };
   }
   // a cut with nobody standing in it: a call, over the frozen street
-  function call(lines) { return { shots: [{ set: null, lines: lines }] }; }
+  function call(id, lines) { return { id: id, shots: [{ set: null, lines: lines }] }; }
   var ACTS = {
     // BEACH RUN: the takings to the lock-up, where Lola is at her switchboard
     courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', lola: 'Bring the takings to me at the lock-up on the harbour road, kid. All of them.',
@@ -540,7 +540,7 @@ GAME.missions = (function () {
       { kind: 'stake', at: PLACES.filmLot, wait: 10, time: 150, obj: 'Watch the film lot — Benny\'s lie', quiet: 'Nothing at the film lot. It isn\'t Benny.' },
       { kind: 'stake', at: PLACES.stadium, wait: 8, time: 150, obj: 'Watch the stadium — Teo\'s lie', quiet: 'A black sedan, pulling up at the stadium gate. Rico\'s men.' },
       { kind: 'heavies', time: 150, say: 'Rico\'s men — at the stadium. They\'ve seen you.', obj: 'Rico\'s men, at the stadium' },
-      { kind: 'scene', script: call([['celeste', 'The stadium.'], ['celeste', 'That was Teo\'s.'], ['lola', 'He\'s on the strip in the pink car. He knows. He\'s running.']]) },
+      { kind: 'scene', script: call('rat-stadium', [['celeste', 'The stadium.'], ['celeste', 'That was Teo\'s.'], ['lola', 'He\'s on the strip in the pink car. He knows. He\'s running.']]) },
       { kind: 'takedown', who: 'teo', car: 'sports', color: 0xff6fb8, armor: 1.4, flee: 24, shoots: 'hurt', early: true, foot: 70, time: 150,
         obj: 'Teo', say: 'Teo\'s running — in the pink car the Señora bought him.',
         lastWords: { id: 'teo-last', shots: [{ set: 'here', cast: ['teo', 'you'], lines: [
@@ -2554,6 +2554,9 @@ GAME.missions = (function () {
   function start(def, briefed, isReplay) {
     var P = GAME.player;
     GAME.track('mission-started-' + def.type);
+    // the story's own funnel: each step started (story.js counts it passed),
+    // and a replay of one, apart
+    if (storyRing(def)) GAME.track(isReplay ? 'story-replay' : 'story-started-' + (def.orig || def).id);
     retry = null;
     active = {
       def: def, t: 0, cpIndex: 0, score: 0,
@@ -2789,6 +2792,7 @@ GAME.missions = (function () {
       if (d.id === 'hit2' && prev === undefined && !active.replay && GAME.herald) GAME.herald.front('rico');
       // and the Señora's key is the end of the story: Rico's villa is yours
       if (d.id === 'hit2' && moved && GAME.shops && GAME.shops.deed && GAME.shops.deed('salazar')) {
+        GAME.track('villa-salazar');
         GAME.hud.message('VILLA SALAZAR is yours — the key to Rico\'s house in Las Colinas. Step on the mat at the portico to go in.', 6);
       }
       GAME.addCash(reward);
