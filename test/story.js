@@ -403,8 +403,11 @@ var HEIST = async function () {
     });
     r.drove = Math.round(r.drove);
     r.teo = E.log.pages.filter(function (p) { return /^TEO:/.test(p); });
+    r.ringOnDrive = GAME.prologue.ringShown;
     GAME.test.teleport(door.x - 8, door.z); E.ff(1);
     r.meeting = GAME.scenes.active;
+    // (the gold drum you pulled up in is gone for the scene)
+    r.ringInScene = GAME.prologue.ringShown;
     E.scenes();
     // on your feet out front, his car at the kerb, and Lola a few seconds on
     var lola0 = E.log.pages.filter(function (p) { return /^LOLA:/.test(p); }).length;
@@ -420,6 +423,9 @@ var HEIST = async function () {
     // into his car, and she routes you to the ring
     if (GAME.guide.car) { GAME.test.enterNearestCar(GAME.guide.car); E.ff(1.5); }
     r.met.ring = GAME.guide.step;
+    // and the way to the ring is on a clock, with ABANDON on the pause screen
+    r.met.clock = +GAME.guide.reachTime.toFixed(1);
+    r.met.abandon = !!GAME.guide.activeJob;
     return r;
   });
   check('new game: the story starts at the flight in, with $40', a.title.next === 'arrival' && a.title.cash === 40, JSON.stringify(a.title));
@@ -434,6 +440,9 @@ var HEIST = async function () {
   check('new game: Teo gets in, and has you take the long way — the harbour, downtown, the strip — talking it through',
     a.aboard && a.drove > 1500 && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Centro Alto/.test(p); }) &&
     a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify({ drove: a.drove, teo: a.teo }));
+  check('new game: the drop-off ring is up on the drive, and gone for the Señora\'s scene — nobody stood in a gold drum',
+    a.ringOnDrive && a.meeting && !a.ringInScene, JSON.stringify({ drive: a.ringOnDrive, scene: a.meeting, inScene: a.ringInScene }));
+  check('new game: from Lola\'s page there is a clock to the ring, and ABANDON on the pause screen', a.met && a.met.clock > 30 && a.met.abandon, JSON.stringify(a.met));
   check('new game: at the Neon Tide the Señora — then on your feet by his car, and ten seconds on Lola pages: hello, then BEACH RUN, no question asked',
     a.meeting && a.met.next === 'courier2' && !a.met.offer && !a.met.guide && a.met.onFoot && a.met.calling > 8 &&
     a.met.pages.length >= 2 && /Hi, Danny/.test(a.met.pages[0]) && /BEACH RUN/.test(a.met.pages[1]) &&
@@ -448,11 +457,26 @@ var HEIST = async function () {
     // and it is not a choice: drive off the other way and she sends you back
     var f = GAME.focus();
     GAME.test.teleport(f.x - 600, f.z - 400); E.ff(2);
-    r.held = G.step === 'ring' && GAME.prefs.guide === 'on' && E.log.pages.some(function (p) { return /Wrong way, kid/.test(p); });
+    r.held = G.step === 'ring' && GAME.prefs.guide === 'on' && E.log.pages.some(function (p) { return /Wrong way, Danny\./.test(p); });
+    // X twice on the way: back out front of the Neon Tide, on foot by his
+    // car, Lola again, and a fresh clock
+    var dr = GAME.prologue.door(), pg0 = E.log.pages.length;
+    GAME.test.pressKey('KeyX', true); E.ff(1 / 60); GAME.test.pressKey('KeyX', false); E.ff(0.3);
+    GAME.test.pressKey('KeyX', true); E.ff(1 / 60); GAME.test.pressKey('KeyX', false); E.ff(2.5);
+    r.back = { step: G.step, onFoot: !P.inCar, near: +Math.hypot(P.pos.x - dr.x, P.pos.z - dr.z).toFixed(1), clock: +G.reachTime.toFixed(1),
+      car: !!G.car && G.car.type === 'sports' && Math.hypot(G.car.pos.x - P.pos.x, G.car.pos.z - P.pos.z) < 20,
+      msg: E.log.msgs.some(function (m) { return /BEACH RUN — starting over\. Back to the Neon Tide/.test(m); }),
+      page: E.log.pages.slice(pg0).some(function (p) { return /^LOLA: Back out front of the Neon Tide/.test(p); }) };
+    // and the clock run out: the same
+    E.ff(G.reachTime + 3);
+    r.late = { step: G.step, near: +Math.hypot(P.pos.x - dr.x, P.pos.z - dr.z).toFixed(1), msg: E.log.msgs.some(function (m) { return /too slow getting there/.test(m); }) };
     return r;
   });
   check('first day: Lola routes you to BEACH RUN, the one ring out, no favours on the streets yet', g.step === 'ring' && g.rings.join() === 'BEACH RUN*' && g.strangers === 0, JSON.stringify(g));
   check('first day: drive off the other way and Lola sends you back — the first job is not optional', g.held, JSON.stringify(g));
+  check('first day: X twice on the way to BEACH RUN starts it over out front of the Neon Tide — on foot by his car, Lola again, a fresh clock',
+    g.back && g.back.step === 'ride' && g.back.onFoot && g.back.near < 25 && g.back.car && g.back.clock > 30 && g.back.msg && g.back.page, JSON.stringify(g.back));
+  check('first day: and running out the clock to the ring does the same', g.late && g.late.step === 'ride' && g.late.near < 25 && g.late.msg, JSON.stringify(g.late));
   var beach = await play(page, 'courier2');
   check('first day: BEACH RUN ends at the lock-up, with Lola at her switchboard', beach.scenes.indexOf('lola-meet') >= 0, JSON.stringify(beach.scenes));
   var g2 = await page.evaluate(function () {

@@ -135,7 +135,7 @@ GAME.gangs = (function () {
     var pr = prefs();
     if (hostile() && !pr.warned && GAME.hud.pager) {
       pr.warned = true; GAME.save();
-      GAME.hud.pager('LOLA', 'Rico\'s put a price on you, kid. His crew wears plum and black — in his streets they\'ll shoot on sight. The Señora\'s people wear pink, and they\'ve got your back.', 9);
+      GAME.hud.pager('LOLA', 'Rico\'s put a price on you, and I\'d rather you didn\'t collect it. His crew wears plum and black — in his streets they\'ll shoot on sight. The Señora\'s people wear pink, and they\'ve got your back.', 9);
     }
     if (beat('hit2') && pr.warned && !pr.ended && GAME.hud.pager) {
       pr.ended = true; GAME.save();

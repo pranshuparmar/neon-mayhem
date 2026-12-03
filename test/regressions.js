@@ -9225,6 +9225,7 @@ function withTimeout(p, ms) {
   // Six strangers, six favours.
   var sg = await page.evaluate(async function () {
     var r = {}, P = GAME.player, C = GAME.city, K = GAME.strangers, L = GAME.lola, M = GAME.missions;
+    K.allHours = true;   // (each keeps their own hours: met here at any)
     var ff = function (s) { GAME.test.fastForward(s); };
     var keepPrefs = JSON.stringify(GAME.prefs), keepCash = P.cash;
     var msgs = [], ms0 = GAME.hud.message;
@@ -13800,6 +13801,7 @@ function withTimeout(p, ms) {
   // ---------- 30: nobody blinks out of the street ----------
   var nv = await page.evaluate(function () {
     var r = {}, P = GAME.player, SG = GAME.strangers, Sc = GAME.scenes, L = GAME.lola, M = GAME.missions, C = GAME.city;
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     var ff = function (t) { GAME.test.fastForward(t); };
     var sg0 = SG.enabled, done0 = JSON.stringify((GAME.prefs || {}).strangers || {}), cash0 = P.cash, spawned = [];
     var exp0 = JSON.stringify(GAME.prefs.exported || {});
@@ -13948,6 +13950,7 @@ function withTimeout(p, ms) {
   // ---------- 31: one job at a time ----------
   var oj = await page.evaluate(function () {
     var r = {}, P = GAME.player, SG = GAME.strangers, M = GAME.missions, ff = function (t) { GAME.test.fastForward(t); };
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     var sg0 = SG.enabled, done0 = JSON.stringify(GAME.prefs.strangers || {});
     function lit() {
       var rings = 0, marks = 0;
@@ -14110,6 +14113,7 @@ function withTimeout(p, ms) {
   // range — put a fresh copy straight back on it, beside the body.
   var dd = await page.evaluate(function () {
     var r = {}, SG = GAME.strangers, ff = function (t) { GAME.test.fastForward(t); };
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     var sg0 = SG.enabled, done0 = JSON.stringify(GAME.prefs.strangers || {});
     try {
       GAME.prefs.strangers = {};
@@ -14248,6 +14252,7 @@ function withTimeout(p, ms) {
   // ---------- 39: the strangers' looks, and getting in ----------
   var gi = await page.evaluate(function () {
     var r = {}, P = GAME.player, SG = GAME.strangers, ff = function (t) { GAME.test.fastForward(t); };
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     function hx(c) { return typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c; }
     var ids = SG.people().map(function (q) { return q.def.id; });
     r.looks = ids.filter(function (id) {
@@ -14361,6 +14366,63 @@ function withTimeout(p, ms) {
   check('strangers: asked from a car, Ray walks to it and gets in — he does not vanish off the pavement', gi.ray && gi.ray.stood && gi.ray.boarding && gi.ray.inCar, JSON.stringify(gi.ray));
   check('strangers: a street lamp between Gina and the car door, she goes round it and gets in',
     gi.lamp && gi.lamp.gina && gi.lamp.inCar && gi.lamp.secs < 6, JSON.stringify(gi.lamp));
+
+  // ---------- 39b: the strangers keep their hours, and a favour done is the last of them ----------
+  // Every one of them stood on their spot round the clock, so the town read
+  // as a row of people waiting for you. Each has hours of their own now
+  // (Ray the salesman in the morning, Sal the stargazer at night), and walks
+  // off when they are up; a favour done is that one gone for good.
+  var hrs = await page.evaluate(function () {
+    var r = {}, SG = GAME.strangers, L = GAME.lola, ff = function (t) { GAME.test.fastForward(t); };
+    var sg0 = SG.enabled, done0 = JSON.stringify(GAME.prefs.strangers || {}), ph0 = GAME.dayPhase;
+    var at = function (h) { GAME.dayPhase = h / 24; };
+    var who = function (id) { return SG.people().filter(function (q) { return q.def.id === id; })[0]; };
+    var blip = function (q) { return SG.blips().some(function (b) { return Math.hypot(b.x - q.at.x, b.z - q.at.z) < 2; }); };
+    try {
+      if (L.isOpen) L.close();
+      GAME.prefs.strangers = {}; SG.reset(); SG.enabled = true; SG.allHours = false;
+      var ray = who('ray');
+      at(8); GAME.test.teleport(ray.at.x + 20, ray.at.z); ff(0.6);
+      var pd = ray.ped;
+      r.morning = { on: SG.onHours('ray'), ped: !!pd, blip: blip(ray) };
+      at(13); ff(0.6);
+      r.after = { on: SG.onHours('ray'), ped: !!ray.ped, blip: blip(ray), walked: !!pd && !pd.gone && !pd.dead };
+      GAME.test.teleport(ray.at.x + 2, ray.at.z); ff(0.6);
+      // (asked is Ray's own pitch up; anything else open is noted, not his)
+      r.after.asked = !!L.isOpen && L.says === ray.def.ask;
+      if (L.isOpen && !r.after.asked) r.after.other = (L.says || '').slice(0, 80);
+      if (L.isOpen) L.close();
+      GAME.test.teleport(ray.at.x + 400, ray.at.z); ff(0.6);
+      at(9); GAME.test.teleport(ray.at.x + 20, ray.at.z); ff(0.6);
+      r.nextDay = { ped: !!ray.ped };
+      // round midnight: Sal's hours run 8pm to 2am
+      r.sal = { late: (at(23.5), SG.onHours('sal')), small: (at(1), SG.onHours('sal')), day: (at(12), SG.onHours('sal')) };
+      // done is done: at his hours, on his spot, nobody
+      GAME.prefs.strangers.ray = true;
+      GAME.test.teleport(ray.at.x + 400, ray.at.z); ff(0.6);
+      at(8); GAME.test.teleport(ray.at.x + 20, ray.at.z); ff(0.6);
+      r.done = { ped: !!ray.ped, blip: blip(ray) };
+      // and Lola says who is left, and when
+      at(8);
+      L.open(); L.choose(/TELL ME ABOUT…/); L.choose(/STRANGERS/);
+      r.lola = L.says; L.close();
+      r.every = SG.people().every(function (q) { return q.def.hours && q.def.hours.length === 2; });
+    } finally {
+      if (L.isOpen) L.close();
+      GAME.prefs.strangers = JSON.parse(done0);
+      SG.reset(); SG.enabled = sg0; SG.allHours = true;
+      GAME.dayPhase = ph0;
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  check('strangers: each keeps their own hours — Ray is out at 8am, and as they end he walks off up the street, not out of the world',
+    hrs.every && hrs.morning.on && hrs.morning.ped && hrs.morning.blip && !hrs.after.on && !hrs.after.ped && !hrs.after.blip && hrs.after.walked && !hrs.after.asked && hrs.nextDay.ped,
+    JSON.stringify(hrs));
+  check('strangers: hours can run past midnight — Sal the stargazer is out at 11:30pm and 1am, not at noon', hrs.sal && hrs.sal.late && hrs.sal.small && !hrs.sal.day, JSON.stringify(hrs.sal));
+  check('strangers: a favour done is the last of them — at his hours, on his spot, nobody', hrs.done && !hrs.done.ped && !hrs.done.blip, JSON.stringify(hrs.done));
+  check('strangers: Lola says who is left to help and when they are about, and not who is done',
+    /Still to help:/.test(hrs.lola || '') && /Dani, 6pm–11pm/.test(hrs.lola) && /Mrs\. Albescu, 7am–noon/.test(hrs.lola) && !/Ray,/.test(hrs.lola), hrs.lola);
 
   // ---------- 40: the ferris wheel, and the camera on rides ----------
   var fw2 = await page.evaluate(function () {
@@ -15755,6 +15817,25 @@ function withTimeout(p, ms) {
   check('getaway: it does not pull over for the cruiser on its tail — it runs, and the cruiser stays behind it',
     gy.on && !gy.yielded && gy.top > 15 && !gy.copAhead && gy.chasing, JSON.stringify(gy));
 
+  // ---------- 54b: the plane stands on a nose wheel and two mains ----------
+  // It stood on two legs under the nose and one at the tail, with no wheels,
+  // half a metre off the tarmac: on its gear the wrong way round.
+  var gear = await page.evaluate(function () {
+    var c = GAME.vehicles.spawnCar('airplane', -60, 300, 0, {});
+    var pos = c.mesh.userData.bodyMesh.geometry.attributes.position, low = [];
+    for (var i = 0; i < pos.count; i++) if (pos.getY(i) < -0.45) low.push({ x: pos.getX(i), z: pos.getZ(i) });
+    GAME.vehicles.removeCar(c);
+    var nose = low.filter(function (v) { return v.z > 2; }), mains = low.filter(function (v) { return v.z <= 2; });
+    return {
+      ground: low.length > 0 && Math.min.apply(null, low.map(function (v) { return v.z; })) > -2,   // nothing at the tail
+      nose: nose.length > 0 && nose.every(function (v) { return Math.abs(v.x) < 0.3; }),
+      left: mains.some(function (v) { return v.x < -1; }), right: mains.some(function (v) { return v.x > 1; }),
+      mainsAft: mains.every(function (v) { return Math.abs(v.x) > 1 && v.z < 0; })
+    };
+  });
+  check('the plane stands on its gear the right way round — one wheel under the nose, two behind the wing, on the ground, none at the tail',
+    gear.ground && gear.nose && gear.left && gear.right && gear.mainsAft, JSON.stringify(gear));
+
   // ---------- 55: the story is a chain ----------
   // Every ring was out from the first minute, in any order, as often as you
   // liked: four of anything (or every stunt jump) opened the bridges, and
@@ -16010,7 +16091,7 @@ function withTimeout(p, ms) {
       r.gate.kept = !seen0.star;
       if (star0) seen0.star = star0;
       ff(9);
-      r.gate.after = { known: GAME.lola.known(), met: !!GAME.prefs.lolaMet, pause: pause(), open: GAME.lola.open() };
+      r.gate.after = { known: GAME.lola.known(), met: !!GAME.prefs.lolaMet, pause: pause(), open: GAME.lola.open(), hello: GAME.lola.says };
       if (GAME.lolaOpen) GAME.lola.close();
       r.handoff.pages = lola3().map(function (t) { return t.slice(0, 50); });
       r.handoff.hi = /Hi, \S+ — welcome/.test(lola3()[0] || '') && /I'm Lola/.test(lola3()[0] || '');
@@ -16028,6 +16109,12 @@ function withTimeout(p, ms) {
       r.firstJob.noShift = !M.active && (window.__msgs || []).some(function (m) { return /BEACH RUN first/.test(m); });
       if (!r.firstJob.noShift) r.firstJob.why = { inCar: P.inCar, type: P.car && P.car.type, avail: GAME.jobAvailable, active: !!M.active, onJob: GAME.onJob(), wanted: GAME.police.wanted, last: (window.__msgs || []).slice(-3) };
       if (P.inCar) GAME.exitCar(); ff(0.4);
+      // the way to the ring is on a clock, and the pause screen's ABANDON on
+      // it starts the job over out front of the club
+      r.firstJob.clock = +GAME.guide.reachTime.toFixed(1);
+      r.firstJob.abandonBtn = !!GAME.guide.activeJob;
+      r.firstJob.abandon = M.abandon(); ff(2.5);
+      r.firstJob.back = { step: GAME.guide.step, near: +Math.hypot(P.pos.x - dr2.x, P.pos.z - dr2.z).toFixed(1), clock: +GAME.guide.reachTime.toFixed(1) };
       GAME.guide.skip(); GAME.prefs.guide = guide0 || 'done';
       GAME.prologue.reset(); Sy.step = 'courier2'; ff(0.5);
       // --- one ring out: the story's next, in gold
@@ -16193,6 +16280,11 @@ function withTimeout(p, ms) {
   check('story: after the Señora you are on foot by his car, and Lola pages ten seconds on — hello first, then BEACH RUN, the arrow over his car',
     st.handoff && st.handoff.next === 'courier2' && st.handoff.onFoot && st.handoff.kerb && st.handoff.calling > 5 && st.handoff.early === 0 &&
     st.handoff.hi && st.handoff.job && st.handoff.step === 'ride' && st.handoff.arrow, JSON.stringify(st.handoff));
+  check('story: the way to BEACH RUN is on a clock — ABANDON on the pause screen starts it over out front of the Neon Tide, on a fresh clock',
+    st.firstJob && st.firstJob.clock > 0 && st.firstJob.abandonBtn && st.firstJob.abandon && st.firstJob.back.step === 'ride' && st.firstJob.back.near < 25 && st.firstJob.back.clock > 30,
+    JSON.stringify(st.firstJob));
+  check('story: Lola says hello by name — she never calls you kid', st.gate && /^(Hey|Up late), Danny[.?]/.test(st.gate.after.hello || '') && !/\bkid\b/i.test(st.gate.after.hello || ''),
+    st.gate && st.gate.after.hello);
   check('story: his car stays where you stopped it out front — it does not creep off down the street after the scene',
     st.handoff && st.handoff.crept >= 0 && st.handoff.crept < 0.3, JSON.stringify(st.handoff && st.handoff.crept));
   check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));

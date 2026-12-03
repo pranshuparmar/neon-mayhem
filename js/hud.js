@@ -136,7 +136,7 @@ GAME.hud = (function () {
     function paintAbandon() {
       // (a stranger's favour walks away the same way: strangers.js)
       var b = $('pause-abandon'), a = GAME.missions && (GAME.missions.active || (GAME.strangers && GAME.strangers.activeJob) || (GAME.heist && GAME.heist.activeJob) ||
-        (GAME.prologue && GAME.prologue.activeJob));
+        (GAME.prologue && GAME.prologue.activeJob) || (GAME.guide && GAME.guide.activeJob));
       b.style.display = a ? '' : 'none';
       if (!a) return;
       var what = a.def.job ? 'CLOCK OFF' : 'ABANDON MISSION';
@@ -149,7 +149,7 @@ GAME.hud = (function () {
     pauseBtn('pause-tips', function () { if (GAME.lola) GAME.lola.setTips(!GAME.lola.tips); paintTips(); });
     paintTips();
     pauseBtn('pause-abandon', function () {
-      if (!GAME.missions || !(GAME.missions.active || (GAME.strangers && GAME.strangers.busy) || (GAME.heist && GAME.heist.busy) || (GAME.prologue && GAME.prologue.activeJob))) return;
+      if (!GAME.missions || !(GAME.missions.active || (GAME.strangers && GAME.strangers.busy) || (GAME.heist && GAME.heist.busy) || (GAME.prologue && GAME.prologue.activeJob) || (GAME.guide && GAME.guide.activeJob))) return;
       if (!abandonSure) { abandonSure = true; paintAbandon(); return; }
       abandonSure = false;
       if (GAME.paused) GAME.togglePause();

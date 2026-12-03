@@ -311,7 +311,7 @@ GAME.missions = (function () {
     rat: ['The lock-up. The Señora wants you. It\'s about the bank.',
       'The Señora\'s gone quiet. Give her a day.'],
     hit2: ['Rico himself, in a black pickup, heading for the marina and a boat out at high tide. This ends today.',
-      'It\'s over, kid. Both islands.'],
+      'It\'s over. Both islands — and you came back in one piece. Good.'],
     // side work: a job going, from whoever is offering it
     race1: ['The harbour crews race a loop past the warehouses. Beat them on their own turf.',
       'The harbour\'s buzzing about you.'],
@@ -324,11 +324,11 @@ GAME.missions = (function () {
     boat0: ['The yacht club thinks the bay is theirs. Take a boat off the pier and show them whose it is.',
       'Sailing types don\'t lose gracefully. Enjoy it.'],
     boat1: ['A crew dumped a cargo of ours over the side when the coastguard came sniffing. Fish it out of the bay before it drifts.',
-      'Every package, dry enough to sell. You\'re handy on the water, kid.'],
+      'Every package, dry enough to sell. Is there anything you can\'t drive?'],
     race4: ['The Mirador loop: fast, blind, and a long way down. Win it.',
       'Still in one piece? Then you won.'],
     hit3: ['One of Rico\'s leftovers is driving round in a black sedan like he still owns the place. He shoots. Remind him who doesn\'t.',
-      'One less. There are always a few more, kid.']
+      'One less. There are always a few more. Be careful out there.']
   };
   function lola(text, dur) { if (text && GAME.hud.pager) GAME.hud.pager('LOLA', text, dur); }
   function rico(text, dur) { if (text && GAME.hud.pager) GAME.hud.pager('RICO', text, dur); }
@@ -370,7 +370,7 @@ GAME.missions = (function () {
       ['lola', 'Make a mess they\'ll remember. That IS asking, round here.']],
     courier1: [['lola', 'Envelopes. Don\'t open them.'],
       ['you', 'What\'s in them?'],
-      ['lola', 'That was opening them, kid. And don\'t be late.']],
+      ['lola', 'That was opening them. And don\'t be late.']],
     tide: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
       ['celeste', 'Saturday. Half the strip is on my dance floor, and Teo is late.'],
       ['you', 'I\'ve got the door.'],
@@ -439,7 +439,7 @@ GAME.missions = (function () {
   function call(id, lines) { return { id: id, shots: [{ set: null, lines: lines }] }; }
   var ACTS = {
     // BEACH RUN: the takings to the lock-up, where Lola is at her switchboard
-    courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', lola: 'Bring the takings to me at the lock-up on the harbour road, kid. All of them.',
+    courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', lola: 'Bring the takings to me at the lock-up on the harbour road. All of them.',
       obj: 'The takings to Lola\'s lock-up', late: 'Out of time — Lola counts that as stealing.' },
       { kind: 'scene', script: { id: 'lola-meet', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [
         ['lola', 'So you\'re the stray. I\'m Lola.'],
@@ -490,7 +490,7 @@ GAME.missions = (function () {
       time: 180, say: 'Salazar\'s foreman is still in the warehouse office.', lola: 'The foreman stayed. Make him wish he hadn\'t.',
       obj: 'The foreman and his crew', lost: 'The foreman slipped out the back.' }],
     hit0: [{ kind: 'grab', at: 'here', color: 0x2a2a30, say: 'He dropped the collection bag.', obj: 'Take back the bag', got: 'The Señora\'s money — every envelope he picked up.' },
-      { kind: 'deliver', time: 150, heavies: true, heavyT: 10, lola: 'That\'s the Señora\'s money. The lock-up, kid, before Rico sends somebody for it.',
+      { kind: 'deliver', time: 150, heavies: true, heavyT: 10, lola: 'That\'s the Señora\'s money. The lock-up, before Rico sends somebody for it.',
         obj: 'The bag to Lola\'s lock-up', late: 'Out of time — the money never made it.' }],
     hit1: [{ kind: 'scene', script: { id: 'books', shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
       ['celeste', 'Rico\'s books. Every cop, every dockmaster…'],
@@ -518,7 +518,7 @@ GAME.missions = (function () {
         ['manny', 'The bridge?'],
         ['rico', 'The bridge the kid opened for us.']] }] } },
       { kind: 'grab', at: PLACES.villaSteps, color: 0x3a2418, say: 'Rico\'s gone out the back — and he left his safe open.', obj: 'Rico\'s book, from the open safe', got: 'Rico\'s own book.' },
-      { kind: 'deliver', time: 180, heavies: true, heavyT: 8, lola: 'He went over the bridge. Bring the book home, kid.',
+      { kind: 'deliver', time: 180, heavies: true, heavyT: 8, lola: 'He went over the bridge. Bring the book home — and yourself.',
         obj: 'Rico\'s book to Lola\'s lock-up', late: 'Out of time — the book never made it.' },
       { kind: 'scene', script: { id: 'el-amigo', shots: [
         { set: 'lockup', cast: ['you', 'celeste', 'teo'], lines: [
@@ -565,7 +565,7 @@ GAME.missions = (function () {
       { kind: 'crew', at: marinaQuay, boss: function () { return active.ricoDead ? null : 'rico'; }, second: 'manny', men: 3, bossHp: 180,
         time: 200, say: 'Rico\'s making his stand on the marina.', obj: 'Rico and his crew, on the marina', lost: 'Rico got out on the tide.' },
       { kind: 'scene', script: { id: 'epilogue', shots: [
-        { set: null, lines: [['lola', 'It\'s done, kid. The Señora wants you at the Tide.']] },
+        { set: null, lines: [['lola', 'It\'s done. The Señora wants you at the Tide. So do I.']] },
         { set: 'tide', cast: ['celeste', 'you'], lines: [
           ['celeste', 'So that\'s Rico Salazar. Gone on his own marina.'],
           ['celeste', 'I\'ve had people work for me since \'79. I trusted one of them, and look how that went.'],
@@ -1450,13 +1450,13 @@ GAME.missions = (function () {
   }
   // what was won, then what is coming, as a call
   var WON = {
-    race: 'First across the line! Nice driving, kid.',
+    race: 'First across the line! Nice driving.',
     courier: 'That\'s every drop made. Nice work.',
     rampage: 'Now that\'s a mess. Good.',
     takedown: 'He\'s down. Good.'
   };
   function actIntro(d, a) {
-    var lines = [['lola', WON[d.type] || 'Job done, kid.']];
+    var lines = [['lola', WON[d.type] || 'Job done. Nicely.']];
     if (a.say) lines.push(['lola', a.say]);
     if (a.lola) lines.push(['lola', a.lola]);
     if (a.rico) lines.push(['rico', a.rico]);
@@ -2969,7 +2969,7 @@ GAME.missions = (function () {
   var ABANDON_CONFIRM = 3, ABANDONED = 'abandoned', abandonAsk = 0;
   function abandon() {
     abandonAsk = 0;
-    if (!active) return (GAME.strangers && GAME.strangers.abandon()) || (GAME.heist && GAME.heist.abandon()) || (GAME.prologue ? GAME.prologue.abandon() : false);
+    if (!active) return (GAME.strangers && GAME.strangers.abandon()) || (GAME.heist && GAME.heist.abandon()) || (GAME.prologue ? GAME.prologue.abandon() : false) || (GAME.guide && GAME.guide.abandon ? GAME.guide.abandon() : false);
     GAME.track('mission-abandoned');
     if (active.def.job) endJob('clocked off');
     else finish(false, ABANDONED);

@@ -23,6 +23,13 @@ GAME.lola = (function () {
   function touch() { return !!GAME.isTouch; }
   // the lines, written as she talks; a function where it names a control
   var TIPS = {
+    // (who is left, and their hours: strangers.js)
+    strangers: function () {
+      var S = GAME.strangers, left = S && S.hours ? S.hours() : [];
+      var intro = 'People round town with a favour to ask — a ? over their head. Each keeps their own hours, so if a spot\'s empty, come back later. Help one out and that\'s that: they won\'t need you again.';
+      if (!left.length) return intro + (S && S.done ? ' And there\'s nobody left who needs you — every one of them sorted.' : '');
+      return intro + ' Still to help: ' + left.map(function (h) { return h.who.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) + ', ' + h.text + (h.out ? ' (out now)' : ''); }).join('; ') + '.';
+    },
     tape: 'That\'s a lost tape. A pirate DJ broadcast off the end of the pier till they shut him down, and his mixtapes went everywhere — thirty of them, both islands. Each one pays; the radar glints when you\'re close. Find them all and he\'s back on the air.',
     stunt: 'Unique stunt jump! Every ramp in town pays the first time you clear it — the faster the better. Find them all and it\'s worth your while.',
     islaJump: 'Isla Verde keeps its own ten jumps, on a tally of their own — and a prize of its own when you\'ve cleared them all.',
@@ -227,7 +234,8 @@ GAME.lola = (function () {
   }
   var TOPICS = [['tape', 'Lost tapes'], ['stunt', 'Stunt jumps'], ['star', 'The law'], ['job', 'Jobs in a vehicle'],
     ['shop', 'Shops'], ['home', 'A place of your own'], ['wardrobe', 'Your wardrobe'], ['casino', 'The casino'], ['derby', 'The horses'],
-    ['boat', 'Boats'], ['heli', 'Helicopters'], ['plane', 'Planes'], ['swim', 'Swimming'], ['respray', 'Resprays'], ['photo', 'Your camera']];
+    ['boat', 'Boats'], ['heli', 'Helicopters'], ['plane', 'Planes'], ['swim', 'Swimming'], ['respray', 'Resprays'], ['photo', 'Your camera'],
+    ['strangers', 'Strangers']];
   function explain() {
     return { say: 'Ask away. What do you want to know about?', list: TOPICS.map(function (t) {
       return { label: t[1].toUpperCase(), fn: function () { answer({ say: lineOf(t[0]) }); } };
@@ -293,7 +301,7 @@ GAME.lola = (function () {
   function introScene(then) {
     if (!GAME.scenes) return false;
     var lines = [
-      ['lola', 'Welcome to Costa Rosa, kid. I\'m Lola — I run the Señora\'s phones. She runs the Ocean Strip: the bars, the clubs, and the fast cars that run up and down it.'],
+      ['lola', 'Welcome to Costa Rosa. I\'m Lola — I run the Señora\'s phones. She runs the Ocean Strip: the bars, the clubs, and the fast cars that run up and down it.'],
       ['you', 'Just got off the plane. Where am I, exactly?'],
       ['lola', 'Costa Rosa, 1986. Neon, palm trees, and money nobody asks questions about. Two islands — this one, Isla Rosa, and Isla Verde over the water.'],
       ['lola', 'The bridges to Isla Verde are shut, and that\'s Rico Salazar\'s doing. The island\'s his. So is the harbour — for now.'],
@@ -317,7 +325,7 @@ GAME.lola = (function () {
       (GAME.heist && (GAME.heist.offered() || GAME.heist.step > 0) ? '. The big score: ' + Math.min(GAME.heist.step, 4) + ' of 4 parts' : '') +
       (GAME.business && GAME.business.count ? '. Businesses: ' + GAME.business.count + ' of ' + GAME.business.total : '') +
       '. You\'re holding $' + P.cash.toLocaleString() + ', you own ' + homes + ' of ' + locs('safehouse').length + ' places' + (g ? ' and ' + g + ' in the garage' : '') +
-      '. Call it ' + pct + '% of Costa Rosa. ' + (pct < 25 ? 'Plenty left.' : pct < 75 ? 'Getting somewhere.' : 'Nearly there, kid.') };
+      '. Call it ' + pct + '% of Costa Rosa. ' + (pct < 25 ? 'Plenty left.' : pct < 75 ? 'Getting somewhere.' : 'Nearly there. I\'m impressed — don\'t tell anyone.') };
   }
   // the Savings & Loan: where it stands, and the next part to go and do
   function bigScore() {
@@ -346,6 +354,18 @@ GAME.lola = (function () {
       K('KeyC') + ' a photo (' + K('KeyV') + ' to see it), ' + K('KeyP') + ' the map, and ' + K('KeyL') + ' gets me. CONTROLS on the pause screen rebinds the lot.' };
   }
 
+  // How she says hello. She never called you kid — Teo does, and the
+  // Señora — and the further into it the two of you are, the warmer it
+  // gets (by the story's act: story.js), until it is plain she looks
+  // forward to the call.
+  function hello(late) {
+    var S = GAME.story, me = GAME.cast ? GAME.cast.first('you') : 'Danny';
+    var act = S && S.enabled ? (S.complete ? 3 : S.actOf(S.next())) : 1;
+    if (act <= 0) return late ? 'Up late, ' + me + '?' : 'Hey, ' + me + '.';
+    if (act === 1) return late ? 'Can\'t sleep either?' : 'There you are.';
+    if (act === 2) return late ? 'Up late? Me too. I was hoping it was you.' : 'Hey, you. I was hoping it was you.';
+    return late ? 'You again. Good — I couldn\'t sleep.' : 'Hey, you. The town\'s quiet without you in it.';
+  }
   // (what she offers on the first day, by each line's mark)
   var FIRST_DAY = ['🧭', '🎓', '🚨', '🌴', '📊', '🎮', '👋'];
   function topLevel() {
@@ -375,7 +395,7 @@ GAME.lola = (function () {
     if (GAME.firstDay()) list = list.filter(function (o) { return FIRST_DAY.indexOf(o.label.split(' ')[0]) >= 0; });
     // with the law on you, that comes first
     if (w) { list.splice(list.indexOf(law), 1); list.unshift(law); }
-    var h = GAME.timeOfDay !== undefined && GAME.timeOfDay < 0.35 ? 'Up late, kid?' : 'Hey, kid.';
+    var h = hello(GAME.timeOfDay !== undefined && GAME.timeOfDay < 0.35);
     return { say: h + (w ? ' Sounds busy where you are.' : '') + ' What can I do for you?', list: list, top: true };
   }
 

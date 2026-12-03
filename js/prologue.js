@@ -531,6 +531,9 @@ GAME.prologue = (function () {
   }
   function meet() {
     phase = 'meet';
+    // (the ring you pulled up in stood round you, a gold drum, through the
+    // whole of the scene: nothing steps it once the meet is on)
+    if (ring) ring.visible = false;
     park(car);
     legT = -1; GAME.hud.missionTimer(null);
     GAME.hud.missionEnd();
@@ -615,6 +618,8 @@ GAME.prologue = (function () {
     get teo() { return teo; },
     get legTime() { return legT; },
     get car() { return car; },
+    // (headless: the drop-off ring up in the street)
+    get ringShown() { return !!ring && ring.visible; },
     route: function () { return phase === 'go' ? route : null; },
     target: function () { if (phase !== 'go') return null; var d = next(); return [d.x, d.z]; },
     get leg() { return leg; },

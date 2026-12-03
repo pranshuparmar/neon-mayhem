@@ -35,6 +35,22 @@ GAME.strangers = (function () {
     return !d.isla || !!(GAME.isla && GAME.isla.isOpen());
   }
   function reachable() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (avail(DEFS[i])) n++; return n; }
+  // Each of them keeps their own hours (DEFS: from, to on the town clock,
+  // to not included, round midnight if it comes first): the salesman with a
+  // plane to catch is out in the morning, the stargazer at night. Out of
+  // them their spot is empty, and anyone stood on it as their hours end
+  // walks off. A favour done is done: that one never asks again.
+  function hourNow() { return (((GAME.dayPhase || 0) % 1) + 1) % 1 * 24; }
+  var allHours = false;   // (headless: the suites meet them at any hour)
+  function onHours(d) {
+    if (allHours || !d.hours) return true;
+    var h = hourNow(), a = d.hours[0], b = d.hours[1];
+    return a <= b ? h >= a && h < b : h >= a || h < b;
+  }
+  function hoursText(d) {
+    var f = function (h) { h = h % 24; return h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? h + 'am' : (h - 12) + 'pm'; };
+    return f(d.hours[0]) + '–' + f(d.hours[1]);
+  }
   function onIsla(x, z) { return !!(GAME.isla && GAME.isla.contains(x, z)); }
   function say(t, s) { GAME.hud.message(t, s || 3.5); }
   function dist(a, x, z) { return Math.sqrt(U.dist2(a.x, a.z, x, z)); }
@@ -125,41 +141,41 @@ GAME.strangers = (function () {
     }
   })();
   var DEFS = [
-    { id: 'ray', who: 'RAY', title: 'AIRPORT RUSH', pay: 400, where: [262, -40],
+    { id: 'ray', hours: [6, 11], who: 'RAY', title: 'AIRPORT RUSH', pay: 400, where: [262, -40],
       ask: 'My flight leaves in a couple of minutes and the cab never came. The airport — please! It\'s worth your while.',
       begin: rayBegin, step: rayStep },
-    { id: 'dani', who: 'DANI', title: 'FOLLOW THAT CAR', pay: 350, where: [60, -205],
+    { id: 'dani', hours: [18, 23], who: 'DANI', title: 'FOLLOW THAT CAR', pay: 350, where: [60, -205],
       ask: 'My husband says he\'s working late. That\'s his car — the white one. Follow him, and for God\'s sake don\'t let him see you.',
       begin: daniBegin, step: daniStep },
-    { id: 'tito', who: 'TITO', title: 'STOLEN BIKE', pay: 300, where: [-250, 150],
+    { id: 'tito', hours: [14, 19], who: 'TITO', title: 'STOLEN BIKE', pay: 300, where: [-250, 150],
       ask: 'Some creep just took my bike — the red one! There he goes! Get it back for me? Please?',
       begin: titoBegin, step: titoStep },
-    { id: 'rosa', who: 'MRS. ALBESCU', title: 'BISCUIT', pay: 200, where: [-150, -300],
+    { id: 'rosa', hours: [7, 12], who: 'MRS. ALBESCU', title: 'BISCUIT', pay: 200, where: [-150, -300],
       ask: 'Have you seen my Biscuit? Little brown dog, this high. He slipped his lead and ran off. He\'ll come to anybody kind.',
       begin: rosaBegin, step: rosaStep },
-    { id: 'vince', who: 'VINCE', title: 'THE NO-SHOW', pay: 1200, where: [150, 250],
+    { id: 'vince', hours: [10, 15], who: 'VINCE', title: 'THE NO-SHOW', pay: 1200, where: [150, 250],
       ask: 'Our driver never showed, and the job\'s on. The bank\'s round the corner. Wait outside with the engine running, then get us out of there.',
       begin: vinceBegin, step: vinceStep },
-    { id: 'marco', who: 'MARCO', title: 'A DATE IN STYLE', pay: 500, where: [340, 160],
+    { id: 'marco', hours: [19, 24], who: 'MARCO', title: 'A DATE IN STYLE', pay: 500, where: [340, 160],
       ask: 'I\'ve a date with the girl of my dreams and my car\'s in the shop. Pick her up in something classy — a limo, something fast — and get her to the casino. Gently.',
       begin: marcoBegin, step: marcoStep },
     // Isla Verde, once the bridges are open: placed off its own landmarks
-    { id: 'nina', who: 'NINA', title: 'THE LIGHTHOUSE SHOT', pay: 450, isla: true, near: function (I) { return [I.lighthouse.x - 70, I.lighthouse.z - 40]; },
+    { id: 'nina', hours: [16, 20], who: 'NINA', title: 'THE LIGHTHOUSE SHOT', pay: 450, isla: true, near: function (I) { return [I.lighthouse.x - 70, I.lighthouse.z - 40]; },
       ask: 'I\'m on assignment for a travel magazine and my camera\'s just died on me. You\'ve got one? Get me the lighthouse — the whole tower, in the frame. I\'ll buy it off you.',
       begin: ninaBegin, step: ninaStep },
-    { id: 'sal', who: 'SAL', title: 'STARGAZER', pay: 500, isla: true, near: function (I) { return [I.police.x + 30, I.police.z + 40]; },
+    { id: 'sal', hours: [20, 2], who: 'SAL', title: 'STARGAZER', pay: 500, isla: true, near: function (I) { return [I.police.x + 30, I.police.z + 40]; },
       ask: 'Forty years I\'ve waited for this comet and my bus broke down. The observatory, up the hill — it\'s low in the sky and sinking. Please.',
       begin: salBegin, step: salStep },
-    { id: 'cookie', who: 'COOKIE', title: 'MELTDOWN', pay: 400, isla: true, near: function (I) { return [I.factory.x - 40, I.factory.z - 30]; },
+    { id: 'cookie', hours: [11, 16], who: 'COOKIE', title: 'MELTDOWN', pay: 400, isla: true, near: function (I) { return [I.factory.x - 40, I.factory.z - 30]; },
       ask: 'The freezer van\'s dead and there\'s a beach full of kids at the cove waiting on this cooler. Get it there before it\'s soup — and gently, it\'s packed in ice.',
       begin: cookieBegin, step: cookieStep },
-    { id: 'gus', who: 'GUS', title: 'MAN OVERBOARD', pay: 550, isla: true, near: function (I) { return [I.marina.x + 10, I.marina.z - 45]; },
+    { id: 'gus', hours: [8, 14], who: 'GUS', title: 'MAN OVERBOARD', pay: 550, isla: true, near: function (I) { return [I.marina.x + 10, I.marina.z - 45]; },
       ask: 'My brother took the dinghy out and the engine\'s quit on him — he\'s drifting out past the point. Take a boat off the jetty and bring him in?',
       begin: gusBegin, step: gusStep },
-    { id: 'lupe', who: 'LUPE', title: 'NO PICTURES', pay: 600, isla: true, near: function (I) { return [I.hospital.x - 40, I.hospital.z + 30]; },
+    { id: 'lupe', hours: [13, 18], who: 'LUPE', title: 'NO PICTURES', pay: 600, isla: true, near: function (I) { return [I.hospital.x - 40, I.hospital.z + 30]; },
       ask: 'Don\'t look — that man with the camera has been on me since the marina. I\'m supposed to be on a set in Hollywood, not here. Drive me somewhere and lose him.',
       begin: lupeBegin, step: lupeStep },
-    { id: 'walt', who: 'WALT', title: 'WHAT HE OWES', pay: 450, isla: true, near: function (I) { return [I.container.x - 20, I.container.z + 55]; },
+    { id: 'walt', hours: [9, 14], who: 'WALT', title: 'WHAT HE OWES', pay: 450, isla: true, near: function (I) { return [I.container.x - 20, I.container.z + 55]; },
       ask: 'A fella down at the container yard has owed me for a boat engine since spring. He\'ll run when he sees you coming. Bring me back my money.',
       begin: waltBegin, step: waltStep }
   ];
@@ -281,7 +297,8 @@ GAME.strangers = (function () {
     var f = GAME.focus();
     for (var i = 0; i < people.length; i++) {
       var p = people[i], d2 = U.dist2(p.at.x, p.at.z, f.x, f.z);
-      var gone = done(p.def.id) || !avail(p.def) || (job && job.def === p.def && job.away);
+      var off = !onHours(p.def) && !(job && job.def === p.def);
+      var gone = done(p.def.id) || !avail(p.def) || off || (job && job.def === p.def && job.away);
       // killed (or cleared away): the spot stays empty until you have left
       // it, not refilled the next frame beside the body — a copy of somebody
       // you just shot getting up off the pavement
@@ -293,7 +310,8 @@ GAME.strangers = (function () {
       else if (p.ped && (gone || d2 > KEEP_R * KEEP_R)) {
         // done, and stood there in front of you: off about their business on
         // foot, not out of the world
-        if (done(p.def.id) && d2 < KEEP_R * KEEP_R) release(p); else takeIn(p);
+        // (and so is somebody whose hours are up)
+        if ((done(p.def.id) || off) && d2 < KEEP_R * KEEP_R) release(p); else takeIn(p);
       }
       if (p.ped && p.mark) {
         p.mark.visible = !job && !GAME.onJob();
@@ -324,7 +342,7 @@ GAME.strangers = (function () {
     var p = P(), at = p.inCar ? p.car.pos : p.pos, r = p.inCar ? CAR_TALK_R : TALK_R;
     for (var i = 0; i < people.length; i++) {
       var q = people[i];
-      if (!q.ped || q.asked || done(q.def.id) || !avail(q.def)) continue;
+      if (!q.ped || q.asked || done(q.def.id) || !avail(q.def) || !onHours(q.def)) continue;
       if (dist(q.ped.pos, at.x, at.z) > r) continue;
       q.asked = true;
       ask(q);
@@ -1175,7 +1193,7 @@ GAME.strangers = (function () {
     if (people && !job && !GAME.onJob()) {
       for (var i = 0; i < people.length; i++) {
         var q = people[i];
-        if (done(q.def.id) || !avail(q.def)) continue;
+        if (done(q.def.id) || !avail(q.def) || !onHours(q.def)) continue;
         if (U.dist2(q.at.x, q.at.z, f.x, f.z) < 220 * 220) put(q.at.x, q.at.z, '#c86bff', 3.5);
       }
     }
@@ -1191,12 +1209,23 @@ GAME.strangers = (function () {
     get busy() { return !!job; },
     get enabled() { return enabled; },
     set enabled(v) { enabled = !!v; },
+    get allHours() { return allHours; },
+    set allHours(v) { allHours = !!v; },
     get job() { return job; },
     // the pause screen's ABANDON button, and the map's route and marker
     get activeJob() { return job ? { def: { job: false, name: job.def.title } } : null; },
     route: function () { return job && job.target ? route : null; },
     target: function () { return job ? job.target : null; },
     get done() { return doneCount(); },
+    // who is still to be helped, and when they are about (Lola's TELL ME
+    // ABOUT…), and whether one of them is out right now
+    hours: function () {
+      return DEFS.filter(function (d) { return avail(d) && !done(d.id); }).map(function (d) {
+        return { id: d.id, who: d.who, title: d.title, hours: d.hours.slice(), text: hoursText(d), out: onHours(d) };
+      });
+    },
+    onHours: function (id) { var d = def(id); return !!d && onHours(d); },
+    isDone: function (id) { return done(id); },
     // how each of them looks in the street, for the scenes (cast.js)
     look: function (id) { return LOOK[id] || null; },
     get leavers() { return leavers.length; },

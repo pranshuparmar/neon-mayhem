@@ -508,7 +508,7 @@ GAME.heist = (function () {
       GAME.story.advance('heist');
       return;
     }
-    lola('Kid. I\'ve been in this town thirty years and nobody ever did that. Go somewhere warm for a while.', 9);
+    lola('Nobody in this town ever did that. Nobody. Go somewhere warm for a while — and call me when you\'re back.', 9);
   }
 
   // ---------- each tick ----------
@@ -538,7 +538,7 @@ GAME.heist = (function () {
     if (enabled && !nudged && offered() && !prefs().told && !(GAME.story && GAME.story.enabled) && !job && P().state === 'alive' && !(GAME.missions && GAME.missions.active) &&
         !(GAME.strangers && GAME.strangers.busy) && GAME.police.wanted === 0) {
       nudged = true; prefs().told = true; GAME.save();
-      lola('Kid — the Señora has something bigger than a ring on a map. Call me — THE BIG SCORE.', 8);
+      lola('Hey, you — the Señora has something bigger than a ring on a map. Call me — THE BIG SCORE.', 8);
     }
     if (!job) return;
     job.t += dt;
@@ -593,7 +593,7 @@ GAME.heist = (function () {
   }
   function board() {
     var n = step(), lines = STEPS.map(function (s, i) { return (i < n ? '✓ ' : i === n ? '▶ ' : '· ') + s; }).join('   ');
-    if (n >= STEPS.length) return { say: 'We did it, kid. The Savings & Loan is still trying to work out how.', next: null };
+    if (n >= STEPS.length) return { say: 'We did it. The Savings & Loan is still trying to work out how.', next: null };
     var why = GAME.police.wanted > 0 ? ' Not with the law on you, though — lose them first.' : '';
     var say0 = n === 0
       ? 'The Savings & Loan, on the strip — where Rico keeps the money that pays his men. The Señora wants it, done properly. First, pictures: the front from across the street, and the vault from inside. ' + lines + why

@@ -151,7 +151,7 @@ GAME.guide = (function () {
   // Paid: she comes to you and says so, face to face (scenes.js — the
   // pager in the corner undersold your first job), then marks the barber.
   var FIRST_PAY = { id: 'guide-paid', shots: [{ set: 'here', cast: ['lola', 'you'], lines: [
-    ['lola', 'That\'s your first pay, and the Señora heard you counted it out to the dollar. You did good, kid.'],
+    ['lola', 'That\'s your first pay, and the Señora heard you counted it out to the dollar. You did good. I knew you would.'],
     ['you', 'Easiest money I ever made.'],
     ['lola', 'Don\'t get used to easy. And no offence — the Señora says you look like you just got off a plane. Nobody takes you seriously looking like that.'],
     ['lola', 'Go get yourself a new look. Whatever you like, your money. CORTES CUTS does a good cut, up in Las Colinas by the hospital.'],
@@ -232,6 +232,8 @@ GAME.guide = (function () {
     if (GAME.track) GAME.track('guide-left');
   }
   function finishUp(state) {
+    if (reachT >= 0) GAME.hud.missionTimer(null);
+    reachT = -1;
     if (ringAt) unroute(ringAt.x, ringAt.z);
     if (barberAt) unroute(barberAt.x, barberAt.z);
     clearHud();
@@ -239,6 +241,83 @@ GAME.guide = (function () {
     step = null; car = null; teoCar = null; shopLook = null;
     prefs().guide = state;
     save();
+  }
+
+  // ---------- the way to the ring, on a clock (the story) ----------
+  // In the story there is no wandering off on the way to the first job.
+  // From her page until you pull into BEACH RUN's ring a clock runs (sized
+  // from the road there, on foot to the car first). Run it out, ask out of
+  // it (X twice, or ABANDON on the pause screen), go down or get picked up
+  // on the way, or walk out on the run itself, and it starts again out
+  // front of the Neon Tide: on your feet by Teo's car, her page, a fresh
+  // clock.
+  var REACH_PACE = 9, REACH_SLACK = 40, REACH_MIN = 60;
+  var reachT = -1, reachWarned = false, backT = -1, backFaded = false, kerb = null, xAsk = 0;
+  // (down during the run itself: that is the run failed, and its retry —
+  // not the way to the ring)
+  var downOnRun = false;
+  function reaching() { return held() && (step === 'ride' || step === 'ring'); }
+  function startReach() {
+    var d = courierDef(), f = where(), len = 0;
+    if (!d) return;
+    var nodes = GAME.nav ? GAME.nav.roadPath(f.x, f.z, d.start.x, d.start.z) : [];
+    var last = f;
+    for (var i = 0; i < nodes.length; i++) { len += Math.sqrt(U.dist2(nodes[i].x, nodes[i].z, last.x, last.z)); last = nodes[i]; }
+    len += Math.sqrt(U.dist2(d.start.x, d.start.z, last.x, last.z));
+    reachT = Math.max(REACH_MIN, Math.round(len / REACH_PACE + REACH_SLACK));
+    reachWarned = false;
+  }
+  // out front of the club: where you stood and where his car stood when
+  // the scene let you go (or, on a save loaded since, the club's door and
+  // the road in front of it)
+  function kerbSpot() {
+    if (kerb) return kerb;
+    var dr = GAME.prologue && GAME.prologue.door ? GAME.prologue.door() : { x: 198, z: 430 };
+    var rp = GAME.city.nearestRoadPoint(dr.x, dr.z);
+    return { me: { x: dr.x, z: dr.z }, car: { x: rp.x, z: rp.z, h: rp.axis === 'z' ? 0 : Math.PI / 2 } };
+  }
+  function back(why) {
+    if (backT >= 0) return;
+    backT = 1.4; backFaded = false; reachT = -1; xAsk = 0;
+    GAME.hud.missionTimer(null);
+    hideArrow();
+    GAME.hud.message('BEACH RUN — ' + why + ' Back to the Neon Tide.', 3.5);
+    if (GAME.player.state === 'alive') GAME.audio.sting('wasted');
+    if (GAME.track) GAME.track('guide-back');
+  }
+  function stepBack(dt) {
+    var P = GAME.player;
+    // (a hospital or a cell first: back on your feet, then back to the club)
+    if (P.state !== 'alive' || GAME.shareOpen) return;
+    backT -= dt;
+    if (backT <= 0.6 && !backFaded) { backFaded = true; GAME.hud.fadeSet(1); }
+    if (backT > 0) return;
+    backT = -1;
+    putBack();
+    GAME.hud.fadeSet(0);
+  }
+  function putBack() {
+    var P = GAME.player, k = kerbSpot(), C = GAME.city;
+    if (P.inCar) GAME.exitCar();
+    if (GAME.interiors && GAME.interiors.reset) GAME.interiors.reset();
+    GAME.police.clearWanted();
+    // his car at the kerb again, mended — or another like it, if it is gone
+    var c = usable(teoCar) && !teoCar.dead ? teoCar : null;
+    if (!c) c = GAME.vehicles.spawnCar('sports', k.car.x, k.car.z, k.car.h, { ai: { mode: 'parked' }, color: 0xff6fb8 });
+    c.pos.set(k.car.x, C.groundY(k.car.x, k.car.z), k.car.z);
+    c.mesh.rotation.y = k.car.h;
+    c.speed = 0; c.lat = 0; c.vx = 0; c.vz = 0; c.controls = { throttle: 0, steer: 0, handbrake: false };
+    c.hp = c.spec.hp; c.stage = 0; c.fireFuse = 0;
+    if (GAME.vehicles.mend) GAME.vehicles.mend(c);
+    teoCar = c;
+    P.pos.set(k.me.x, C.groundY(k.me.x, k.me.z), k.me.z);
+    P.velY = 0; P.airborne = false;
+    GAME.cam.x = GAME.cam.y = GAME.cam.z = null;
+    if (ringAt) unroute(ringAt.x, ringAt.z);
+    clearHud();
+    step = null;
+    begin(true);
+    say('Back out front of the Neon Tide. Teo\'s car is at the kerb — BEACH RUN, the ring\'s on your map. And this time don\'t keep her waiting.', 8);
   }
 
   // ---------- her question ----------
@@ -259,6 +338,8 @@ GAME.guide = (function () {
     if (pr.guide || !fresh() || callT >= 0) return false;
     if (GAME.story.hush) GAME.story.hush('courier2');   // (this is the story's call for it)
     teoCar = o && o.car || null;
+    var P = GAME.player;
+    kerb = teoCar ? { me: { x: P.pos.x, z: P.pos.z }, car: { x: teoCar.pos.x, z: teoCar.pos.z, h: teoCar.mesh.rotation.y } } : null;
     callT = o && o.delay > 0 ? o.delay : 0;
     if (callT <= 0) call();
     return true;
@@ -290,9 +371,9 @@ GAME.guide = (function () {
     if (pr.guide || !fresh() || !GAME.lola || !GAME.lola.offer) return false;
     function card(after) {
       return GAME.lola.offer({
-        say: after ? 'So, kid — I can show you how things go round here, or you can find your own feet. Your call.'
+        say: after ? 'So — I can show you how things go round here, or you can find your own feet. Your call.'
           : story() ? 'Lola, on your new pager. I run the Señora\'s phones. She says you\'re new — I can show you how things go round here, or you can find your own feet. Your call.'
-            : 'Welcome to Costa Rosa, kid. I\'m Lola — I run the Señora\'s phones. You look new. I can put you to work and show you how things go round here, or you can find your own feet. Your call.',
+            : 'Welcome to Costa Rosa. I\'m Lola — I run the Señora\'s phones. You look new. I can put you to work and show you how things go round here, or you can find your own feet. Your call.',
         top: true,
         escSays: 'to find your own way',
         list: [
@@ -345,6 +426,7 @@ GAME.guide = (function () {
   function jobFor(d) {
     if ((step !== 'ring' && step !== 'job') || d.id !== COURIER) return d;
     go('job');
+    reachT = -1;
     hideArrow();
     var c = {};
     for (var k in d) c[k] = d[k];
@@ -355,12 +437,15 @@ GAME.guide = (function () {
     if (step !== 'job' || (d.orig || d).id !== COURIER) return;
     if (win) { go('paid'); waitT = 1.5; return; }
     if (quit) {
-      if (held()) { toRing(); say('Walking out on your first job? The ring\'s still there, kid — and the Señora\'s still waiting on those takings.', 7); return; }
+      if (held()) { step = 'ring'; back('walked out on.'); return; }
       leave('Fine — the ring\'s there when you want it.');
       return;
     }
-    // a failed first run: go again, no lecture
+    // a failed first run: go again, no lecture (and in the story, on a
+    // fresh clock from wherever you are back on your feet)
     toRing();
+    reachT = -1;
+    if (GAME.player.state !== 'alive') downOnRun = true;
     say('Happens to everybody. ' + retryKey() + ' runs it again right away — or drive back to the ring.', 7);
   }
 
@@ -378,11 +463,30 @@ GAME.guide = (function () {
       }
       return;
     }
+    if (backT >= 0) { stepBack(dt); return; }
     if (!step) return;
     var P = GAME.player, M = GAME.missions, a = M && M.active;
     stepT += dt;
-    if (P.state !== 'alive') { hideArrow(); return; }
+    if (P.state !== 'alive') {
+      hideArrow();
+      if (reaching() && !a && !downOnRun) back(P.state === 'busted' ? 'busted on the way.' : 'wasted on the way.');
+      return;
+    }
+    downOnRun = false;
     var f = where();
+    // the clock to the ring (the story's first job)
+    if (reaching() && !a && !GAME.sceneOpen) {
+      if (reachT < 0) startReach();
+      reachT -= dt;
+      GAME.hud.missionTimer(Math.max(0, reachT), true);
+      if (reachT < 15 && !reachWarned) { reachWarned = true; say('Clock\'s running. The bars open for lunch whether you\'re there or not.', 5); }
+      if (reachT <= 0) { back('too slow getting there.'); return; }
+      if (GAME.keyPressed('KeyX')) {
+        if (GAME.time < xAsk) { back('starting over.'); return; }
+        xAsk = GAME.time + 3;
+        GAME.hud.message(K('KeyX') + ' again to start BEACH RUN over from the Neon Tide', 3);
+      }
+    }
 
     if (step === 'ride') {
       if (P.inCar && landCar(P.car)) {
@@ -390,7 +494,7 @@ GAME.guide = (function () {
         say('Now we\'re moving. I have a delivery for you — the ring\'s on your map, a few blocks in off the strip by the Neon Tide. Follow the line, pull in and stop.', 7);
         return;
       }
-      if (P.inCar && !saidWrongRide) { saidWrongRide = true; say('Something with wheels, kid — this job\'s on the road.', 5); }
+      if (P.inCar && !saidWrongRide) { saidWrongRide = true; say('Something with wheels — this job\'s on the road.', 5); }
       // (Teo's car while it is there to be had; otherwise a bike)
       if (usable(teoCar) && U.dist2(teoCar.pos.x, teoCar.pos.z, f.x, f.z) < 140 * 140) car = teoCar;
       else if (!car || car === teoCar || car.dead || GAME.world.cars.indexOf(car) < 0 || car.occupied === 'ai' ||
@@ -404,7 +508,7 @@ GAME.guide = (function () {
     if (step === 'ring') {
       if (a) {
         // straight back in through a retry: the same gentler run
-        if ((a.def.orig || a.def).id === COURIER) { go('job'); return; }
+        if ((a.def.orig || a.def).id === COURIER) { go('job'); reachT = -1; return; }
         leave('Already found yourself something? Good.');
         return;
       }
@@ -417,7 +521,7 @@ GAME.guide = (function () {
       if (GAME.police.wanted > 0 && !saidHeat) { saidHeat = true; say('Lose the stars first — nobody starts a job with the heat on you.', 6); }
       if (ringAt && GAME.nav && !GAME.nav.dest && U.dist2(f.x, f.z, ringAt.x, ringAt.z) > 30 * 30) route(ringAt.x, ringAt.z);
       if (walkedOff(ringAt, 550)) {
-        if (held()) { nag('Wrong way, kid. The bars need their supplies — BEACH RUN, the ring on your map. The Señora\'s waiting on those takings.'); route(ringAt.x, ringAt.z); }
+        if (held()) { nag('Wrong way, ' + (GAME.cast ? GAME.cast.first('you') : 'Danny') + '. The bars need their supplies — BEACH RUN, the ring on your map. The Señora\'s waiting on those takings.'); route(ringAt.x, ringAt.z); }
         else leave('Changed your mind? No problem — the job\'s on your map whenever you want it.');
       }
       return;
@@ -493,6 +597,13 @@ GAME.guide = (function () {
       }[step] || '';
     },
     get step() { return step; },
+    // the way to the first ring, while its clock runs: the pause screen's
+    // ABANDON takes you back to the club (hud.js, missions.abandon)
+    get activeJob() { return reaching() && backT < 0 && !(GAME.missions && GAME.missions.active) ? { def: { name: 'BEACH RUN' } } : null; },
+    abandon: function () { if (!reaching() || backT >= 0) return false; back('starting over.'); return true; },
+    // (headless) the clock to the ring, and a restart under way
+    get reachTime() { return reachT; },
+    get goingBack() { return backT >= 0; },
     // (headless) the first job's page still to come, in so many seconds
     get calling() { return callT >= 0 ? callT : -1; },
     // headless

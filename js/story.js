@@ -43,7 +43,7 @@ GAME.story = (function () {
   // and where (the ring is on the map by then)
   var CALLS = {
     courier2: 'Lola, at the lock-up. The beach bars need their supplies — the ring\'s on your map. Then the takings come to me.',
-    race0: 'The strip racers meet tonight. Teo put your name down — the ring\'s on the strip. Win, kid.',
+    race0: 'The strip racers meet tonight. Teo put your name down — the ring\'s on the strip. Win it.',
     rampage0: 'Somebody\'s selling on the Señora\'s strip without asking. Corner\'s on your map. Make a mess they\'ll remember.',
     courier1: 'Envelopes need moving. The ring\'s on your map. Don\'t open them, don\'t be late.',
     tide: 'Saturday at the Neon Tide, and the Señora wants you on the door. Teo\'s running late. Ring\'s at the club.',
@@ -61,7 +61,7 @@ GAME.story = (function () {
     hit2: ['CELESTE', 'This ends today, kid. Rico runs for the marina at high tide. The ring is on your map.']
   };
   // (and the last of it, once Rico is gone: what is left to do)
-  var AFTER = 'That was the last of it, kid. The town is yours. One of Rico\'s leftovers is still driving round like he owns the place — there\'s a ring at the lock-up whenever you want him. Any story job you want to play again: call me, REPLAY. And somebody told me about tapes hidden all over town…';
+  var AFTER = 'That was the last of it. The town is yours. One of Rico\'s leftovers is still driving round like he owns the place — there\'s a ring at the lock-up whenever you want him. Any story job you want to play again: call me, REPLAY. And somebody told me about tapes hidden all over town…';
   var enabled = true;
   var callT = -1, called = null;
 
