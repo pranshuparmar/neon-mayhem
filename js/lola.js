@@ -309,14 +309,14 @@ GAME.lola = (function () {
   function introScene(then) {
     if (!GAME.scenes) return false;
     var lines = [
-      ['lola', 'Welcome to Costa Rosa. I\'m Lola — I run the Señora\'s phones. She runs the Ocean Strip: the bars, the clubs, and the fast cars that run up and down it.'],
-      ['you', 'Just got off the plane. Where am I, exactly?'],
-      ['lola', 'Costa Rosa, 1986. Neon, palm trees, and money nobody asks questions about. Two islands — this one, Isla Rosa, and Isla Verde over the water.'],
-      ['lola', 'The bridges to Isla Verde are shut, and that\'s Rico Salazar\'s doing. The island\'s his. So is the harbour — for now.'],
-      ['you', 'Who\'s Rico Salazar?'],
-      ['lola', 'The other side of this town. His crew wears plum and black and drives black sedans. The Señora\'s people wear pink. Learn the colours.'],
-      ['lola', 'And the police: stars on you, and they come. Lose them, drive through a paint shop, or pay off the desk sergeant at a station.'],
-      ['lola', 'Any of that again, any time — ask me. It\'s under COSTA ROSA.']
+      ['lola', 'Welcome to Costa Rosa. I\'m Lola — I run the Señora\'s phones. She runs the Ocean Strip: the bars, the clubs, and the fast cars that run up and down it.', 'happy'],
+      ['you', 'Just got off the plane. Where am I, exactly?', 'worried'],
+      ['lola', 'Costa Rosa, 1986. Neon, palm trees, and money nobody asks questions about. Two islands — this one, Isla Rosa, and Isla Verde over the water.', 'warm'],
+      ['lola', 'The bridges to Isla Verde are shut, and that\'s Rico Salazar\'s doing. The island\'s his. So is the harbour — for now.', 'stern'],
+      ['you', 'Who\'s Rico Salazar?', 'surprised'],
+      ['lola', 'The other side of this town. His crew wears plum and black and drives black sedans. The Señora\'s people wear pink. Learn the colours.', 'stern'],
+      ['lola', 'And the police: stars on you, and they come. Lose them, drive through a paint shop, or pay off the desk sergeant at a station.', 'stern'],
+      ['lola', 'Any of that again, any time — ask me. It\'s under COSTA ROSA.', 'happy']
     ];
     return GAME.scenes.play({ id: 'lola-intro', shots: [{ set: 'here', cast: ['lola', 'you'], lines: lines }] }, function () { if (then) then(); });
   }

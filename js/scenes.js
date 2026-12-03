@@ -17,6 +17,14 @@
 // still shut, a lot not built) plays its lines over the frozen game instead,
 // and so does a shot with no set at all: somebody on the phone.
 //
+// A line can say how it is said, and how the others take it — [who, line,
+// mood, { id: mood }] — and a shot how they stand when it opens (`moods`);
+// a mood holds for the rest of the scene until a line changes it, and
+// whoever no line has touched is how they are (cast.js rest()). The moods
+// are the portraits' (cast.js): neutral, warm, happy, sad, worried, scared,
+// angry, surprised, smug, stern, shy. The face in the subtitle wears it, and
+// so does the figure: brows, eyes, the mouth, a blush, the head, the arms.
+//
 // A shot can also have something happening in it — `act(dt, t)`, called each
 // tick it plays (the world being frozen, it moves what it moves itself) — a
 // camera of its own, `view(t)` → { pos, look, fov }, in place of the two-
@@ -118,32 +126,54 @@ GAME.scenes = (function () {
   // ---------- the people ----------
   // A face on the front of the head: a town of blank heads reads fine at
   // street distance, but a close-up of one is the back of somebody's head.
-  // Brows, eyes, and a mouth that opens when they talk.
+  // Brows, eyes and a mouth, and the mouth has corners, the brows a slant,
+  // the eyes a lid, so a face can be glad or sorry or furious about what is
+  // being said (MOOD below). It is all on the head, so the head can hang or
+  // tip back or to one side with the mood, the hair going with it.
+  var BLUSH = null;
   function dress(m, f) {
-    var hcol = f.hairCol !== undefined ? f.hairCol : 0x2a1a14;
-    [-0.065, 0.065].forEach(function (x) {
-      var e = new THREE.Mesh(sharedBoxGeo(0.05, 0.036, 0.012), sharedBasic(0x1a1210));
-      e.position.set(x, 1.632, 0.132);
-      m.add(e);
-      var b = new THREE.Mesh(sharedBoxGeo(0.072, 0.02, 0.012), sharedBasic(hcol));
-      b.position.set(x, 1.68, 0.132);
-      b.rotation.z = (x < 0 ? -1 : 1) * (f.shades ? 0.18 : -0.08);
-      m.add(b);
+    var hcol = f.hairCol !== undefined ? f.hairCol : 0x2a1a14, H = m.userData.joints.head, F = {};
+    if (!BLUSH) BLUSH = new THREE.MeshBasicMaterial({ color: 0xff5a7a, transparent: true, opacity: 0.55, depthWrite: false });
+    function bit(w, h, mat, x, y, z) {
+      var b = new THREE.Mesh(sharedBoxGeo(w, h, 0.012), mat);
+      b.position.set(x, y, z);
+      H.add(b);
+      return b;
+    }
+    // (from the middle of the head, its front face at z 0.13)
+    F.eyes = [-0.065, 0.065].map(function (x) {
+      var e = bit(0.05, 0.038, sharedBasic(0x1a1210), x, 0.032, 0.132);
+      // a glint, so they look at something
+      var glint = new THREE.Mesh(sharedBoxGeo(0.014, 0.012, 0.004), sharedBasic(0xf4f0ea));
+      glint.position.set(x < 0 ? 0.01 : -0.01, 0.007, 0.007);
+      e.add(glint);
+      e.userData.x = x;
+      return e;
     });
-    var mo = new THREE.Mesh(sharedBoxGeo(0.09, 0.022, 0.012), sharedBasic(f.lips || 0x5a2a24));
-    mo.position.set(0, 1.525, 0.132);
-    m.add(mo);
-    m.userData.mouth = mo;
+    F.brows = [-0.065, 0.065].map(function (x) {
+      var b = bit(0.074, 0.02, sharedBasic(hcol), x, 0.08, 0.133);
+      b.userData.x = x;
+      return b;
+    });
+    F.shades = !!f.shades;
+    var lip = sharedBasic(f.lips || 0x5a2a24);
+    F.mouth = bit(0.06, 0.022, lip, 0, -0.075, 0.132);
+    F.corners = [-1, 1].map(function (s) { var k = bit(0.028, 0.02, lip, s * 0.041, -0.075, 0.1322); k.userData.s = s; return k; });
+    F.teeth = bit(0.05, 0.01, sharedBasic(0xf6f2ea), 0, -0.07, 0.1336);
+    F.teeth.visible = false;
+    F.blush = [-0.085, 0.085].map(function (x) { var b = bit(0.05, 0.026, BLUSH, x, -0.035, 0.1334); b.visible = false; return b; });
+    m.userData.mouth = F.mouth;
+    m.userData.face = F;
     if (f.shades) {
       var s = new THREE.Mesh(sharedBoxGeo(0.28, 0.07, 0.04), sharedBasic(0x0c0a10));
-      s.position.set(0, 1.64, 0.135);
-      m.add(s);
+      s.position.set(0, 0.04, 0.135);
+      H.add(s);
     }
     if (f.hoops) {
       [-0.14, 0.14].forEach(function (x) {
         var e = new THREE.Mesh(sharedBoxGeo(0.03, 0.07, 0.03), sharedBasic(0xffd24a));
-        e.position.set(x, 1.52, 0.02);
-        m.add(e);
+        e.position.set(x, -0.08, 0.02);
+        H.add(e);
       });
     }
     // a white suit is a white suit: what is under it is dark
@@ -153,6 +183,79 @@ GAME.scenes = (function () {
       m.add(v);
     }
   }
+
+  // How a mood sits on a face and a body: the same moods the portraits
+  // have (cast.js). Brows raised (bR, metres) and slanted (bT: + the inner
+  // ends up, sorry; − down, cross), the far one cocked higher; the eyes how
+  // open; the mouth's corners up or down (mC), how wide, how open shut and
+  // how far it opens talking, the teeth, a smirk to one side; a blush; the
+  // head hung (+) or up (−) and tipped over; the arms forward (−) and out,
+  // and how much they go when the one talking talks.
+  var MOOD = {
+    neutral:   {},
+    warm:      { bR: 0.004, bT: 0.06, eye: 0.85, mC: 0.45, mW: 1.1, tilt: 0.05 },
+    happy:     { bR: 0.012, bT: 0.08, eye: 0.5, mC: 0.75, mW: 1.25, open: 1.7, talk: 2.4, teeth: true, tilt: 0.08, nod: -0.04, wave: 1.3 },
+    sad:       { bT: 0.42, eye: 0.62, mC: -0.6, mW: 0.85, nod: 0.2, tilt: -0.04, wave: 0.4, ax: 0.04 },
+    worried:   { bR: 0.006, bT: 0.34, eye: 0.95, mC: -0.3, mW: 0.85, nod: 0.07, tilt: -0.06, wave: 0.8, ax: -0.12, az: -0.12 },
+    scared:    { bR: 0.024, bT: 0.36, eye: 1.4, mC: -0.4, mW: 0.75, open: 1.8, talk: 2.8, nod: -0.06, ax: -0.85, az: -0.08, wave: 0.5 },
+    angry:     { bR: -0.014, bT: -0.5, eye: 0.62, mC: -0.5, mW: 1.1, talk: 3.2, teeth: true, nod: 0.1, ax: -0.22, az: 0.1, wave: 1.6 },
+    surprised: { bR: 0.034, bT: 0.1, eye: 1.5, mC: 0.05, mW: 0.5, open: 2.8, talk: 3.6, nod: -0.12, ax: -0.5, az: 0.28, wave: 0.8 },
+    smug:      { bT: -0.14, cock: 0.024, eye: 0.68, mC: 0.25, smirk: 0.5, mW: 1.05, nod: -0.09, tilt: 0.06, az: 0.16, wave: 0.9 },
+    stern:     { bR: -0.008, bT: -0.24, eye: 0.74, mC: -0.15, mW: 1.0, nod: 0.03, wave: 0.7 },
+    shy:       { bR: 0.006, bT: 0.18, eye: 0.62, mC: 0.4, mW: 0.75, blush: 1, nod: 0.16, tilt: 0.14, ax: -0.3, az: -0.26, wave: 0.5 }
+  };
+  var REST3 = { bR: 0, bT: 0, cock: 0, eye: 1, mC: 0, mW: 1, smirk: 0, open: 1, talk: 2.8, blush: 0, nod: 0, tilt: 0, ax: 0, az: 0, wave: 1 };
+  // who is how, right now: what the lines have said so far in this scene,
+  // or how they are when nothing has (cast.js)
+  function moodOf(id) {
+    var c = cur, md = c && c.moods[id];
+    return md || (GAME.cast.rest ? GAME.cast.rest(id) : 'neutral');
+  }
+  // the face eased toward its mood, a blink every few seconds, the mouth as
+  // open as the mood and the talking say; the head and the hair with it
+  function wear(o, dt, talking, flap) {
+    var F = o.m.userData.face, J = o.m.userData.joints;
+    if (!F) return null;
+    var md = MOOD[moodOf(o.id)] || MOOD.neutral, fx = o.fx || (o.fx = {}), e = 1 - Math.exp(-dt * 9);
+    for (var k in REST3) {
+      var to = md[k] !== undefined ? md[k] : REST3[k];
+      fx[k] = fx[k] === undefined ? to : fx[k] + (to - fx[k]) * e;
+    }
+    o.blinkIn = (o.blinkIn === undefined ? 1 + Math.random() * 3 : o.blinkIn) - dt;
+    if (o.blinkIn < -0.12) o.blinkIn = 2.2 + Math.random() * 3.2;
+    var shut = o.blinkIn < 0 ? 0.12 : 1;
+    F.brows.forEach(function (b) {
+      var x = b.userData.x, inner = x < 0 ? 1 : -1;
+      b.position.y = 0.08 + fx.bR + (x > 0 ? fx.cock : 0);
+      b.rotation.z = inner * (fx.bT + (F.shades ? -0.12 : 0));
+    });
+    F.eyes.forEach(function (ey) {
+      var inner = ey.userData.x < 0 ? 1 : -1;
+      ey.scale.set(fx.eye > 1 ? 1 + (fx.eye - 1) * 0.35 : 1, Math.max(0.1, fx.eye * shut), 1);
+      ey.rotation.z = inner * fx.bT * 0.35;
+      ey.visible = !F.shades;
+    });
+    // the mouth: a bar, and two corners turned up or down off its ends
+    var w = 0.06 * fx.mW, open = fx.open + (talking && flap ? fx.talk - 1 : 0);
+    F.mouth.scale.set(fx.mW, open, 1);
+    F.corners.forEach(function (kn) {
+      // (a narrow mouth's corners come in with it: an O, not a cross)
+      var s = kn.userData.s, cv = fx.mC + s * fx.smirk * 0.5, kw = Math.min(1, fx.mW * 1.15), narrow = Math.max(0, 1 - fx.mW) * 0.9;
+      kn.scale.set(kw, 1 + (open - 1) * (0.35 + narrow), 1);
+      kn.position.x = s * (w / 2 + 0.014 * kw - 0.003);
+      kn.position.y = -0.075 + cv * 0.012;
+      kn.rotation.z = s * cv * 0.75;
+    });
+    F.teeth.visible = !!md.teeth && open > 1.5;
+    F.teeth.scale.x = fx.mW * 0.9;
+    F.teeth.position.y = -0.075 + 0.011 * open - 0.006;
+    F.blush.forEach(function (b) { b.visible = fx.blush > 0.15; b.scale.set(fx.blush, fx.blush, 1); });
+    var nod = fx.nod + (talking ? Math.sin(cur.t * 5.3 + o.side) * 0.025 : 0), tilt = fx.tilt * (o.side < 0 ? 1 : -1);
+    J.head.rotation.set(nod, 0, tilt);
+    if (o.m.userData.hair) o.m.userData.hair.rotation.set(nod, 0, tilt);
+    return fx;
+  }
+
   function figure(id) {
     if (id === 'you') return double();
     if (figs[id]) return figs[id];
@@ -184,7 +287,7 @@ GAME.scenes = (function () {
     var s = normal(script);
     if (!enabled || !s || cur || !GAME.started || P().state !== 'alive') return false;
     cur = { s: s, shot: -1, line: -1, t: 0, done: done || null, fov: GAME.cameraObj.fov, playerVis: P().mesh.visible,
-      on: [], at: null, typed: 0, hold: 0, after: 0, mouth: 0, lineT: 0, cam: null, faces: {} };
+      on: [], at: null, typed: 0, hold: 0, after: 0, mouth: 0, lineT: 0, cam: null, faces: {}, moods: {} };
     played++;
     GAME.sceneOpen = true;
     if (GAME.hud.cine) GAME.hud.cine(true, function () { advance(); });
@@ -245,6 +348,8 @@ GAME.scenes = (function () {
     }
     c.props = sh.props ? (sh.props() || []) : [];
     c.props.forEach(function (pm) { GAME.scene.add(pm); });
+    // (how they stand when the shot opens, if not how they were left)
+    if (sh.moods) for (var mk in sh.moods) c.moods[mk] = sh.moods[mk];
     // (a shot can hold its first line back while something happens in it)
     c.wait = sh.delay || 0;
     if (c.wait > 0) {
@@ -263,7 +368,7 @@ GAME.scenes = (function () {
   }
   function clearStage() {
     var c = cur;
-    for (var i = 0; i < c.on.length; i++) GAME.scene.remove(c.on[i].m);
+    for (var i = 0; i < c.on.length; i++) { GAME.scene.remove(c.on[i].m); c.on[i].m.userData.talk = c.on[i].m.userData.flap = false; }
     c.on = [];
     (c.props || []).forEach(function (pm) { GAME.scene.remove(pm); });
     c.props = [];
@@ -291,6 +396,10 @@ GAME.scenes = (function () {
     }
     var ln = sh.lines[c.line];
     c.who = ln[0]; c.text = String(ln[1]);
+    // [who, line, how they say it, { how the others take it }]: a mood
+    // holds until a line says otherwise, for the rest of the scene
+    if (ln[2]) c.moods[c.who] = ln[2];
+    if (ln[3]) for (var rk in ln[3]) c.moods[rk] = ln[3][rk];
     c.typed = 0; c.hold = 0; c.after = 0; c.lineT = 0; c.blips = 0;
     // the first line of a shot is the two of them; then over the listener's
     // shoulder onto whoever is talking, and back out every third line (every
@@ -299,8 +408,9 @@ GAME.scenes = (function () {
     c.cam = c.line === 0 || wide || !who(c.who) || c.on.length < 2 ? 'two' : 'ots';
     var face = $('scene-face'), name = $('scene-name'), sub = $('scene-sub');
     if (face) {
-      if (!c.faces[c.who]) c.faces[c.who] = GAME.cast.portrait(c.who);
-      face.innerHTML = c.faces[c.who];
+      var fk = c.who + '|' + moodOf(c.who);
+      if (!c.faces[fk]) c.faces[fk] = GAME.cast.portrait(c.who, moodOf(c.who));
+      face.innerHTML = c.faces[fk];
     }
     if (name) { name.textContent = GAME.cast.name(c.who) || String(c.who).toUpperCase(); name.style.color = GAME.cast.color(c.who); }
     if (sub) { sub.classList.add('on'); sub.style.borderColor = GAME.cast.color(c.who); }
@@ -406,19 +516,29 @@ GAME.scenes = (function () {
     shoot();
   }
 
-  // the one talking talks with their hands; everybody breathes
-  function pose() {
+  // the one talking talks with their hands; everybody breathes; and each
+  // of them wears how they feel (wear, above) — with their arms too, up in
+  // surprise or in front of them shy, more in it angry, hardly at all sad.
+  // (A shot's act can have somebody talk with no line on the screen:
+  // userData.talk, and userData.flap for the mouth — strangers.js.)
+  function pose(dt) {
     var c = cur, sh = c.shot >= 0 ? c.s.shots[c.shot] : null, hands = !!(sh && sh.hands);
+    dt = dt || 1 / 60;
     for (var i = 0; i < c.on.length; i++) {
-      var o = c.on[i], J = o.m.userData.joints, talking = !hands && o.id === c.who && c.typed < c.text.length;
+      var o = c.on[i], u = o.m.userData, J = u.joints, byLine = o.id === c.who && c.typed < c.text.length;
+      var talking = !hands && (byLine || !!u.talk), flap = byLine ? c.mouth > 0 : !!u.flap;
+      var fx = wear(o, dt, talking || (byLine && hands), flap) || REST3;
       // hand in hand: the inner arm out to the other's (the first's right,
-      // the second's left, by the figure's own sides)
+      // the second's left, by the figure's own sides), the other one down
       if (hands) { var inner = o.side < 0 ? J.armR : J.armL; inner.rotation.z = (o.side < 0 ? 1 : -1) * 0.3; inner.rotation.x = -0.08; }
-      var k = c.t * 3.1 + i * 1.7;
-      J.armR.rotation.x += ((talking ? -0.35 - 0.3 * Math.abs(Math.sin(k)) : 0) - J.armR.rotation.x) * 0.15;
-      J.armL.rotation.x += ((talking ? -0.12 - 0.12 * Math.abs(Math.sin(k * 0.7)) : 0) - J.armL.rotation.x) * 0.15;
+      var k = c.t * 3.1 + i * 1.7, wv = fx.wave, ax = hands ? 0 : fx.ax, az = hands ? 0 : fx.az;
+      J.armR.rotation.x += ((talking ? -0.35 * wv - 0.3 * wv * Math.abs(Math.sin(k)) : 0) + ax - J.armR.rotation.x) * 0.15;
+      J.armL.rotation.x += ((talking ? -0.12 * wv - 0.12 * wv * Math.abs(Math.sin(k * 0.7)) : 0) + ax - J.armL.rotation.x) * 0.15;
+      if (!hands) {
+        J.armR.rotation.z += (az - J.armR.rotation.z) * 0.15;
+        J.armL.rotation.z += (-az - J.armL.rotation.z) * 0.15;
+      }
       J.torso.position.y = 1.12 + Math.sin(c.t * 1.6 + i) * 0.006;
-      if (o.m.userData.mouth) o.m.userData.mouth.scale.y = o.id === c.who && c.mouth > 0 ? 2.8 : 1;
     }
   }
 
@@ -478,8 +598,13 @@ GAME.scenes = (function () {
     set enabled(v) { enabled = !!v; },
     get active() { return !!cur; },
     // headless: what is being said, how far it has typed, where it is
-    get line() { return cur && cur.shot >= 0 ? { who: cur.who, text: cur.text, shown: cur.text.slice(0, Math.floor(cur.typed)), shot: cur.shot, cam: cur.cam } : null; },
+    get line() { return cur && cur.shot >= 0 ? { who: cur.who, text: cur.text, shown: cur.text.slice(0, Math.floor(cur.typed)), shot: cur.shot, cam: cur.cam, mood: cur.who ? moodOf(cur.who) : null } : null; },
     get on() { return cur ? cur.on.map(function (o) { return o.id; }) : []; },
+    // (headless) how each of them is, and the figure standing in for one
+    get moods() { var r = {}; if (cur) cur.on.forEach(function (o) { r[o.id] = moodOf(o.id); }); if (cur && cur.who) r[cur.who] = moodOf(cur.who); return r; },
+    mood: function (id) { return moodOf(id); },
+    fig: function (id) { return figOf(id); },
+    moodNames: function () { return Object.keys(MOOD); },
     get played() { return played; },
     stage: stage
   };

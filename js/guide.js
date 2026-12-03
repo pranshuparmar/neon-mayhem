@@ -151,11 +151,11 @@ GAME.guide = (function () {
   // Paid: she comes to you and says so, face to face (scenes.js — the
   // pager in the corner undersold your first job), then marks the barber.
   var FIRST_PAY = { id: 'guide-paid', shots: [{ set: 'here', cast: ['lola', 'you'], lines: [
-    ['lola', 'That\'s your first pay, and the Señora heard you counted it out to the dollar. You did good. I knew you would.'],
-    ['you', 'Easiest money I ever made.'],
-    ['lola', 'Don\'t get used to easy. And no offence — the Señora says you look like you just got off a plane. Nobody takes you seriously looking like that.'],
-    ['lola', 'Go get yourself a new look. Whatever you like, your money. CORTES CUTS does a good cut, up in Las Colinas by the hospital.'],
-    ['lola', 'I\'ve marked it on your map. Walk in off the mat at the door.']
+    ['lola', 'That\'s your first pay, and the Señora heard you counted it out to the dollar. You did good. I knew you would.', 'happy'],
+    ['you', 'Easiest money I ever made.', 'smug'],
+    ['lola', 'Don\'t get used to easy. And no offence — the Señora says you look like you just got off a plane. Nobody takes you seriously looking like that.', 'smug'],
+    ['lola', 'Go get yourself a new look. Whatever you like, your money. CORTES CUTS does a good cut, up in Las Colinas by the hospital.', 'happy'],
+    ['lola', 'I\'ve marked it on your map. Walk in off the mat at the door.', 'warm']
   ] }] };
   function toBarber() {
     go('barber');
@@ -179,9 +179,9 @@ GAME.guide = (function () {
     clearHud();
     var first = bought === true ? 'Now you look like you belong on the strip.' : bought === false ? 'Your money, your call.' : 'Not today? Your call.';
     var lines = [
-      ['lola', first],
-      ['lola', 'Same goes for the clothes. THREADS, on Centro Alto, will dress you head to toe — and what you buy hangs in your wardrobe at home.'],
-      ['lola', 'Want me to mark it for you, or are you finding your own way from here?']
+      ['lola', first, 'happy'],
+      ['lola', 'Same goes for the clothes. THREADS, on Centro Alto, will dress you head to toe — and what you buy hangs in your wardrobe at home.', 'warm'],
+      ['lola', 'Want me to mark it for you, or are you finding your own way from here?', 'warm']
     ];
     var ask = function () { askThreads(); };
     if (GAME.scenes && GAME.scenes.play({ id: 'guide-threads', shots: [{ set: 'here', cast: ['lola', 'you'], lines: lines }] }, ask)) return;

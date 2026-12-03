@@ -183,9 +183,9 @@ GAME.exporter = (function () {
   }
   function lines(S) {
     var n = label(S.type), out = [
-      ['docker', 'A ' + n + '! That one\'s on the board. Hook it up!'],
-      ['docker', 'Up she goes... round... and into the box. Easy... easy...'],
-      ['docker', 'In one piece' + (S.cond < 0.85 ? ', near enough' : '') + '. $' + S.pay.toLocaleString() + ' for that one.']
+      ['docker', 'A ' + n + '! That one\'s on the board. Hook it up!', 'happy'],
+      ['docker', 'Up she goes... round... and into the box. Easy... easy...', 'worried'],
+      ['docker', 'In one piece' + (S.cond < 0.85 ? ', near enough' : '') + '. $' + S.pay.toLocaleString() + ' for that one.', 'happy']
     ];
     if (S.bonus) out.push(['docker', 'And that\'s ' + S.list.name.toLowerCase() + ' done. The buyer adds a bonus: $' + S.bonus.toLocaleString() + '.']);
     else out.push(['you', 'There\'s more where that came from.']);

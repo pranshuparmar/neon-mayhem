@@ -120,16 +120,16 @@ GAME.heist = (function () {
   // has been saving you for (scenes.js). Once said, a second go — after a
   // part that went wrong — goes straight in.
   var PITCH = { id: 'bigscore', shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
-    ['celeste', 'Rico doesn\'t keep his money under a mattress. It sits in the Savings & Loan — on my strip — washed clean by a manager whose name is in his book.'],
-    ['you', 'And it pays his men.'],
-    ['celeste', 'Every one of them. A Keller vault, a door nobody ever opened. Take what\'s behind it, and his crew walks.'],
-    ['you', 'Nobody walks out of a bank with that.'],
-    ['celeste', 'So we walk in first. Take a camera and case it: the front from across the street, then the vault, as a customer.']] }] };
+    ['celeste', 'Rico doesn\'t keep his money under a mattress. It sits in the Savings & Loan — on my strip — washed clean by a manager whose name is in his book.', 'smug'],
+    ['you', 'And it pays his men.', 'neutral'],
+    ['celeste', 'Every one of them. A Keller vault, a door nobody ever opened. Take what\'s behind it, and his crew walks.', 'smug'],
+    ['you', 'Nobody walks out of a bank with that.', 'worried'],
+    ['celeste', 'So we walk in first. Take a camera and case it: the front from across the street, then the vault, as a customer.', 'smug']] }] };
   // and Benny, the first time he gets in your car: no cut, just his say
   var BENNY = { id: 'benny', shots: [{ set: null, lines: [
-    ['benny', 'The Señora\'s friend? Nice car. Don\'t talk while I\'m thinking.'],
-    ['you', 'I didn\'t say anything.'],
-    ['benny', 'You were thinking about it. Drive.']] }] };
+    ['benny', 'The Señora\'s friend? Nice car. Don\'t talk while I\'m thinking.', 'smug'],
+    ['you', 'I didn\'t say anything.', 'surprised'],
+    ['benny', 'You were thinking about it. Drive.', 'stern']] }] };
   function begin() {
     if (job || !offered()) return false;
     var p = P(), M = GAME.missions;

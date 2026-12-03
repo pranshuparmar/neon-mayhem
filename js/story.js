@@ -209,38 +209,38 @@ GAME.story = (function () {
   var NIGHT = {
     // after the Neon Tide: the first time anybody called her back
     call1: function () { return [
-      ['lola', 'You called.'],
-      ['you', 'You said to.'],
-      ['lola', 'I say a lot of things to a lot of people. Most of them don\'t.'],
-      ['lola', 'This isn\'t the switchboard. Nobody logs this line. The Señora has one rule about her phones — nobody gets special treatment.'],
-      ['you', 'Is that what this is?'],
-      ['lola', 'This is me not sleeping.'],
-      ['lola', 'I was nineteen when I walked into the Tide looking for work. She put me on the phone behind the bar, and I never got off it.'],
-      ['lola', 'Every page in this town goes through me. Nobody ever calls back.'],
-      ['you', 'Somebody just did.'],
-      ['lola', '…Go to sleep, ' + me() + '.']]; },
+      ['lola', 'You called.', 'surprised'],
+      ['you', 'You said to.', 'warm'],
+      ['lola', 'I say a lot of things to a lot of people. Most of them don\'t.', 'warm'],
+      ['lola', 'This isn\'t the switchboard. Nobody logs this line. The Señora has one rule about her phones — nobody gets special treatment.', 'neutral'],
+      ['you', 'Is that what this is?', 'smug'],
+      ['lola', 'This is me not sleeping.', 'shy'],
+      ['lola', 'I was nineteen when I walked into the Tide looking for work. She put me on the phone behind the bar, and I never got off it.', 'sad'],
+      ['lola', 'Every page in this town goes through me. Nobody ever calls back.', 'sad'],
+      ['you', 'Somebody just did.', 'warm'],
+      ['lola', '…Go to sleep, ' + me() + '.', 'shy']]; },
     // before the bridges: the pin on her map
     call2: function () { return [
-      ['lola', 'You\'re going over tomorrow.'],
-      ['you', 'That\'s the job.'],
-      ['lola', 'I\'ve never been. All the people I\'ve sent across that water, and I\'ve never been across it.'],
-      ['you', 'Never?'],
-      ['lola', 'I don\'t drive. Don\'t laugh. The girl who sends every car in Costa Rosa somewhere has never driven one.'],
-      ['you', 'I\'ll take you. When this is done.'],
-      ['lola', 'There\'s a lighthouse on the island\'s south-west point. I\'ve had a pin in it on my map for years. It doesn\'t mean anything. I just like the pin.'],
-      ['you', 'Then that\'s where.'],
-      ['lola', 'Come back from the island, ' + me() + '. That\'s not a request.']]; },
+      ['lola', 'You\'re going over tomorrow.', 'worried'],
+      ['you', 'That\'s the job.', 'neutral'],
+      ['lola', 'I\'ve never been. All the people I\'ve sent across that water, and I\'ve never been across it.', 'sad'],
+      ['you', 'Never?', 'surprised'],
+      ['lola', 'I don\'t drive. Don\'t laugh. The girl who sends every car in Costa Rosa somewhere has never driven one.', 'shy'],
+      ['you', 'I\'ll take you. When this is done.', 'warm'],
+      ['lola', 'There\'s a lighthouse on the island\'s south-west point. I\'ve had a pin in it on my map for years. It doesn\'t mean anything. I just like the pin.', 'warm'],
+      ['you', 'Then that\'s where.', 'happy'],
+      ['lola', 'Come back from the island, ' + me() + '. That\'s not a request.', 'worried']]; },
     // the night before high tide, after the docks
     call3: function () { return [
-      ['lola', 'I didn\'t pick up. I\'m sorry.'],
-      ['you', 'I watched your docks.'],
-      ['lola', 'I know. I watched you watch them, from the window. I have never wanted anybody to find nothing so badly.'],
-      ['lola', 'Teo taught me to play cards. Did you know that? He let me win for a year before I noticed.'],
-      ['you', 'He said something. At the end.'],
-      ['lola', 'What?'],
-      ['you', 'That you were sweet on me. Since the beach bars.'],
-      ['lola', '…He always did talk too much.'],
-      ['lola', 'Six o\'clock. Rico\'s boat. Come back from the marina — and then come and find me.']]; }
+      ['lola', 'I didn\'t pick up. I\'m sorry.', 'sad'],
+      ['you', 'I watched your docks.', 'sad'],
+      ['lola', 'I know. I watched you watch them, from the window. I have never wanted anybody to find nothing so badly.', 'sad'],
+      ['lola', 'Teo taught me to play cards. Did you know that? He let me win for a year before I noticed.', 'warm'],
+      ['you', 'He said something. At the end.', 'sad'],
+      ['lola', 'What?', 'worried'],
+      ['you', 'That you were sweet on me. Since the beach bars.', 'shy'],
+      ['lola', '…He always did talk too much.', 'shy'],
+      ['lola', 'Six o\'clock. Rico\'s boat. Come back from the marina — and then come and find me.', 'warm']]; }
   };
   // with the scenes switched off, the call is her last word, on the pager
   var NIGHT_PAGE = {

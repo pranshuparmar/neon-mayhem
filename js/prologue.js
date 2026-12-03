@@ -238,19 +238,19 @@ GAME.prologue = (function () {
             look: { x: c.x + fx * 30, y: c.y - 14, z: c.z + fz * 30 }, fov: 52 };
         },
         lines: [
-          ['teo', 'Hey there! First time in Costa Rosa?'],
-          ['you', 'That obvious?'],
-          ['teo', 'You\'ve been looking at that ocean like it owes you money. I\'m Teo — Teo Marín. Born and raised down there.'],
-          ['you', me(true) + '.'],
-          ['teo', 'Good to know you, ' + me() + '. I\'m flying back from my mother\'s birthday. What brings you down here?'],
-          ['you', 'Needed somewhere nobody knows me.'],
-          ['teo', 'Well — somebody does now. Running from something?'],
-          ['you', 'From everything. Put everything I had left on this ticket. Forty dollars says I\'m staying.'],
-          ['teo', 'Then you picked the right town. Everybody in Costa Rosa is running from something. What do you do?'],
-          ['you', 'Whatever pays. I can drive.'],
-          ['teo', 'Everybody can drive.'],
-          ['you', 'Not like me.'],
-          ['teo', 'My boss is always looking for people who don\'t ask questions. I\'ll put in a word.']] },
+          ['teo', 'Hey there! First time in Costa Rosa?', 'happy'],
+          ['you', 'That obvious?', 'smug'],
+          ['teo', 'You\'ve been looking at that ocean like it owes you money. I\'m Teo — Teo Marín. Born and raised down there.', 'happy'],
+          ['you', me(true) + '.', 'warm'],
+          ['teo', 'Good to know you, ' + me() + '. I\'m flying back from my mother\'s birthday. What brings you down here?', 'warm'],
+          ['you', 'Needed somewhere nobody knows me.', 'sad'],
+          ['teo', 'Well — somebody does now. Running from something?', 'warm'],
+          ['you', 'From everything. Put everything I had left on this ticket. Forty dollars says I\'m staying.', 'stern'],
+          ['teo', 'Then you picked the right town. Everybody in Costa Rosa is running from something. What do you do?', 'happy'],
+          ['you', 'Whatever pays. I can drive.', 'neutral'],
+          ['teo', 'Everybody can drive.', 'smug'],
+          ['you', 'Not like me.', 'smug'],
+          ['teo', 'My boss is always looking for people who don\'t ask questions. I\'ll put in a word.', 'happy']] },
       // the turn in and the touchdown, with nothing said over it: the line
       // comes once the wheels are down, and the shot stays until it has
       // slowed (a press cannot hurry it; scenes.js)
@@ -275,17 +275,17 @@ GAME.prologue = (function () {
           var l = landingAt(t), d = Math.hypot(l.x - CAM.x, l.y - CAM.y, l.z - CAM.z);
           return { pos: { x: CAM.x, y: CAM.y, z: CAM.z }, look: { x: l.x, y: l.y + 1.2, z: l.z }, fov: lens(d) };
         },
-        lines: [['teo', 'Welcome to Costa Rosa, rookie.']] },
+        lines: [['teo', 'Welcome to Costa Rosa, rookie.', 'happy']] },
       // (beside his car, on the driver's side, the car between them and the
       // terminal; the Teo stood by its other door keeps out of the shot)
       { set: function () { return { x: ap.x - 4.6, z: ap.z + 0.5, nx: -0.94, nz: 0.34 }; }, cast: ['teo', 'you'],
         act: function () { dropPlane(); if (teo && !teo.gone) teo.mesh.visible = false; },
         lines: [
-          ['teo', 'Your bag. Old habits — I worked that baggage belt six years.'],
-          ['you', 'Thanks.'],
-          ['teo', 'That\'s my car. You drive. If I\'m putting my name next to yours, I want to see it.'],
-          ['you', 'Where to?'],
-          ['teo', 'The long way. I\'ll tell you where.']] }
+          ['teo', 'Your bag. Old habits — I worked that baggage belt six years.', 'happy'],
+          ['you', 'Thanks.', 'warm'],
+          ['teo', 'That\'s my car. You drive. If I\'m putting my name next to yours, I want to see it.', 'smug'],
+          ['you', 'Where to?', 'neutral'],
+          ['teo', 'The long way. I\'ll tell you where.', 'happy']] }
     ] };
   }
 
@@ -510,15 +510,15 @@ GAME.prologue = (function () {
     // (the three of them, out front of the club: one shot, nobody trading places)
     return { id: 'the-senora', shots: [
       { set: 'tide', cast: ['celeste', 'teo', 'you'], lines: first.concat([
-        ['celeste', 'Teo brings me strays from that airport.'],
-        ['teo', 'Some of us turned out all right.'],
-        ['celeste', 'Celeste Navarro. On the strip they call me the Señora. Where are you from, ' + me() + '?'],
-        ['you', 'Nowhere, now.'],
-        ['celeste', 'I got off a plane in this town in \'79 with one suitcase. A kid on the baggage ramp carried it out to the taxis and wouldn\'t take a tip.'],
-        ['celeste', 'So I hired him instead.'],
-        ['celeste', 'We start small. Here — a pager. When it goes off, it\'s Lola. She runs my phones.'],
-        ['celeste', 'Don\'t make Teo look stupid.'],
-        ['teo', 'Keep the car tonight. Don\'t scratch it.']]) }
+        ['celeste', 'Teo brings me strays from that airport.', 'smug'],
+        ['teo', 'Some of us turned out all right.', 'happy'],
+        ['celeste', 'Celeste Navarro. On the strip they call me the Señora. Where are you from, ' + me() + '?', 'warm'],
+        ['you', 'Nowhere, now.', 'sad'],
+        ['celeste', 'I got off a plane in this town in \'79 with one suitcase. A kid on the baggage ramp carried it out to the taxis and wouldn\'t take a tip.', 'warm'],
+        ['celeste', 'So I hired him instead.', 'happy', { teo: 'happy' }],
+        ['celeste', 'We start small. Here — a pager. When it goes off, it\'s Lola. She runs my phones.', 'neutral'],
+        ['celeste', 'Don\'t make Teo look stupid.', 'stern'],
+        ['teo', 'Keep the car tonight. Don\'t scratch it.', 'happy']]) }
     ] };
   }
   // (stopped at the kerb is stopped: it came in at a walking pace, and the

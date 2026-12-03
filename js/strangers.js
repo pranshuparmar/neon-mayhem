@@ -191,9 +191,9 @@ GAME.strangers = (function () {
     // goes down; and the sunset, and the credits (credits.js)
     { id: 'lola', story: 'afterhours', hours: [13, 17], who: 'LOLA', title: 'AFTER HOURS', pay: 0, spot: lolaSpot,
       ask: 'The lighthouse on Isla Verde, before the sun goes down. You promised.',
-      pitch: function () { return [['lola', 'You came.'], ['you', 'You said one till five.'],
-        ['lola', 'First afternoon off I can remember. Nobody can page me — I\'d have to page myself.'],
-        ['lola', 'You promised me a lighthouse. The pin on my map. Before the sun goes down.']]; },
+      pitch: function () { return [['lola', 'You came.', 'happy'], ['you', 'You said one till five.', 'warm'],
+        ['lola', 'First afternoon off I can remember. Nobody can page me — I\'d have to page myself.', 'happy'],
+        ['lola', 'You promised me a lighthouse. The pin on my map. Before the sun goes down.', 'shy']]; },
       yes: '✓ GET IN', no: '✗ NOT YET',
       begin: lolaBegin, step: lolaStep, finale: lolaFinale }
   ];
@@ -207,22 +207,22 @@ GAME.strangers = (function () {
   var PHONE = { dani: true, nina: true };
   // what they say when it is done
   var THANKS = {
-    ray: function () { return [['ray', 'The airport — with time to spare! I don\'t believe it.'], ['you', 'Go on. Run.'], ['ray', 'For the ride. And the driving — don\'t ever change.']]; },
+    ray: function () { return [['ray', 'The airport — with time to spare! I don\'t believe it.', 'happy'], ['you', 'Go on. Run.', 'happy'], ['ray', 'For the ride. And the driving — don\'t ever change.']]; },
     dani: function (j, line) {
       return /motel/i.test(line || '')
-        ? [['dani', 'Well? Where did he go?'], ['you', 'A motel. Off the boulevard.'], ['dani', 'Of course it\'s a motel. ... Thank you. Really. I\'ll wire you the money.']]
-        : [['dani', 'Well? Where did he go?'], ['you', 'Round in circles, mostly. Nowhere.'], ['dani', 'Nowhere. Well — that\'s a relief. I think. I\'ll wire you the money.']];
+        ? [['dani', 'Well? Where did he go?'], ['you', 'A motel. Off the boulevard.'], ['dani', 'Of course it\'s a motel. ... Thank you. Really. I\'ll wire you the money.', 'sad']]
+        : [['dani', 'Well? Where did he go?'], ['you', 'Round in circles, mostly. Nowhere.', 'smug'], ['dani', 'Nowhere. Well — that\'s a relief. I think. I\'ll wire you the money.', 'warm']];
     },
-    tito: function () { return [['tito', 'My bike! Not a scratch on her — well, hardly.'], ['you', 'That creep won\'t be taking anything else today.'], ['tito', 'You\'re the best, man. Here — and I\'m buying a better lock.']]; },
-    rosa: function () { return [['rosa', 'Biscuit! Oh, you naughty, naughty boy.'], ['rosa', 'Thank you, dear. No, I insist — he\'d have been halfway to the harbour by now.']]; },
-    vince: function () { return [['vince', 'Clean as a whistle. You drive like you were born behind the wheel.'], ['you', 'Just don\'t ask me again.'], ['vince', 'Your cut. Same time next year?']]; },
-    marco: function () { return [['marco', 'There she is. Gina, you look — wow.'], ['marco', 'And you: not a scratch, right on time. I owe you one, friend.']]; },
-    nina: function () { return [['nina', 'I\'m looking at it now — the whole tower, the light just right.'], ['nina', 'That\'s the cover. The money\'s yours. If you ever want a job, call the magazine.']]; },
-    sal: function () { return [['sal', 'Look — there! Just over the ridge. Forty years.'], ['you', 'I see it.'], ['sal', 'Thank you, my friend. Thank you.']]; },
-    cookie: function () { return [['cookie', 'Still frozen! Listen to them — a beach full of happy kids.'], ['cookie', 'You\'re a hero to every one of them. Here — and a cone on me.']]; },
-    gus: function () { return [['gus', 'You brought him back! Soaked through and grinning like an idiot.'], ['gus', 'Thank you. I\'m keeping the dinghy keys myself from now on.']]; },
-    lupe: function () { return [['lupe', 'Gone. Not a single picture. Darling, you\'re wasted on this island.'], ['lupe', 'Something for your trouble. And if anybody asks — you never saw me.']]; },
-    walt: function () { return [['walt', 'Every cent? Let me count it. ... Every cent.'], ['walt', 'Been after that fella since spring. Your share — and then some.']]; }
+    tito: function () { return [['tito', 'My bike! Not a scratch on her — well, hardly.', 'happy'], ['you', 'That creep won\'t be taking anything else today.', 'smug'], ['tito', 'You\'re the best, man. Here — and I\'m buying a better lock.']]; },
+    rosa: function () { return [['rosa', 'Biscuit! Oh, you naughty, naughty boy.', 'happy'], ['rosa', 'Thank you, dear. No, I insist — he\'d have been halfway to the harbour by now.', 'warm']]; },
+    vince: function () { return [['vince', 'Clean as a whistle. You drive like you were born behind the wheel.', 'happy'], ['you', 'Just don\'t ask me again.', 'stern'], ['vince', 'Your cut. Same time next year?', 'smug']]; },
+    marco: function () { return [['marco', 'There she is. Gina, you look — wow.', 'surprised'], ['marco', 'And you: not a scratch, right on time. I owe you one, friend.', 'happy']]; },
+    nina: function () { return [['nina', 'I\'m looking at it now — the whole tower, the light just right.', 'happy'], ['nina', 'That\'s the cover. The money\'s yours. If you ever want a job, call the magazine.']]; },
+    sal: function () { return [['sal', 'Look — there! Just over the ridge. Forty years.', 'happy'], ['you', 'I see it.', 'warm'], ['sal', 'Thank you, my friend. Thank you.', 'warm']]; },
+    cookie: function () { return [['cookie', 'Still frozen! Listen to them — a beach full of happy kids.', 'happy'], ['cookie', 'You\'re a hero to every one of them. Here — and a cone on me.']]; },
+    gus: function () { return [['gus', 'You brought him back! Soaked through and grinning like an idiot.', 'happy'], ['gus', 'Thank you. I\'m keeping the dinghy keys myself from now on.']]; },
+    lupe: function () { return [['lupe', 'Gone. Not a single picture. Darling, you\'re wasted on this island.', 'happy'], ['lupe', 'Something for your trouble. And if anybody asks — you never saw me.', 'smug']]; },
+    walt: function () { return [['walt', 'Every cent? Let me count it. ... Every cent.', 'surprised'], ['walt', 'Been after that fella since spring. Your share — and then some.', 'happy']]; }
   };
   // and then they go about their business
   var AFTER = {
@@ -671,9 +671,10 @@ GAME.strangers = (function () {
     return function (dt, t, who) {
       var m = who('you');
       if (!m) return;
-      var talking = t > 0.5 && t < 5.8, J = m.userData.joints;
-      if (talking) J.armR.rotation.x = -0.3 - 0.28 * Math.abs(Math.sin(t * 3.1));
-      if (m.userData.mouth) m.userData.mouth.scale.y = talking && Math.sin(t * 23) > 0 ? 2.8 : 1;
+      var talking = t > 0.5 && t < 5.8;
+      // (scenes.js does the hands and the mouth for somebody talking)
+      m.userData.talk = talking;
+      m.userData.flap = talking && Math.sin(t * 23) > 0;
       acc += dt;
       if (talking && acc > 0.12 && GAME.audio && GAME.audio.babble && GAME.cast) { acc = 0; GAME.audio.babble(GAME.cast.voice('you'), 'aeiourlmnst'.charAt(Math.floor(Math.random() * 11))); }
     };
@@ -691,18 +692,18 @@ GAME.strangers = (function () {
     var set = function () { return { x: v.x, z: v.z, nx: -v.fx, nz: -v.fz }; };
     var ok = GAME.scenes.play({ id: 'after-hours', shots: [
       { set: set, cast: ['lola', 'you'], delay: 0.8, lines: [
-        ['lola', 'So this is what it looks like from here.'],
-        ['you', 'Worth the pin?'],
-        ['lola', 'Ask me when the sun\'s down.'],
-        ['lola', 'The Señora asked you once what you were running from. You never told her.'],
-        ['lola', 'Tell me.']] },
-      { set: set, cast: ['lola', 'you'], minT: 6.4, act: confess(), lines: [['you', '…']] },
+        ['lola', 'So this is what it looks like from here.', 'happy'],
+        ['you', 'Worth the pin?', 'warm'],
+        ['lola', 'Ask me when the sun\'s down.', 'smug'],
+        ['lola', 'The Señora asked you once what you were running from. You never told her.', 'warm'],
+        ['lola', 'Tell me.', 'worried']] },
+      { set: set, cast: ['lola', 'you'], minT: 6.4, act: confess(), moods: { you: 'sad', lola: 'worried' }, lines: [['you', '…']] },
       { set: set, cast: ['lola', 'you'], fadeOut: 1.1, lines: [
-        ['lola', 'Oh.'],
-        ['lola', '…That was a bit of a surprise.'],
-        ['lola', 'But whatever the case is — I\'m always with you.']] },
-      { set: set, cast: ['you', 'lola'], side: { fx: v.fx, fz: v.fz }, hands: true, props: sunset(v), view: drift(v), delay: 4.5, minT: 8,
-        lines: [['lola', 'Drive me home the long way.']] }
+        ['lola', 'Oh.', 'surprised'],
+        ['lola', '…That was a bit of a surprise.', 'surprised'],
+        ['lola', 'But whatever the case is — I\'m always with you.', 'warm', { you: 'shy' }]] },
+      { set: set, cast: ['you', 'lola'], side: { fx: v.fx, fz: v.fz }, hands: true, moods: { you: 'happy' }, props: sunset(v), view: drift(v), delay: 4.5, minT: 8,
+        lines: [['lola', 'Drive me home the long way.', 'happy']] }
     ] }, function () { then(); });
     if (!ok) then();
   }

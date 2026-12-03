@@ -16555,6 +16555,139 @@ function withTimeout(p, ms) {
     /Thank you for the lighthouse/.test(arc.free.page) && arc.free.leftovers && /^(Hey, you\. Same time tomorrow\?|You again\.)/.test(arc.free.hello || '') && !arc.free.lola, JSON.stringify(arc.free));
   check('lola arc: the credits end on their own', arc.own && arc.own.rolled && !arc.own.active && arc.own.ended === false, JSON.stringify(arc.own));
 
+  // ---------- 57: faces that go with what is said ----------
+  // Every face in a talking-head scene wore one look whatever was being
+  // said: brows slanted up at the middle on everybody, a flat mouth — dull
+  // and a bit sorry for themselves, the Señora handing out a fortune and
+  // Teo's last words alike. A line can say how it is said now, and how the
+  // others take it ([who, text, mood, { id: mood }]), a shot how they stand
+  // when it opens; a mood holds until a line changes it; nobody's is set by
+  // a line, it is how they are (cast.js). The portrait in the subtitle
+  // wears it, and so does the figure: brows, eyes, the mouth's corners, a
+  // blush, the head and the arms (scenes.js).
+  var faces = await page.evaluate(function () {
+    var r = {}, SC = GAME.scenes, P = GAME.player, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = { sc: SC.enabled, ph: GAME.dayPhase, story: GAME.story.enabled };
+    var rot = function (m) { return +m.rotation.z.toFixed(3); };
+    var look = function (id) {
+      var m = SC.fig(id), F = m && m.userData.face;
+      if (!F) return null;
+      var bL = F.brows.filter(function (b) { return b.userData.x < 0; })[0], kR = F.corners.filter(function (k) { return k.userData.s > 0; })[0];
+      return { mood: SC.mood(id), brow: rot(bL), corner: rot(kR), eye: +F.eyes[0].scale.y.toFixed(2), mouth: +F.mouth.scale.y.toFixed(2),
+        teeth: F.teeth.visible, blush: F.blush[0].visible, nod: +m.userData.joints.head.rotation.x.toFixed(3),
+        hair: m.userData.hair ? +m.userData.hair.rotation.x.toFixed(3) : null, armX: +m.userData.joints.armR.rotation.x.toFixed(2),
+        face: (document.getElementById('scene-face') || {}).innerHTML || '' };
+    };
+    // (to the end of the line's typing and a beat after, the face eased in)
+    var say = function () { for (var g = 0; g < 40 && SC.line && SC.line.shown !== SC.line.text; g++) ff(0.1); ff(0.5); };
+    var next = function () { SC.advance(); ff(0.2); if (SC.line && SC.line.shown !== SC.line.text) SC.advance(); ff(0.6); };
+    try {
+      if (GAME.lola && GAME.lola.isOpen) GAME.lola.close();
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.story.enabled = false; SC.enabled = true; GAME.dayPhase = 12 / 24;
+      r.names = SC.moodNames().slice().sort();
+      r.castNames = GAME.cast.moods().slice().sort();
+      r.rest = { lola: GAME.cast.rest('lola'), teo: GAME.cast.rest('teo'), celeste: GAME.cast.rest('celeste'), you: GAME.cast.rest('you'), nobody: GAME.cast.rest('nobody') };
+      // the same face, eleven ways: eleven different pictures
+      // (the same picture, its ids aside: each one drawn gets its own)
+      var pics = {}, bare = function (sv) { return sv.replace(/cf\d+/g, ''); };
+      r.names.forEach(function (m) { pics[bare(GAME.cast.portrait('lola', m))] = 1; });
+      r.distinct = Object.keys(pics).length;
+      r.plain = bare(GAME.cast.portrait('teo')) === bare(GAME.cast.portrait('teo', GAME.cast.rest('teo')));
+      r.names.forEach(function (m) { pics[bare(GAME.cast.portrait('teo', m))] = 1; });
+      r.distinctTeo = Object.keys(pics).length - r.distinct;
+      r.played = SC.play({ id: 'faces', shots: [
+        { set: 'tide', cast: ['lola', 'teo'], lines: [
+          ['lola', 'Nobody tells me anything around here.'],
+          ['lola', 'You sold us to Rico. All of us.', 'angry', { teo: 'scared' }],
+          ['teo', 'I had no choice, I swear it.'],
+          ['lola', 'Then we have nothing left to say.'],
+          ['teo', 'She is right. She always is.', 'sad'],
+          ['lola', 'Wait — you kept the tickets?', 'surprised'],
+          ['teo', 'Both of them. Front row.', 'happy', { lola: 'shy' }]] },
+        { set: 'tide', cast: ['lola', 'teo'], moods: { lola: 'stern' }, minT: 30, lines: [['teo', 'So?']] }] });
+      ff(1.2); say();
+      r.calm = { lola: look('lola'), teo: look('teo') };
+      next(); say();
+      r.angry = { lola: look('lola'), teo: look('teo'), line: SC.line && SC.line.mood };
+      next(); say();
+      r.scared = look('teo');
+      next(); say();
+      r.held = look('lola');
+      next(); say();
+      r.sad = look('teo');
+      next(); say();
+      r.surprised = look('lola');
+      // (the mouth open in the middle of a word)
+      SC.advance(); ff(0.05);
+      var open = 0, shut = 9, teeth = false;
+      for (var g = 0; g < 30 && SC.line && SC.line.shown !== SC.line.text; g++) {
+        ff(1 / 60);
+        var tl = look('teo');
+        open = Math.max(open, tl.mouth); shut = Math.min(shut, tl.mouth); teeth = teeth || tl.teeth;
+      }
+      say();
+      r.happy = { teo: look('teo'), lola: look('lola'), open: open, shut: shut, teeth: teeth };
+      next(); say();
+      r.shot = { lola: look('lola'), teo: look('teo'), shot: SC.line && SC.line.shot };
+      SC.skip();
+      r.after = SC.active;
+      // a blink: the eyes shut for a moment now and then
+      SC.play({ id: 'blink', shots: [{ set: 'tide', cast: ['celeste', 'you'], minT: 9, lines: [['celeste', 'Hm.']] }] });
+      ff(1);
+      var lo = 9;
+      for (var b = 0; b < 480; b++) { ff(1 / 60); var cl = look('celeste'); if (cl) lo = Math.min(lo, cl.eye); }
+      r.blink = lo;
+      SC.skip();
+    } catch (e) { r.err = String(e && e.stack || e); }
+    finally {
+      if (SC.active) SC.skip();
+      SC.enabled = keep.sc; GAME.dayPhase = keep.ph; GAME.story.enabled = keep.story;
+    }
+    return r;
+  });
+  // what the scripts say, read off the files: every mood a line or a shot
+  // names is one the faces know
+  var known = (faces.names || []).join('|'), tagged = 0, unknown = [];
+  ['prologue', 'missions', 'story', 'strangers', 'heist', 'lola', 'guide', 'export'].forEach(function (f) {
+    var src = fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
+    // (a line's text, then its mood: the text has more in it than a lower-case word, as a cast list does not)
+    var re = /'(?:[^'\\]|\\.)*[^a-z'\\](?:[^'\\]|\\.)*', '([a-z]+)'(?:, \{ ([^}]*) \})?\]/g, m;
+    while ((m = re.exec(src))) {
+      tagged++;
+      var all = [m[1]].concat((m[2] || '').split(', ').filter(Boolean).map(function (kv) { return kv.split(': ')[1].replace(/'/g, ''); }));
+      all.forEach(function (md) { if (known.split('|').indexOf(md) < 0) unknown.push(f + ': ' + md); });
+    }
+    var sm = /moods: \{ ([^}]*) \}/g;
+    while ((m = sm.exec(src))) m[1].split(', ').forEach(function (kv) { var md = kv.split(': ')[1].replace(/'/g, ''); if (known.split('|').indexOf(md) < 0) unknown.push(f + ': shot ' + md); });
+  });
+  var F = faces;
+  check('faces: no error playing the faces', !F.err, F.err);
+  check('faces: the figures and the portraits know the same eleven moods, and the same face drawn each way is eleven pictures',
+    F.names && F.names.length === 11 && F.names.join() === F.castNames.join() && F.distinct === 11 && F.distinctTeo === 11 && F.plain, JSON.stringify([F.names, F.castNames, F.distinct, F.distinctTeo, F.plain]));
+  check('faces: left alone, each is how they are — Lola warm, Teo cheerful, the Señora pleased with herself, you level, a stranger level',
+    F.rest && F.rest.lola === 'warm' && F.rest.teo === 'happy' && F.rest.celeste === 'smug' && F.rest.you === 'neutral' && F.rest.nobody === 'neutral', JSON.stringify(F.rest));
+  check('faces: no more sorry for themselves by default — a resting face\'s brows are not slanted up at the middle, its mouth not turned down',
+    F.calm && F.calm.lola.mood === 'warm' && F.calm.lola.brow < 0.1 && F.calm.lola.corner > 0.1 && F.calm.teo.corner > 0.2, JSON.stringify(F.calm));
+  check('faces: an angry line — her brows down at the middle, eyes narrowed, the mouth turned down, the head down — and the one it is said to scared, eyes wide',
+    F.angry && F.angry.line === 'angry' && F.angry.lola.brow < -0.3 && F.angry.lola.eye < 0.8 && F.angry.lola.corner < -0.2 && F.angry.lola.nod > 0.05 &&
+    F.angry.teo.mood === 'scared' && F.angry.teo.eye > 1.2 && F.angry.teo.brow > 0.2 && F.angry.teo.armX < -0.4 && /<svg/.test(F.angry.lola.face), JSON.stringify(F.angry));
+  check('faces: a mood holds till a line changes it — scared through his own untagged line, and she is still angry after it',
+    F.scared && F.scared.mood === 'scared' && F.held && F.held.mood === 'angry' && F.held.brow < -0.3, JSON.stringify([F.scared, F.held]));
+  check('faces: sad — brows up at the middle, the mouth down, the head hung and the hair with it',
+    F.sad && F.sad.mood === 'sad' && F.sad.brow > 0.3 && F.sad.corner < -0.3 && F.sad.nod > 0.12 && F.sad.hair === F.sad.nod, JSON.stringify(F.sad));
+  check('faces: surprised — brows high, eyes wide, the mouth an O, the head back',
+    F.surprised && F.surprised.mood === 'surprised' && F.surprised.eye > 1.3 && F.surprised.mouth > 2.2 && F.surprised.nod < -0.05, JSON.stringify(F.surprised));
+  check('faces: happy — the corners up, the teeth when the mouth opens on a word; and the one listening shy, a blush and the head down — and the portrait changes with it',
+    F.happy && F.happy.teo.mood === 'happy' && F.happy.teo.corner > 0.4 && F.happy.teeth && F.happy.open > F.happy.shut + 0.5 &&
+    F.happy.lola.mood === 'shy' && F.happy.lola.blush && F.happy.lola.nod > 0.1 && F.happy.teo.face !== F.surprised.face, JSON.stringify({ teo: F.happy.teo.corner, open: F.happy.open, shut: F.happy.shut, teeth: F.happy.teeth, lola: F.happy.lola.mood }));
+  check('faces: a shot can say how they stand when it opens, and the rest of the scene carries on how it was',
+    F.shot && F.shot.shot === 1 && F.shot.lola.mood === 'stern' && F.shot.teo.mood === 'happy' && F.after === false, JSON.stringify(F.shot));
+  check('faces: they blink', F.blink !== undefined && F.blink < 0.3, 'lowest eye ' + F.blink);
+  check('faces: the scripts say how their lines are said — and only with moods the faces know',
+    tagged >= 240 && unknown.length === 0, tagged + ' tagged; unknown: ' + JSON.stringify(unknown));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands

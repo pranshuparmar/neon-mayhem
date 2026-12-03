@@ -363,67 +363,67 @@ GAME.missions = (function () {
   var SCENES = {
     race0: { shots: [{ set: 'here', cast: ['teo', 'you'], lines: [
       ['teo', 'The strip racers meet under the hotel signs every night, and they laugh at anybody they don\'t know.'],
-      ['you', 'And you put my name down.'],
-      ['teo', 'Back of the grid, rookie. Win this and they stop laughing.']] }] },
-    rampage0: [['lola', 'Somebody\'s selling on the Señora\'s strip without asking.'],
-      ['you', 'Want me to ask them to stop?'],
-      ['lola', 'Make a mess they\'ll remember. That IS asking, round here.']],
-    courier1: [['lola', 'Envelopes. Don\'t open them.'],
-      ['you', 'What\'s in them?'],
-      ['lola', 'That was opening them. And don\'t be late.']],
+      ['you', 'And you put my name down.', 'surprised'],
+      ['teo', 'Back of the grid, rookie. Win this and they stop laughing.', 'smug']] }] },
+    rampage0: [['lola', 'Somebody\'s selling on the Señora\'s strip without asking.', 'stern'],
+      ['you', 'Want me to ask them to stop?', 'smug'],
+      ['lola', 'Make a mess they\'ll remember. That IS asking, round here.', 'smug']],
+    courier1: [['lola', 'Envelopes. Don\'t open them.', 'stern'],
+      ['you', 'What\'s in them?', 'neutral'],
+      ['lola', 'That was opening them. And don\'t be late.', 'smug']],
     tide: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
-      ['celeste', 'Saturday. Half the strip is on my dance floor, and Teo is late.'],
-      ['you', 'I\'ve got the door.'],
-      ['celeste', 'Good. Nobody comes in that I don\'t know.']] }] },
-    rampage1: [['lola', 'Rico\'s crews moved into our warehouses last night. Walked in like they had keys.'],
-      ['you', 'Did they?'],
-      ['lola', 'They had bolt cutters. Show them what that costs.']],
+      ['celeste', 'Saturday. Half the strip is on my dance floor, and Teo is late.', 'stern'],
+      ['you', 'I\'ve got the door.', 'neutral'],
+      ['celeste', 'Good. Nobody comes in that I don\'t know.', 'smug']] }] },
+    rampage1: [['lola', 'Rico\'s crews moved into our warehouses last night. Walked in like they had keys.', 'angry'],
+      ['you', 'Did they?', 'neutral'],
+      ['lola', 'They had bolt cutters. Show them what that costs.', 'angry']],
     hit0: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
-      ['celeste', 'Rico\'s collector drives a black limo round my strip, picking up my money.'],
-      ['you', 'You want it back?'],
-      ['celeste', 'I want him out of business. Careful, kid — he shoots back.']] }] },
-    hit1: [['lola', 'A Salazar bookkeeper is skipping town with Rico\'s books. Every cop, every dockmaster — everybody Rico pays.'],
-      ['you', 'Skipping in what?'],
-      ['lola', 'Something fast. He knows you\'re coming and he\'s scared enough to shoot. The Señora wants that book.']],
+      ['celeste', 'Rico\'s collector drives a black limo round my strip, picking up my money.', 'angry'],
+      ['you', 'You want it back?', 'neutral'],
+      ['celeste', 'I want him out of business. Careful, kid — he shoots back.', 'stern']] }] },
+    hit1: [['lola', 'A Salazar bookkeeper is skipping town with Rico\'s books. Every cop, every dockmaster — everybody Rico pays.', 'stern'],
+      ['you', 'Skipping in what?', 'neutral'],
+      ['lola', 'Something fast. He knows you\'re coming and he\'s scared enough to shoot. The Señora wants that book.', 'worried']],
     vega: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
-      ['celeste', 'The bridges have been closed for inspection for two years. Councilman Vega signs the inspection every month.'],
-      ['you', 'And Manny pays him for it.'],
-      ['celeste', 'Every Friday, at the foot of the Gull\'s pier. A ledger can be argued with. A photograph can\'t.'],
-      ['celeste', 'Both of them in one picture — and don\'t let Manny see you.']] }] },
+      ['celeste', 'The bridges have been closed for inspection for two years. Councilman Vega signs the inspection every month.', 'stern'],
+      ['you', 'And Manny pays him for it.', 'smug'],
+      ['celeste', 'Every Friday, at the foot of the Gull\'s pier. A ledger can be argued with. A photograph can\'t.', 'smug'],
+      ['celeste', 'Both of them in one picture — and don\'t let Manny see you.', 'stern']] }] },
     villa: { shots: [{ set: 'tide', cast: ['celeste', 'you'], lines: [
-      ['celeste', 'The harbour is mine. City Hall is mine. All Rico has left on this side of the water is a house on a hill.'],
-      ['you', 'Is he home?'],
+      ['celeste', 'The harbour is mine. City Hall is mine. All Rico has left on this side of the water is a house on a hill.', 'smug'],
+      ['you', 'Is he home?', 'smug'],
       ['celeste', 'Go and knock.']] }] },
     race3: [['lola', 'Isla Verde\'s rich kids race the Alta Verde switchbacks.'],
-      ['you', 'On Rico\'s island.'],
-      ['lola', 'For now. Beat them to the top and the whole island hears your name.']],
-    courier3: [['lola', 'The ice cream factory moves more than ice cream.'],
-      ['you', 'I figured.'],
-      ['lola', 'Then figure this: it melts. Keep it cold and keep it moving.']],
+      ['you', 'On Rico\'s island.', 'worried'],
+      ['lola', 'For now. Beat them to the top and the whole island hears your name.', 'happy']],
+    courier3: [['lola', 'The ice cream factory moves more than ice cream.', 'smug'],
+      ['you', 'I figured.', 'smug'],
+      ['lola', 'Then figure this: it melts. Keep it cold and keep it moving.', 'happy']],
     rampage3: { shots: [
       { set: 'marina', cast: ['rico', 'manny'], lines: [
-        ['rico', 'She sends a kid. Celeste Navarro sends a KID to take my island.'],
-        ['manny', 'He took the hill, boss. And the factory.'],
-        ['rico', 'Then Puerto Dorado is where he stops. Tell the boys.']] },
+        ['rico', 'She sends a kid. Celeste Navarro sends a KID to take my island.', 'angry'],
+        ['manny', 'He took the hill, boss. And the factory.', 'worried'],
+        ['rico', 'Then Puerto Dorado is where he stops. Tell the boys.', 'stern']] },
       { set: 'lockup', cast: ['lola', 'you'], lines: [
-        ['lola', 'Rico\'s lieutenant is holed up in Puerto Dorado, and he thinks it\'s a fortress.'],
-        ['you', 'Is it?'],
-        ['lola', 'Shake it and find out.']] }] },
+        ['lola', 'Rico\'s lieutenant is holed up in Puerto Dorado, and he thinks it\'s a fortress.', 'smug'],
+        ['you', 'Is it?', 'neutral'],
+        ['lola', 'Shake it and find out.', 'happy']] }] },
     rat: { shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
-      ['celeste', 'Four people knew about the bank. You, Teo, Lola and Benny.'],
-      ['celeste', 'It isn\'t you. Two years ago you didn\'t exist.'],
-      ['you', 'So it\'s one of the other three.'],
-      ['celeste', 'I told each of them a different lie. A shipment at the docks for Lola. A meeting at the film lot for Benny. Money at the stadium for Teo.'],
-      ['celeste', 'Watch all three. Whichever one Rico\'s men turn up at — that\'s my friend.']] }] },
+      ['celeste', 'Four people knew about the bank. You, Teo, Lola and Benny.', 'stern', { you: 'surprised' }],
+      ['celeste', 'It isn\'t you. Two years ago you didn\'t exist.', 'stern', { you: 'neutral' }],
+      ['you', 'So it\'s one of the other three.', 'worried'],
+      ['celeste', 'I told each of them a different lie. A shipment at the docks for Lola. A meeting at the film lot for Benny. Money at the stadium for Teo.', 'stern'],
+      ['celeste', 'Watch all three. Whichever one Rico\'s men turn up at — that\'s my friend.', 'angry']] }] },
     hit2: { shots: [
       { set: 'marina', cast: ['rico', 'manny'], lines: [
-        ['manny', 'Boat\'s fuelled, boss. Tide turns at six.'],
-        ['rico', 'Load the pickup. Costa Rosa can keep its sunshine.'],
-        ['rico', 'And if the kid shows up — he doesn\'t leave the marina.']] },
+        ['manny', 'Boat\'s fuelled, boss. Tide turns at six.', 'stern'],
+        ['rico', 'Load the pickup. Costa Rosa can keep its sunshine.', 'stern'],
+        ['rico', 'And if the kid shows up — he doesn\'t leave the marina.', 'angry']] },
       { set: 'lockup', cast: ['celeste', 'you'], lines: [
-        ['celeste', 'Rico\'s running. A black pickup, heading for the marina and a boat out at high tide.'],
-        ['you', 'Then I\'d better be early.'],
-        ['celeste', 'This ends today, kid. Both islands.']] }] }
+        ['celeste', 'Rico\'s running. A black pickup, heading for the marina and a boat out at high tide.', 'stern'],
+        ['you', 'Then I\'d better be early.', 'stern'],
+        ['celeste', 'This ends today, kid. Both islands.', 'angry']] }] }
   };
   for (var sk in SCENES) SCENES[sk].id = sk;
   // What comes after each job's own part (see "the acts after the job"
@@ -439,35 +439,35 @@ GAME.missions = (function () {
   function call(id, lines) { return { id: id, shots: [{ set: null, lines: lines }] }; }
   var ACTS = {
     // BEACH RUN: the takings to the lock-up, where Lola is at her switchboard
-    courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', lola: 'Bring the takings to me at the lock-up on the harbour road. All of them.',
+    courier2: [{ kind: 'deliver', time: 150, say: 'The bars paid up.', sayMood: 'happy', lola: 'Bring the takings to me at the lock-up on the harbour road. All of them.',
       obj: 'The takings to Lola\'s lock-up', late: 'Out of time — Lola counts that as stealing.' },
       { kind: 'scene', script: { id: 'lola-meet', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [
-        ['lola', 'So you\'re the stray. I\'m Lola.'],
-        ['lola', 'Every page you get comes through me. Where something is, who somebody is, how something works — you ask me.'],
-        ['you', 'And you answer?'],
-        ['lola', 'If you\'re polite.'],
-        ['lola', 'It\'s all here. Every dollar. The Señora will hear about that.']] }] } }],
+        ['lola', 'So you\'re the stray. I\'m Lola.', 'smug'],
+        ['lola', 'Every page you get comes through me. Where something is, who somebody is, how something works — you ask me.', 'warm'],
+        ['you', 'And you answer?', 'smug'],
+        ['lola', 'If you\'re polite.', 'smug'],
+        ['lola', 'It\'s all here. Every dollar. The Señora will hear about that.', 'happy']] }] } }],
     rampage0: [{ kind: 'heavies', time: 150, say: 'The seller had friends, and they\'re on their way.', obj: 'His friends — put them down' },
       { kind: 'scene', script: { id: 'crates', shots: [
         { set: 'here', cast: ['teo', 'you'], lines: [
-          ['teo', 'Look at his crates. Plum stencil on the wood — that\'s Salazar.'],
-          ['you', 'Rico\'s?'],
-          ['teo', 'Rico\'s. The Señora\'s going to love this.']] },
+          ['teo', 'Look at his crates. Plum stencil on the wood — that\'s Salazar.', 'surprised'],
+          ['you', 'Rico\'s?', 'surprised'],
+          ['teo', 'Rico\'s. The Señora\'s going to love this.', 'smug']] },
         { set: 'tide', cast: ['celeste', 'teo'], lines: [
-          ['celeste', 'Rico\'s testing the fence.'],
-          ['teo', 'What do we do?'],
-          ['celeste', 'Let\'s see if he likes the answer.']] }] } }],
+          ['celeste', 'Rico\'s testing the fence.', 'stern'],
+          ['teo', 'What do we do?', 'worried'],
+          ['celeste', 'Let\'s see if he likes the answer.', 'smug']] }] } }],
     courier1: [{ kind: 'heavies', time: 150, say: 'One of those envelopes was Rico\'s. His men want it back.',
       lola: 'Rico\'s men know which car you\'re in. Deal with them.', obj: 'Rico\'s men want their envelope' },
       { kind: 'scene', script: { id: 'rico-villa', shots: [
         { set: null, lines: [
-          ['lola', 'Somebody told them which car you were in. Don\'t look at me — I just send you places.'],
-          ['rico', 'So you\'re the new kid. We should meet sometime.']] },
+          ['lola', 'Somebody told them which car you were in. Don\'t look at me — I just send you places.', 'worried'],
+          ['rico', 'So you\'re the new kid. We should meet sometime.', 'smug']] },
         { set: 'villa', cast: ['rico', 'manny'], lines: [
-          ['rico', 'Who\'s the kid?'],
-          ['manny', 'New. Came in on the evening flight with Teo Marín.'],
-          ['rico', 'Did he.'],
-          ['rico', 'I\'ll know where the kid is before the kid does.']] }] } }],
+          ['rico', 'Who\'s the kid?', 'stern'],
+          ['manny', 'New. Came in on the evening flight with Teo Marín.', 'neutral'],
+          ['rico', 'Did he.', 'smug'],
+          ['rico', 'I\'ll know where the kid is before the kid does.', 'smug']] }] } }],
     // THE NEON TIDE: they come in two carloads, and the last car runs
     tide: [
       { kind: 'crew', at: PLACES.tideStreet, men: 3, hot: true, sedan: true, time: 120, say: 'Black sedans on the strip — Rico\'s men, and they\'re out of the cars!',
@@ -477,37 +477,37 @@ GAME.missions = (function () {
       { kind: 'takedown', car: 'sedan', armor: 1.3, flee: 22, shoots: true, early: true, near: true, foot: 50, time: 120,
         say: 'The last car is running — the one that shot up the marquee. Stop it!', obj: 'Stop the last car' },
       { kind: 'scene', script: { id: 'tide-after', shots: [
-        { set: null, lines: [['celeste', 'Upstairs. Now.']] },
+        { set: null, lines: [['celeste', 'Upstairs. Now.', 'angry']] },
         { set: 'tide', cast: ['celeste', 'you', 'teo'], lines: [
-          ['celeste', 'He came to my house. On my night.'],
-          ['you', 'They won\'t be coming back.'],
-          ['celeste', 'No. So now we go to his.'],
-          ['teo', 'Flat tyre on the causeway. Of all the nights. You all right?'],
-          ['you', 'Rico has a price on my head now.'],
-          ['teo', 'Then you\'re somebody, rookie. Stay out of his streets in a hurry.']] },
+          ['celeste', 'He came to my house. On my night.', 'angry'],
+          ['you', 'They won\'t be coming back.', 'stern'],
+          ['celeste', 'No. So now we go to his.', 'stern'],
+          ['teo', 'Flat tyre on the causeway. Of all the nights. You all right?', 'worried'],
+          ['you', 'Rico has a price on my head now.', 'worried'],
+          ['teo', 'Then you\'re somebody, rookie. Stay out of his streets in a hurry.', 'happy']] },
         // and Lola, off her switchboard for once (the night call is next: story.js)
         { set: 'tide', cast: ['teo', 'you', 'lola'], lines: [
-          ['lola', 'I don\'t come here.'],
-          ['you', 'You\'re here.'],
-          ['lola', 'Tonight I\'m off. I heard the shots on the police band.'],
-          ['teo', 'Lola doesn\'t come to the Tide. Lola doesn\'t come anywhere.'],
-          ['lola', 'Go home, Teo.'],
-          ['lola', 'And you — call me later. Late. My own line, not the switchboard.']] }] } }],
+          ['lola', 'I don\'t come here.', 'worried'],
+          ['you', 'You\'re here.', 'surprised'],
+          ['lola', 'Tonight I\'m off. I heard the shots on the police band.', 'worried'],
+          ['teo', 'Lola doesn\'t come to the Tide. Lola doesn\'t come anywhere.', 'smug', { lola: 'shy' }],
+          ['lola', 'Go home, Teo.', 'stern'],
+          ['lola', 'And you — call me later. Late. My own line, not the switchboard.', 'shy', { you: 'surprised' }]] }] } }],
     // the old jobs, and what comes after them
     rampage1: [{ kind: 'crew', at: 'start', men: 3, boss: 'foreman', bossLook: { shirt: 0xd8c070, pants: 0x3a3a44, skin: 0xb98260, hair: 'mullet', hairCol: 0x2a1a10 }, bossHp: 110,
       time: 180, say: 'Salazar\'s foreman is still in the warehouse office.', lola: 'The foreman stayed. Make him wish he hadn\'t.',
       obj: 'The foreman and his crew', lost: 'The foreman slipped out the back.' }],
-    hit0: [{ kind: 'grab', at: 'here', color: 0x2a2a30, say: 'He dropped the collection bag.', obj: 'Take back the bag', got: 'The Señora\'s money — every envelope he picked up.' },
+    hit0: [{ kind: 'grab', at: 'here', color: 0x2a2a30, say: 'He dropped the collection bag.', sayMood: 'happy', obj: 'Take back the bag', got: 'The Señora\'s money — every envelope he picked up.' },
       { kind: 'deliver', time: 150, heavies: true, heavyT: 10, lola: 'That\'s the Señora\'s money. The lock-up, before Rico sends somebody for it.',
         obj: 'The bag to Lola\'s lock-up', late: 'Out of time — the money never made it.' }],
     hit1: [{ kind: 'scene', script: { id: 'books', shots: [{ set: 'lockup', cast: ['celeste', 'you', 'lola'], lines: [
-      ['lola', 'You\'re bleeding on my floor.'],
-      ['you', 'Some of it\'s his.'],
-      ['lola', 'Sit down before you fall down. The Señora can read while I patch you up.'],
-      ['celeste', 'Rico\'s books. Every cop, every dockmaster…'],
-      ['celeste', 'Well. Look who\'s here.'],
-      ['you', 'Who?'],
-      ['celeste', 'City Hall. Councilman Vega — a payment every month, next to the word BRIDGES.']] }] } }],
+      ['lola', 'You\'re bleeding on my floor.', 'worried'],
+      ['you', 'Some of it\'s his.', 'smug'],
+      ['lola', 'Sit down before you fall down. The Señora can read while I patch you up.', 'worried'],
+      ['celeste', 'Rico\'s books. Every cop, every dockmaster…', 'stern'],
+      ['celeste', 'Well. Look who\'s here.', 'surprised'],
+      ['you', 'Who?', 'neutral'],
+      ['celeste', 'City Hall. Councilman Vega — a payment every month, next to the word BRIDGES.', 'smug']] }] } }],
     // FRIENDS IN HIGH PLACES: the picture, the film out, the barriers up
     vega: [
       { kind: 'photo', at: PLACES.gullMeet, who: ['manny', 'vega'], time: 240,
@@ -515,30 +515,30 @@ GAME.missions = (function () {
       { kind: 'deliver', time: 180, heavies: true, heavyT: 3, say: 'Manny\'s boys saw the flash!', lola: 'They saw the camera. Get that film to me at the lock-up!',
         obj: 'The film to Lola\'s lock-up', late: 'Out of time — Manny\'s boys got the film.' },
       { kind: 'scene', script: { id: 'vega-after', shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
-        ['celeste', 'Manny\'s envelope, going into the councilman\'s jacket. In focus, even.'],
-        ['you', 'What happens now?'],
-        ['celeste', 'Now the councilman gets a copy in the post.'],
-        ['celeste', 'Funny how fast City Hall works when it\'s scared. The inspection will be finished by morning.']] }] } }],
+        ['celeste', 'Manny\'s envelope, going into the councilman\'s jacket. In focus, even.', 'happy'],
+        ['you', 'What happens now?', 'neutral'],
+        ['celeste', 'Now the councilman gets a copy in the post.', 'smug'],
+        ['celeste', 'Funny how fast City Hall works when it\'s scared. The inspection will be finished by morning.', 'happy']] }] } }],
     // VILLA SALAZAR: through the gate, the safe, the book home
     villa: [
       { kind: 'crew', at: PLACES.villaYard, men: 5, boss: 'guard', bossLook: { shirt: 0x1a1a22, pants: 0x1a1a22, skin: 0x8a6848, hair: 'flattop', hairCol: 0x0e0c0c }, bossHp: 140,
         time: 240, say: 'Rico\'s men are in the gardens.', obj: 'Through Rico\'s men, in the villa gardens', lost: 'You walked away from the villa.' },
       { kind: 'scene', script: { id: 'villa-run', shots: [{ set: 'villa', cast: ['rico', 'manny'], lines: [
-        ['manny', 'They\'re in the gardens, boss!'],
-        ['rico', 'The truck. Out the back.'],
-        ['manny', 'The bridge?'],
-        ['rico', 'The bridge the kid opened for us.']] }] } },
-      { kind: 'grab', at: PLACES.villaSteps, color: 0x3a2418, say: 'Rico\'s gone out the back — and he left his safe open.', obj: 'Rico\'s book, from the open safe', got: 'Rico\'s own book.' },
+        ['manny', 'They\'re in the gardens, boss!', 'scared'],
+        ['rico', 'The truck. Out the back.', 'angry'],
+        ['manny', 'The bridge?', 'worried'],
+        ['rico', 'The bridge the kid opened for us.', 'smug']] }] } },
+      { kind: 'grab', at: PLACES.villaSteps, color: 0x3a2418, say: 'Rico\'s gone out the back — and he left his safe open.', sayMood: 'surprised', obj: 'Rico\'s book, from the open safe', got: 'Rico\'s own book.' },
       { kind: 'deliver', time: 180, heavies: true, heavyT: 8, lola: 'He went over the bridge. Bring the book home — and yourself.',
         obj: 'Rico\'s book to Lola\'s lock-up', late: 'Out of time — the book never made it.' },
       { kind: 'scene', script: { id: 'el-amigo', shots: [
         { set: 'lockup', cast: ['you', 'celeste', 'teo'], lines: [
-          ['celeste', 'You opened those bridges for us. He used them first.'],
-          ['celeste', 'His own book. Most of these names I bought years ago. But this one…'],
-          ['you', '"EL AMIGO."'],
-          ['celeste', 'Paid every month, for two years. A friend. Rico has a friend in my house.'],
-          ['teo', 'Half this town calls itself somebody\'s friend, Celeste.'],
-          ['celeste', 'Then we find out which half.']] }] } }],
+          ['celeste', 'You opened those bridges for us. He used them first.', 'angry'],
+          ['celeste', 'His own book. Most of these names I bought years ago. But this one…', 'stern'],
+          ['you', '"EL AMIGO."', 'surprised'],
+          ['celeste', 'Paid every month, for two years. A friend. Rico has a friend in my house.', 'angry'],
+          ['teo', 'Half this town calls itself somebody\'s friend, Celeste.', 'worried'],
+          ['celeste', 'Then we find out which half.', 'stern']] }] } }],
     race3: [{ kind: 'heavies', time: 150, rico: 'Told you. My boys were waiting at the top.', obj: 'Rico\'s boys, at the top of the hill' }],
     courier3: [{ kind: 'heat', stars: 2, say: 'The port police want to see inside the van.', obj: 'Lose the port police' }],
     rampage3: [{ kind: 'crew', at: 'start', men: 4, boss: 'lieutenant', bossLook: { shirt: 0x8a1a2a, pants: 0x1a1a22, skin: 0x9a6a48, hair: 'pompadour', hairCol: 0x0e0c0c }, bossHp: 140,
@@ -553,43 +553,43 @@ GAME.missions = (function () {
       { kind: 'takedown', who: 'teo', car: 'sports', color: 0xff6fb8, armor: 1.4, flee: 24, shoots: 'hurt', early: true, foot: 70, time: 150,
         obj: 'Teo', say: 'Teo\'s running — in the pink car the Señora bought him.',
         lastWords: { id: 'teo-last', shots: [{ set: 'here', cast: ['teo', 'you'], lines: [
-          ['teo', 'Forty thousand at the Gull. Rico bought my markers two years ago.'],
-          ['teo', 'You know what Rico does to people who owe him? He makes them useful.'],
-          ['you', 'You told him about me. The plane.'],
-          ['teo', 'He asked what you were. I said you were running. I liked you, kid. I still do.'],
-          ['teo', 'Lola\'s sweet on you. Has been since the beach bars. Celeste\'s got a rule about that.'],
-          ['teo', 'He\'s going. High tide, six o\'clock, the marina. Tell Celeste—']] }] } },
+          ['teo', 'Forty thousand at the Gull. Rico bought my markers two years ago.', 'sad'],
+          ['teo', 'You know what Rico does to people who owe him? He makes them useful.', 'sad'],
+          ['you', 'You told him about me. The plane.', 'angry'],
+          ['teo', 'He asked what you were. I said you were running. I liked you, kid. I still do.', 'sad', { you: 'sad' }],
+          ['teo', 'Lola\'s sweet on you. Has been since the beach bars. Celeste\'s got a rule about that.', 'warm', { you: 'surprised' }],
+          ['teo', 'He\'s going. High tide, six o\'clock, the marina. Tell Celeste—', 'scared']] }] } },
       { kind: 'scene', script: { id: 'rat-after', shots: [
         { set: 'lockup', cast: ['lola', 'you', 'celeste'], lines: [
-          ['lola', 'You thought it was me.'],
-          ['you', 'For about an hour.'],
-          ['lola', '…Fair.'],
-          ['celeste', 'Did he say anything?'],
-          ['you', 'Nothing worth repeating.'],
-          ['celeste', 'He carried my suitcase off a plane in \'79.'],
+          ['lola', 'You thought it was me.', 'sad'],
+          ['you', 'For about an hour.', 'worried'],
+          ['lola', '…Fair.', 'warm'],
+          ['celeste', 'Did he say anything?', 'sad'],
+          ['you', 'Nothing worth repeating.', 'sad'],
+          ['celeste', 'He carried my suitcase off a plane in \'79.', 'sad'],
           ['celeste', 'And yours.']] }] } }],
     hit2: [
       { kind: 'scene', script: function () {
         return active.ricoDead
-          ? { id: 'hightide-manny', shots: [{ set: null, lines: [['manny', 'The boss is gone! Everybody — the marina, now!']] }] }
-          : { id: 'hightide-run', shots: [{ set: null, lines: [['rico', 'Manny! Start the boat!'], ['manny', 'The marina, boss — go, go!'], ['you', 'Not on this tide.']] }] };
+          ? { id: 'hightide-manny', shots: [{ set: null, lines: [['manny', 'The boss is gone! Everybody — the marina, now!', 'scared']] }] }
+          : { id: 'hightide-run', shots: [{ set: null, lines: [['rico', 'Manny! Start the boat!', 'scared'], ['manny', 'The marina, boss — go, go!', 'scared'], ['you', 'Not on this tide.', 'angry']] }] };
       } },
       { kind: 'crew', at: marinaQuay, boss: function () { return active.ricoDead ? null : 'rico'; }, second: 'manny', men: 3, bossHp: 180,
         time: 200, say: 'Rico\'s making his stand on the marina.', obj: 'Rico and his crew, on the marina', lost: 'Rico got out on the tide.' },
       { kind: 'scene', script: { id: 'epilogue', shots: [
-        { set: null, lines: [['lola', 'It\'s done. The Señora wants you at the Tide. So do I.']] },
+        { set: null, lines: [['lola', 'It\'s done. The Señora wants you at the Tide. So do I.', 'happy']] },
         { set: 'tide', cast: ['celeste', 'you'], lines: [
-          ['celeste', 'So that\'s Rico Salazar. Gone on his own marina.'],
-          ['celeste', 'I\'ve had people work for me since \'79. I trusted one of them, and look how that went.'],
-          ['celeste', 'So I\'m done with people working for me. That\'s the key to Villa Salazar. I want a partner.'],
-          ['you', 'Señora—'],
-          ['celeste', 'Celeste. Partners call me Celeste.'],
-          ['celeste', 'You never told me what you were running from.'],
-          ['you', 'Doesn\'t matter. I stopped.'],
-          ['celeste', 'Both islands are ours, kid. Go and enjoy the view — you earned it.'],
-          ['celeste', 'And go and see Lola.'],
-          ['you', 'Lola?'],
-          ['celeste', 'You think I don\'t listen to my own phones?']] }] } }
+          ['celeste', 'So that\'s Rico Salazar. Gone on his own marina.', 'smug'],
+          ['celeste', 'I\'ve had people work for me since \'79. I trusted one of them, and look how that went.', 'sad'],
+          ['celeste', 'So I\'m done with people working for me. That\'s the key to Villa Salazar. I want a partner.', 'warm', { you: 'surprised' }],
+          ['you', 'Señora—', 'surprised'],
+          ['celeste', 'Celeste. Partners call me Celeste.', 'happy'],
+          ['celeste', 'You never told me what you were running from.', 'warm'],
+          ['you', 'Doesn\'t matter. I stopped.', 'warm'],
+          ['celeste', 'Both islands are ours, kid. Go and enjoy the view — you earned it.', 'happy'],
+          ['celeste', 'And go and see Lola.', 'smug'],
+          ['you', 'Lola?', 'surprised'],
+          ['celeste', 'You think I don\'t listen to my own phones?', 'smug', { you: 'shy' }]] }] } }
     ],
     // side work: the sting in the tail
     race1: [{ kind: 'heavies', time: 150, say: 'The harbour boys don\'t lose quietly — a black sedan is coming for you.', obj: 'Wreck the sore losers', late: 'They lost you — and they\'ll tell it differently.' }],
@@ -1471,10 +1471,12 @@ GAME.missions = (function () {
     takedown: 'He\'s down. Good.'
   };
   function actIntro(d, a) {
-    var lines = [['lola', WON[d.type] || 'Job done. Nicely.']];
-    if (a.say) lines.push(['lola', a.say]);
-    if (a.lola) lines.push(['lola', a.lola]);
-    if (a.rico) lines.push(['rico', a.rico]);
+    // (pleased with the job; then the news, which is seldom good — unless
+    // the part says how she says it — and Rico, pleased with himself)
+    var lines = [['lola', WON[d.type] || 'Job done. Nicely.', 'happy']];
+    if (a.say) lines.push(['lola', a.say, a.sayMood || 'worried']);
+    if (a.lola) lines.push(['lola', a.lola, a.lolaMood || 'stern']);
+    if (a.rico) lines.push(['rico', a.rico, 'smug']);
     return { id: 'act-' + d.id, shots: [{ set: null, lines: lines }] };
   }
   // a part after the job's own, on the mission's title: so the second half
