@@ -117,8 +117,9 @@ GAME.shops = (function () {
     // mat, no light and no name on the map.
     { id: 'salazar', name: 'VILLA SALAZAR', price: 0, at: null, deed: true, tag: 'Rico\'s, once.' }
   ];
-  // a home that is not yours to buy, until it is yours
-  function hidden(loc) { return !!(loc && loc.sh && loc.sh.deed && !owns(loc.sh.id)); }
+  // a home that is not yours to buy, until it is yours; and every door in
+  // town on the first day, until BEACH RUN is in (story.js)
+  function hidden(loc) { return GAME.firstDay() || !!(loc && loc.sh && loc.sh.deed && !owns(loc.sh.id)); }
   function ownedList() {
     GAME.prefs = GAME.prefs || {};
     if (!GAME.prefs.safehouses) GAME.prefs.safehouses = [];

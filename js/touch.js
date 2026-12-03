@@ -403,12 +403,21 @@ GAME.touch = (function () {
     var fsb = document.getElementById('fs-btn');
     if (fsb) fsb.style.left = 'calc(' + (on ? 368 : 314) + 'px + env(safe-area-inset-left, 0px))';
   }
+  // and the cheats button, out of the row on the first day (story.js)
+  var cheatsShown = true;
+  function stepCheats() {
+    var on = !GAME.firstDay();
+    if (on === cheatsShown) return;
+    cheatsShown = on;
+    show(btns.cheats, on);
+  }
 
   function update() {
     if (!enabled || !touchMode || !GAME.started) return;
     var T = GAME.input.touch;
     var P = GAME.player;
     stepLola();
+    stepCheats();
     // hide all controls behind menus / death screens
     var playing = !GAME.paused && !GAME.mapOpen && P.state === 'alive' && !P.parachuting;
     setDisplay(layer, 'block');

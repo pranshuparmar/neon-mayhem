@@ -1201,7 +1201,8 @@ GAME.vehicles = (function () {
     var dist = U.dist(car.pos.x, car.pos.z, car.jumpX || car.pos.x, car.jumpZ || car.pos.z);
     // earned, not stumbled into: rolling off the side of a ramp (or crawling
     // off the lip) is a fall — hang time alone doesn't pay, distance does
-    if (isPlayer && !flown && airT > 0.45 && dist > 7) {
+    // (nothing paid or found on the first day: story.js)
+    if (isPlayer && !flown && airT > 0.45 && dist > 7 && !GAME.firstDay()) {
       var spins = Math.floor(Math.abs(car.jumpSpin || 0) / (Math.PI * 2));
       var cash = Math.round(airT * 120 + dist * 6 + spins * 400);
       var label = spins > 0 ? (spins > 1 ? spins + 'x SPIN!' : '360 SPIN!')

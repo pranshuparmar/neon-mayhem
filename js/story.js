@@ -111,11 +111,26 @@ GAME.story = (function () {
     return i >= 0 && i < state().step;
   }
   function isStory(id) { return index(id) >= 0; }
+  // The first day: from the plane until BEACH RUN is delivered, the city
+  // keeps its side business to itself, so the way in is one road. No street
+  // happenings (streetlife.js), no strangers, no cheats, every door shut
+  // (shops.js) and the respray, no side jobs, shifts, jumps, tapes, export
+  // or toy race, nothing lying about to pick up, and no front pages. It all
+  // comes out the moment the first delivery is in.
+  function firstDay() { return enabled && !passed('courier2'); }
+  // ...and what is said to anything tried meanwhile: Teo's ride, then
+  // nothing in particular until Lola has said hello, then her first job
+  function holdText() {
+    if (!passed('arrival')) return 'Not now — Teo\'s waiting on his ride.';
+    if (GAME.lola && GAME.lola.known && !GAME.lola.known()) return 'Not now.';
+    return 'Not yet — BEACH RUN first. The gold ring on your map.';
+  }
   // whether a mission's ring is out: the story's next one, or side work it
   // has opened (and any side job you had already run before the chain came)
   function available(d) {
     if (!enabled) return !d.isNew;
     if (isStory(d.id)) return next() === d.id;
+    if (firstDay()) return false;
     var from = SIDE[d.id];
     return !from || passed(from) || bests()[d.id] !== undefined;
   }
@@ -183,6 +198,8 @@ GAME.story = (function () {
     next: next,
     get complete() { return complete(); },
     passed: passed,
+    firstDay: firstDay,
+    holdText: holdText,
     isStory: isStory,
     available: available,
     sideFrom: sideFrom,
@@ -210,3 +227,5 @@ GAME.story = (function () {
     testMigrate: function () { return migrate(); }
   };
 })();
+// (the same question, from anywhere, story or no story)
+GAME.firstDay = function () { return !!(GAME.story && GAME.story.firstDay()); };

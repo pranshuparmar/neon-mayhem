@@ -3162,15 +3162,17 @@ GAME.missions = (function () {
       // ...except the one job that works off your record: a stolen cruiser is
       // stars on you by definition, and vigilante work is how they come off
       var jobHot = hot && jobKind !== 'vigilante';
-      GAME.jobAvailable = jobHot ? null : jobKind;
+      // (and no shifts on the first day: story.js)
+      var held = GAME.firstDay();
+      GAME.jobAvailable = jobHot || held ? null : jobKind;
       if (GAME.jobAvailable && GAME.lola) GAME.lola.first('job');
       GAME.retryAvailable = !!retry && !retry.waitRespawn && retry.fadeT === undefined;
       if (retry && stepRetry(dt, P, hot)) return;
       if (jobKind && (GAME.keyPressed('KeyJ') || GAME.input.touch.job)) {
         GAME.input.touch.job = false;
         // (in the story, the first job comes first: guide.js)
-        if (GAME.story && GAME.story.enabled && !GAME.story.passed('courier2')) {
-          GAME.hud.message('Lola\'s got your first job waiting — BEACH RUN, the gold ring on your map. Shifts after that.', 3.5);
+        if (held) {
+          GAME.hud.message(GAME.story.holdText(), 3);
           return;
         }
         if (jobHot) {
@@ -3225,8 +3227,9 @@ GAME.missions = (function () {
           break;
         }
       }
-      // respray garages announce themselves the same way
-      var doors = GAME.city.pois.resprays;
+      // respray garages announce themselves the same way (open after the
+      // first day)
+      var doors = held ? [] : GAME.city.pois.resprays;
       for (var rg = 0; rg < doors.length; rg++) {
         var rd = U.dist2(px, pz, doors[rg].door.x, doors[rg].door.z);
         if (rd < 34 * 34 && (!hk || rd < hd)) { hk = 2; ho = doors[rg]; hd = rd; hn = P.inCar ? 1 : 0; }
@@ -3539,6 +3542,7 @@ GAME.missions = (function () {
   function checkRespray() {
     var P = GAME.player;
     if (!P.inCar || !P.car || resprayCooldown > 0 || P.state !== 'alive') return;
+    if (GAME.firstDay()) return;   // (shut on the first day: story.js)
     // the garage sprays what rolls IN it, not what flies OVER it — without
     // the height check an airplane crossing above the block got resprayed
     // mid-air, $100 lighter and suddenly clean

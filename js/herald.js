@@ -72,6 +72,7 @@ GAME.herald = (function () {
   function front(kind, o) {
     var list = STORIES[kind];
     if (!list) return false;
+    if (GAME.firstDay()) return false;   // (no papers on the first day: story.js)
     var n = runs(kind);
     if (ONCE[kind] && n > 0) return false;
     if (!ONCE[kind] && GAME.time - lastT < COOLDOWN) return false;

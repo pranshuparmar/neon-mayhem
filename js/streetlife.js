@@ -19,6 +19,8 @@ GAME.streetlife = (function () {
   function quiet() {
     var p = P(), M = GAME.missions;
     if (!GAME.started || p.state !== 'alive' || p.interior || p.swimming) return false;
+    // (nothing of the kind on the first day, Teo's ride and BEACH RUN: story.js)
+    if (GAME.firstDay()) return false;
     if (M && M.active) return false;
     if (GAME.strangers && GAME.strangers.busy) return false;
     if (GAME.heist && GAME.heist.busy) return false;
@@ -597,6 +599,8 @@ GAME.streetlife = (function () {
       return ev && ev.kind === 'chase' && ev.cop && !ev.cop.gone && !ev.cop.dead ? ev.cop : null;
     },
     get now() { return ev ? ev.kind : racer ? 'racer' : null; },
+    // (headless: whether anything could happen now)
+    get quiet() { return quiet(); },
     get event() { return ev; },
     get racer() { return racer; },
     // headless hooks: make one happen now, and clear the board

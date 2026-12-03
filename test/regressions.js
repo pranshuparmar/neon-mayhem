@@ -16025,13 +16025,55 @@ function withTimeout(p, ms) {
       var cab = GAME.test.spawnCar('taxi', 3, 0); spawned.push(cab); ff(0.1);
       GAME.test.enterNearestCar(cab); ff(1.5);
       GAME.test.pressKey('KeyJ', true); ff(1 / 60); GAME.test.pressKey('KeyJ', false); ff(0.5);
-      r.firstJob.noShift = !M.active && (window.__msgs || []).some(function (m) { return /first job waiting/.test(m); });
+      r.firstJob.noShift = !M.active && (window.__msgs || []).some(function (m) { return /BEACH RUN first/.test(m); });
       if (!r.firstJob.noShift) r.firstJob.why = { inCar: P.inCar, type: P.car && P.car.type, avail: GAME.jobAvailable, active: !!M.active, onJob: GAME.onJob(), wanted: GAME.police.wanted, last: (window.__msgs || []).slice(-3) };
       if (P.inCar) GAME.exitCar(); ff(0.4);
       GAME.guide.skip(); GAME.prefs.guide = guide0 || 'done';
       GAME.prologue.reset(); Sy.step = 'courier2'; ff(0.5);
       // --- one ring out: the story's next, in gold
       r.first = named();
+      // --- the first day: until BEACH RUN is in, the city keeps its side
+      // business to itself (the security van on its rounds paged a new
+      // player on the drive in with Teo). All of it asked, then again after.
+      var hold = function () {
+        var o = { day: GAME.firstDay(), quiet: GAME.streetlife.quiet };
+        o.cheat = GAME.cheats.enter('ONSPEED');
+        if (o.cheat) GAME.cheats.enter('ONSPEED');   // (typed again: off)
+        o.box = GAME.cheats.open(); if (GAME.cheatOpen) GAME.cheats.close();
+        GAME.togglePause(); o.cheatBtn = document.getElementById('pause-cheats').style.display !== 'none'; GAME.togglePause();
+        o.shops = GAME.shops.blips().length;
+        var tp = GAME.tapes.list().filter(function (t) { return !t.taken && !t.isla; })[0];
+        o.tape = { glint: GAME.tapes.nearby(tp.x, tp.z).length, seen: !!tp.mesh && tp.mesh.visible };
+        var pk = GAME.world.pickups.filter(function (p) { return p.fixed && !p.taken; })[0];
+        o.pickup = pk.mesh.visible;
+        if (!o.day) return o;
+        // (only while held: after, it would be picked up)
+        P.pos.set(pk.pos.x, pk.pos.y - 1, pk.pos.z); GAME.combat.checkPickups(); o.took = pk.taken;
+        o.crane = !!GAME.exporter.blip();
+        GAME.herald.resetCooldown(); o.paper = GAME.herald.front('manhunt', { stars: 4 });
+        GAME.lola.open(); o.lola = document.getElementById('lola-opts').textContent; if (GAME.lolaOpen) GAME.lola.close();
+        return o;
+      };
+      var ry = GAME.city.pois.resprays[0].door, rsc = null;
+      var spray = function () {
+        GAME.test.teleport(ry.x + 22, ry.z); ff(0.3);
+        if (!rsc) { rsc = GAME.vehicles.spawnCar('sedan', ry.x + 20, ry.z, 0); spawned.push(rsc); }
+        rsc.pos.x = ry.x + 20; rsc.pos.z = ry.z; rsc.speed = 0;
+        GAME.test.enterNearestCar(rsc); ff(1.3);
+        P.cash = 1000; GAME.police.setWanted(1);
+        rsc.pos.x = ry.x; rsc.pos.z = ry.z; rsc.speed = 0; ff(0.6);
+        var o = { cash: P.cash, wanted: GAME.police.wanted, inCar: P.inCar };
+        rsc.pos.x = ry.x + 20; rsc.speed = 0; ff(0.2); GAME.police.clearWanted();
+        if (P.inCar) GAME.exitCar(); ff(0.3);
+        return o;
+      };
+      r.held = hold(); r.held.spray = spray();
+      Sy.step = Sy.index('courier2') + 1; ff(0.5);
+      r.held.after = hold();
+      GAME.lola.open(); r.held.after.lola = document.getElementById('lola-opts').textContent; if (GAME.lolaOpen) GAME.lola.close();
+      r.held.after.crane = !!GAME.exporter.blip();
+      r.held.after.spray = spray();
+      Sy.step = 'courier2'; ff(0.3);
       // --- the bridges: four jobs and every jump do not open them any more
       GAME.bests = { race0: 1, race1: 1, race2: 1, courier0: 1 };
       GAME.prefs.stunts = { found: {}, rewarded: true, v: 2 };
@@ -16154,6 +16196,14 @@ function withTimeout(p, ms) {
   check('story: his car stays where you stopped it out front — it does not creep off down the street after the scene',
     st.handoff && st.handoff.crept >= 0 && st.handoff.crept < 0.3, JSON.stringify(st.handoff && st.handoff.crept));
   check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));
+  var hd = st.held || {}, ha = hd.after || {};
+  check('story: the first day holds the city\'s side business — no street happenings, cheats, shop doors, tapes, pickups, export, papers or respray, and Lola talks only the job',
+    hd.day && !hd.quiet && hd.cheat === null && !hd.box && !hd.cheatBtn && hd.shops === 0 && hd.tape.glint === 0 && !hd.tape.seen && !hd.pickup && !hd.took &&
+    !hd.crane && !hd.paper && /WHAT SHOULD I DO NEXT/.test(hd.lola) && !/WHERE'S THE MONEY|TAKE ME SOMEWHERE|TELL ME ABOUT…/.test(hd.lola) &&
+    hd.spray.wanted === 1 && hd.spray.cash === 1000, JSON.stringify(hd));
+  check('story: with BEACH RUN in, all of it is back — the streets, cheats, doors, tapes, pickups, the crane, the respray and the rest of Lola\'s menu',
+    !ha.day && ha.quiet && !!ha.cheat && ha.cheatBtn && ha.shops > 0 && ha.tape.glint > 0 && ha.tape.seen && ha.pickup && ha.crane &&
+    /WHERE'S THE MONEY/.test(ha.lola) && /TAKE ME SOMEWHERE/.test(ha.lola) && ha.spray.wanted === 0 && ha.spray.cash === 900, JSON.stringify(ha));
   check('story: four jobs and every stunt jump do not open the bridges; FRIENDS IN HIGH PLACES does', st.jumpsShut && st.storyOpens, JSON.stringify(st));
   check('story: with the bridges open, HIGH TIDE is not the island\'s first job, and the big score waits its turn',
     st.island && st.island.climb && !st.island.tide && !st.island.score && st.island.scoreLater, JSON.stringify(st.island));

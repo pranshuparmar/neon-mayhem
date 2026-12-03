@@ -127,6 +127,8 @@ GAME.exporter = (function () {
     // the crane takes it (the scene); a crane that has loaded one runs its
     // hook back home over the road
     if (shipping) { stepShipping(dt); return; }
+    // (the crane takes nothing on the first day: story.js)
+    if (GAME.firstDay()) { ring.visible = false; hint = ''; return; }
     var p0 = site.pose, home = site.crane.home, dy = site.mast.y + 8 - p0.y;
     if (Math.abs(U.wrapPI(home - p0.a)) > 0.01 || Math.abs(p0.r - 11) > 0.05 || Math.abs(dy) > 0.05) {
       crane(U.angleLerp(p0.a, home, Math.min(1, dt * 0.8)), p0.r + (11 - p0.r) * Math.min(1, dt), p0.y + dy * Math.min(1, dt * 1.2));
@@ -293,6 +295,6 @@ GAME.exporter = (function () {
     LISTS: LISTS,
     get enabled() { return enabled; },
     set enabled(v) { enabled = !!v; },
-    blip: function () { return site ? { x: site.x, z: site.z, color: '#ffb35a' } : null; }
+    blip: function () { return site && !GAME.firstDay() ? { x: site.x, z: site.z, color: '#ffb35a' } : null; }
   };
 })();

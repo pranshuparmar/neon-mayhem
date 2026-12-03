@@ -384,6 +384,11 @@ var HEIST = async function () {
     r.noLola = { pages: lolaN() - l0, menu: !!GAME.lolaOpen, tipSaved: !!(GAME.prefs.lolaSeen && GAME.prefs.lolaSeen.star), phase: GAME.prologue.phase };
     if (GAME.lolaOpen) GAME.lola.close();
     GAME.police.clearWanted(); E.ff(0.5);
+    // and nothing else in town gets at you on the way: the security van on
+    // its rounds paged a new player mid-drive. Until BEACH RUN is in there
+    // are no street happenings, cheats or open doors (story.js firstDay)
+    r.held = { day: GAME.firstDay(), quiet: GAME.streetlife.quiet, cheat: GAME.cheats.enter('ONSPEED'), shops: GAME.shops.blips().length,
+      crane: !!GAME.exporter.blip(), hold: E.log.msgs.slice(-1)[0] || '' };
     // the drive: the long way he asks for, along the roads, a hop at a time —
     // the harbour, downtown, the north end of the strip, then the club
     var door = GAME.prologue.door(), legs = GAME.prologue.stops().concat([door]);
@@ -424,6 +429,8 @@ var HEIST = async function () {
   check('new game: down at the airport by his pink car, and no rings out yet', a.landed.phase === 'getin' && a.landed.car && a.landed.near && a.landed.rings === 0, JSON.stringify(a.landed));
   check('new game: a star on the drive in brings no page from Lola, and L no menu — you have not met her yet',
     a.noLola && a.noLola.pages === 0 && !a.noLola.menu && !a.noLola.tipSaved && a.noLola.phase === 'go', JSON.stringify(a.noLola));
+  check('new game: on the drive in, the town keeps to itself — no street happenings, no cheats, no shop doors',
+    a.held && a.held.day && !a.held.quiet && a.held.cheat === null && a.held.shops === 0 && !a.held.crane && /Teo/.test(a.held.hold), JSON.stringify(a.held));
   check('new game: Teo gets in, and has you take the long way — the harbour, downtown, the strip — talking it through',
     a.aboard && a.drove > 1500 && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Centro Alto/.test(p); }) &&
     a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify({ drove: a.drove, teo: a.teo }));
@@ -453,6 +460,7 @@ var HEIST = async function () {
     E.waitFor(function () { return G.step === 'barber' || GAME.scenes.active; }, 6);
     r.paidScene = GAME.scenes.active; E.scenes();
     r.toBarber = G.step === 'barber';
+    r.open = { day: GAME.firstDay(), shops: GAME.shops.blips().length, crane: !!GAME.exporter.blip() };
     var barber = GAME.shops.locations().filter(function (l) { return l.kind === 'barber'; })[0];
     E.out(); GAME.test.teleport(barber.at.x + 2, barber.at.z); E.ff(0.3);
     GAME.interiors.enter(barber); E.ff(1);
@@ -469,6 +477,7 @@ var HEIST = async function () {
   });
   check('first day: paid, Lola sends you to the barber, then THREADS, then the town is yours',
     g2.paidScene && g2.toBarber && g2.inChair && g2.done === 'done' && g2.rings.indexOf('STRIP SPRINT*') >= 0, JSON.stringify(g2));
+  check('first day over: BEACH RUN in, the town opens up — shop doors, the crane', g2.open && !g2.open.day && g2.open.shops > 0 && g2.open.crane, JSON.stringify(g2.open));
 
   // --- Act I and Act II ---
   for (var i = 1; i < ACT_I.length; i++) await play(page, ACT_I[i]);

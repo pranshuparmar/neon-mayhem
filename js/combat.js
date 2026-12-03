@@ -754,13 +754,20 @@ GAME.combat = (function () {
     return p;
   }
 
+  // The guns, health and armour the city leaves lying about wait out the
+  // first day (story.js) out of sight; what a fight drops is still dropped.
+  function heldBack(p) { return p.fixed && GAME.firstDay(); }
+  var pickupsHeld = false;
   function updatePickups(dt) {
     var ps = GAME.world.pickups;
+    var held = GAME.firstDay(), turned = held !== pickupsHeld;
+    pickupsHeld = held;
     for (var i = ps.length - 1; i >= 0; i--) {
       var p = ps[i];
+      if (turned && p.fixed && !p.taken) p.mesh.visible = !held;
       if (p.taken) {
         p.respawnT -= dt;
-        if (p.respawnT <= 0) { p.taken = false; p.mesh.visible = true; }
+        if (p.respawnT <= 0) { p.taken = false; p.mesh.visible = !(p.fixed && held); }
         continue;
       }
       if (!p.fixed) {
@@ -780,7 +787,7 @@ GAME.combat = (function () {
     var ps = GAME.world.pickups;
     for (var i = ps.length - 1; i >= 0; i--) {
       var p = ps[i];
-      if (p.taken) continue;
+      if (p.taken || heldBack(p)) continue;
       if (U.dist2(p.pos.x, p.pos.z, P.pos.x, P.pos.z) > 1.9) continue;
       // and on the same level: a pickup on a terrace is not collectable from
       // the pavement underneath it

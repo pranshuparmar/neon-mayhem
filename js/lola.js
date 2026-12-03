@@ -165,6 +165,11 @@ GAME.lola = (function () {
   function theLaw() {
     var w = GAME.police.wanted, acts = [];
     if (w <= 0) return { say: 'You\'re clean. Keep it that way — and remember a cruiser stopped next to you can cuff you out of a car.' };
+    // (the respray and the desk sergeant are shut on the first day: story.js)
+    if (GAME.firstDay()) {
+      return { say: (w <= 2 ? (w === 1 ? 'One star.' : 'Two stars.') + ' Break their line of sight and lie low and it fades.'
+        : w + ' stars — they know your face. Get out of sight and lie low, and keep moving till it fades.') + ' Then BEACH RUN — the job won\'t wait all day.' };
+    }
     var rs = nearest(GAME.city.pois.resprays || [], function (r) { return r.door; });
     var desk = nearest(locs('bribe'), function (l) { return l.at; });
     var home = nearest(locs('safehouse').filter(function (l) { return GAME.shops.owns(l.sh.id); }), function (l) { return l.at; });
@@ -341,6 +346,8 @@ GAME.lola = (function () {
       K('KeyC') + ' a photo (' + K('KeyV') + ' to see it), ' + K('KeyP') + ' the map, and ' + K('KeyL') + ' gets me. CONTROLS on the pause screen rebinds the lot.' };
   }
 
+  // (what she offers on the first day, by each line's mark)
+  var FIRST_DAY = ['🧭', '🎓', '🚨', '🌴', '📊', '🎮', '👋'];
   function topLevel() {
     var w = GAME.police && GAME.police.wanted > 0, law;
     var list = [
@@ -363,6 +370,9 @@ GAME.lola = (function () {
       { label: '👋 NOTHING, THANKS', fn: close }
     ];
     list = list.filter(Boolean);
+    // On the first day there is one thing to do (story.js): the money, the
+    // places to go and the rest of the town are for after BEACH RUN
+    if (GAME.firstDay()) list = list.filter(function (o) { return FIRST_DAY.indexOf(o.label.split(' ')[0]) >= 0; });
     // with the law on you, that comes first
     if (w) { list.splice(list.indexOf(law), 1); list.unshift(law); }
     var h = GAME.timeOfDay !== undefined && GAME.timeOfDay < 0.35 ? 'Up late, kid?' : 'Hey, kid.';

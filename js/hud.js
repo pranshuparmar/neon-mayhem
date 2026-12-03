@@ -688,9 +688,11 @@ GAME.hud = (function () {
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(letter, w2mx(x), w2my(z) + 0.5);
     }
-    // weapon / health / armor pickups
+    // weapon / health / armor pickups (the city's own wait out the first
+    // day, and so does the respray: story.js)
+    var held = GAME.firstDay();
     GAME.world.pickups.forEach(function (pk) {
-      if (pk.taken || !PICKUP_BLIP[pk.type]) return;
+      if (pk.taken || !PICKUP_BLIP[pk.type] || (pk.fixed && held)) return;
       if (!catVis(pickupCat(pk.type))) return;
       g.fillStyle = PICKUP_BLIP[pk.type];
       g.beginPath();
@@ -699,7 +701,7 @@ GAME.hud = (function () {
     });
     if (catVis('hospital')) GAME.city.pois.hospitals.forEach(function (hp) { badge(hp.x, hp.z, HOSPITAL_HEX, 'H'); });
     if (catVis('police')) GAME.city.pois.stations.forEach(function (st) { badge(st.x, st.z, '#5aa0ff', 'P'); });
-    if (catVis('respray')) GAME.city.pois.resprays.forEach(function (r) { badge(r.door.x, r.door.z, '#c86bff', 'S'); });
+    if (catVis('respray') && !held) GAME.city.pois.resprays.forEach(function (r) { badge(r.door.x, r.door.z, '#c86bff', 'S'); });
     if (GAME.shops) GAME.shops.blips().forEach(function (s) {
       if (!catVis(s.home ? 'home' : 'shops')) return;
       if (!s.home) { badge(s.x, s.z, s.color, s.label); return; }
@@ -1103,11 +1105,12 @@ GAME.hud = (function () {
       var tn = GAME.tapes.nearby(px, pz);
       for (var tg = 0; tg < tn.length; tg++) blip(tn[tg].x, tn[tg].z, '#ffd0ea', 2.2 / zoom);
     }
-    // weapon / health / armor pickups near the player
-    var pk = GAME.world.pickups;
+    // weapon / health / armor pickups near the player (not the city's own
+    // on the first day, nor the respray: story.js)
+    var pk = GAME.world.pickups, heldR = GAME.firstDay();
     for (var pu = 0; pu < pk.length; pu++) {
       var pp = pk[pu];
-      if (pp.taken || !PICKUP_BLIP[pp.type]) continue;
+      if (pp.taken || !PICKUP_BLIP[pp.type] || (pp.fixed && heldR)) continue;
       if (!catVis(pickupCat(pp.type))) continue;
       if (U.dist2(pp.pos.x, pp.pos.z, px, pz) > 150 * 150) continue;
       blip(pp.pos.x, pp.pos.z, PICKUP_BLIP[pp.type], 2.6 / zoom);
@@ -1187,7 +1190,7 @@ GAME.hud = (function () {
     var pois = GAME.city.pois, pi;
     if (catVis('hospital')) for (pi = 0; pi < pois.hospitals.length; pi++) blip(pois.hospitals[pi].x, pois.hospitals[pi].z, HOSPITAL_HEX, 3);
     if (catVis('police')) for (pi = 0; pi < pois.stations.length; pi++) blip(pois.stations[pi].x, pois.stations[pi].z, '#5aa0ff', 3);
-    if (catVis('respray')) for (pi = 0; pi < pois.resprays.length; pi++) blip(pois.resprays[pi].door.x, pois.resprays[pi].door.z, '#c86bff', 3);
+    if (catVis('respray') && !heldR) for (pi = 0; pi < pois.resprays.length; pi++) blip(pois.resprays[pi].door.x, pois.resprays[pi].door.z, '#c86bff', 3);
     if (catVis('airport')) landmark(GAME.city.airport.apron.x, GAME.city.airport.apron.z);
     var pads = shownHelipads();
     for (pi = 0; pi < pads.length; pi++) landmark(pads[pi].x, pads[pi].z);
@@ -1840,6 +1843,8 @@ GAME.hud = (function () {
       var met = !GAME.lola || !GAME.lola.known || GAME.lola.known();
       $('pause-lola').style.display = met ? '' : 'none';
       $('pause-tips').style.display = met ? '' : 'none';
+      // and the cheats, after the first day (story.js)
+      $('pause-cheats').style.display = GAME.firstDay() ? 'none' : '';
       if (p) { pauseZone = 'tabs'; pauseSel = 0; showPausePanel('pp-stats'); paintPauseSel(); }
       // a phone has no Esc and no arrow keys to mention (and a touchscreen
       // laptop can go back to its mouse between pauses)
