@@ -57,12 +57,13 @@ GAME.hud = (function () {
       el['title-best'].textContent = 'Cash: $' + GAME.player.cash;
     }
 
-    el['press-enter'].addEventListener('click', function () { GAME.startGame(); });
-    el['title-screen'].addEventListener('click', function () { GAME.startGame(); });
+    // (the prompt is on the title screen: its click is the screen's click,
+    // once — main.js titlePress, which a first press may spend on the music)
+    el['title-screen'].addEventListener('click', function () { GAME.titlePress(true); });
     // preventDefault matters: without it the browser follows the touch with a
     // synthetic mousedown ~300ms later — by then the title is hidden, the
     // click lands on the canvas, and the game opened with a punch or a shot
-    el['title-screen'].addEventListener('touchend', function (e) { e.preventDefault(); GAME.startGame(); });
+    el['title-screen'].addEventListener('touchend', function (e) { e.preventDefault(); GAME.titlePress(true); });
 
     // the in-game dialog's buttons; clicks must not fall through to whatever
     // screen is underneath (the pause screen resumes on any tap)
@@ -853,7 +854,11 @@ GAME.hud = (function () {
   function K(code) { return GAME.controls ? GAME.controls.label(code) : code; }
   function onPad() { return !!(GAME.controls && GAME.controls.usingPad && GAME.controls.usingPad()); }
   function titleText() {
-    el['press-enter'].textContent = GAME.isTouch ? 'TAP TO START' : onPad() ? 'PRESS A' : 'PRESS ENTER';
+    // (the first press wakes the music where the browser held it back:
+    // main.js; a pad's A can't, and starts the game)
+    var wake = !onPad() && GAME.titleWaiting && GAME.titleWaiting();
+    el['press-enter'].textContent = wake ? (GAME.isTouch ? 'TAP FOR SOUND' : 'PRESS ANY KEY') :
+      GAME.isTouch ? 'TAP TO START' : onPad() ? 'PRESS A' : 'PRESS ENTER';
   }
   // the same help for a controller, while one is what you are playing with
   var PAD_HELP = '<b>Left stick</b> move / steer &nbsp;·&nbsp; <b>Right stick</b> camera &nbsp;·&nbsp; <b>LT</b> aim lock-on &nbsp;·&nbsp; <b>RT</b> fire ' +
@@ -1818,6 +1823,10 @@ GAME.hud = (function () {
       var pe = el['press-enter'];
       pe.classList.remove('loading');
       titleText();
+    },
+    // the prompt again, once the title's music is up (main.js)
+    titleRefresh: function () {
+      if (!el['press-enter'].classList.contains('loading')) titleText();
     },
     hideTitle: function () {
       el['title-screen'].style.display = 'none';

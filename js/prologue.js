@@ -521,8 +521,17 @@ GAME.prologue = (function () {
         ['teo', 'Keep the car tonight. Don\'t scratch it.']]) }
     ] };
   }
+  // (stopped at the kerb is stopped: it came in at a walking pace, and the
+  // pace was still in it after the scene, so it crept off down the street
+  // with nobody in it)
+  function park(c) {
+    if (!c || c.gone) return;
+    c.speed = 0; c.lat = 0; c.vx = 0; c.vz = 0;
+    c.controls = { throttle: 0, steer: 0, handbrake: false };
+  }
   function meet() {
     phase = 'meet';
+    park(car);
     legT = -1; GAME.hud.missionTimer(null);
     GAME.hud.missionEnd();
     var done = function () { finishUp(); };
@@ -539,7 +548,7 @@ GAME.prologue = (function () {
     // and a ring on the map was all there was to say what came next.
     if (P().inCar) GAME.exitCar();
     var kept = car && !car.gone && !car.dead ? car : null;
-    if (kept) kept.mission = false;
+    if (kept) { kept.mission = false; park(kept); }
     car = null;
     GAME.prefs = GAME.prefs || {};
     GAME.prefs.storyIntro = true;

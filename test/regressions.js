@@ -2479,7 +2479,7 @@ function withTimeout(p, ms) {
     ux.fonts.every(function (f) { return /Arial|Segoe|Helvetica/.test(f); }), JSON.stringify(ux.fonts));
   check('ux: the controls hint is at least 13 px', ux.hintPx >= 13, ux.hintPx + ' px');
   check('ux: the title says LOADING until it can answer, then asks for a press',
-    /id="press-enter" class="loading"/.test(html) && ux.title.cls.indexOf('loading') < 0 && /PRESS ENTER|TAP TO START/.test(ux.title.text),
+    /id="press-enter" class="loading"/.test(html) && ux.title.cls.indexOf('loading') < 0 && /PRESS ENTER|TAP TO START|PRESS ANY KEY|TAP FOR SOUND/.test(ux.title.text),
     JSON.stringify(ux.title));
   check('ux: a click just beside a pause button does not resume', ux.stillPaused);
   check('ux: a click or a tap on the empty pause screen resumes, a scrolling drag does not',
@@ -14590,11 +14590,14 @@ function withTimeout(p, ms) {
       var sea = V.spawnCar('sedan', sx, 0, 0, {}); made.push(sea);
       GAME.seatInCar(sea); sea.heading = 0; sea.speed = 12;
       key('KeyW');
-      var z0 = sea.pos.z, low = 99;
-      for (var k = 0; k < 180; k++) { ff(1 / 60); low = Math.min(low, sea.pos.y); }
+      // (riding the swell: measured against the sea under it, not a fixed
+      // height — the swell's deepest trough puts a car on top of it at
+      // -0.61, and a run that met one failed a flat -0.6)
+      var z0 = sea.pos.z, low = 99, ride = 99;
+      for (var k = 0; k < 180; k++) { ff(1 / 60); low = Math.min(low, sea.pos.y); ride = Math.min(ride, sea.pos.y - Cy.seaY(sea.pos.x, sea.pos.z)); }
       key('KeyW', false);
-      r.onSea = !sea.sinking && Cy.isOpenWater(sea.pos.x, sea.pos.z) && sea.pos.z - z0 > 25 && low > -0.6;
-      r.seaRun = { moved: Math.round(sea.pos.z - z0), low: +low.toFixed(2), sinking: sea.sinking };
+      r.onSea = !sea.sinking && Cy.isOpenWater(sea.pos.x, sea.pos.z) && sea.pos.z - z0 > 25 && ride > -0.1;
+      r.seaRun = { moved: Math.round(sea.pos.z - z0), low: +low.toFixed(2), ride: +ride.toFixed(2), sinking: sea.sinking };
       out();
       // switched off, a car on the water goes under as it always did
       C.enter('SEAWAYS');
@@ -15988,8 +15991,11 @@ function withTimeout(p, ms) {
       if (car4) { GAME.test.enterNearestCar(car4); ff(3); }
       GAME.prologue.stops().forEach(function (sp) { if (car4) { car4.pos.set(sp.x, GAME.city.groundY(sp.x, sp.z), sp.z); car4.speed = 0; } ff(0.6); });
       var dr2 = GAME.prologue.door();
-      if (car4) { car4.pos.set(dr2.x - 9, GAME.city.groundY(dr2.x - 9, dr2.z), dr2.z); car4.speed = 0; }
+      // (rolled up at a walking pace, under what counts as stopped: the pace
+      // stayed in the car after the scene, and it crept off down the street)
+      if (car4) { car4.pos.set(dr2.x - 9, GAME.city.groundY(dr2.x - 9, dr2.z), dr2.z); car4.speed = 3; }
       ff(2);
+      var kerbAt = car4 ? { x: car4.pos.x, z: car4.pos.z } : null;
       r.handoff = { next: Sy.next(), onFoot: !P.inCar, kerb: !!car4 && !car4.dead && GAME.world.cars.indexOf(car4) >= 0,
         calling: +GAME.guide.calling.toFixed(1), early: lola3().length };
       // Busted on the way in from the airport, and Lola paged about it — and
@@ -16010,6 +16016,7 @@ function withTimeout(p, ms) {
       r.handoff.hi = /Hi, \S+ — welcome/.test(lola3()[0] || '') && /I'm Lola/.test(lola3()[0] || '');
       r.handoff.job = /BEACH RUN/.test(lola3()[1] || '') && /Teo's car/.test(lola3()[1] || '');
       r.handoff.step = GAME.guide.step; r.handoff.arrow = !!car4 && GAME.guide.car === car4;
+      r.handoff.crept = kerbAt ? +Math.hypot(car4.pos.x - kerbAt.x, car4.pos.z - kerbAt.z).toFixed(2) : -1;
       GAME.hud.pager = pg3;
       r.firstJob = { next: Sy.next(), card: GAME.lola.isOpen, step: GAME.guide.step, guide: GAME.prefs.guide, strangers: GAME.strangers.total };
       var away = GAME.city.nearestRoadPoint(dr2.x - 380, dr2.z - 420);   // (downtown, well off the way: on dry land)
@@ -16144,6 +16151,8 @@ function withTimeout(p, ms) {
   check('story: after the Señora you are on foot by his car, and Lola pages ten seconds on — hello first, then BEACH RUN, the arrow over his car',
     st.handoff && st.handoff.next === 'courier2' && st.handoff.onFoot && st.handoff.kerb && st.handoff.calling > 5 && st.handoff.early === 0 &&
     st.handoff.hi && st.handoff.job && st.handoff.step === 'ride' && st.handoff.arrow, JSON.stringify(st.handoff));
+  check('story: his car stays where you stopped it out front — it does not creep off down the street after the scene',
+    st.handoff && st.handoff.crept >= 0 && st.handoff.crept < 0.3, JSON.stringify(st.handoff && st.handoff.crept));
   check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));
   check('story: four jobs and every stunt jump do not open the bridges; FRIENDS IN HIGH PLACES does', st.jumpsShut && st.storyOpens, JSON.stringify(st));
   check('story: with the bridges open, HIGH TIDE is not the island\'s first job, and the big score waits its turn',

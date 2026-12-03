@@ -529,8 +529,12 @@ GAME.audio = (function () {
         o.onended = function () { try { o.disconnect(); g.disconnect(); } catch (e) { } };
       });
     }
+    // (on the title, well ahead: the city is built in one long go after
+    // the page loads, and nothing on the page can run meanwhile — a second
+    // and a bit of notes in hand ran out under the LOADING screen)
+    function ahead() { return window.GAME && GAME.started ? 1.2 : 14; }
     function schedule() {
-      while (nextT < ctx.currentTime + 1.2) {
+      while (nextT < ctx.currentTime + ahead()) {
         var chord = CHORDS[step % CHORDS.length];
         for (var i = 0; i < chord.length; i++) {
           pad(midi(chord[i]), 6.4, 0.028 - i * 0.004, nextT + i * 0.12);
@@ -544,7 +548,11 @@ GAME.audio = (function () {
     return {
       start: function () {
         if (!ctx || timer) return;
-        if (!gain) { gain = ctx.createGain(); gain.connect(musicSwitch); }
+        // (a fresh level each time: notes already in hand from the last
+        // time play out under the old one, faded, rather than coming back
+        // up over the new)
+        if (gain) { var old = gain; setTimeout(function () { try { old.disconnect(); } catch (e) { } }, 16000); }
+        gain = ctx.createGain(); gain.connect(musicSwitch);
         gain.gain.setValueAtTime(0.0001, ctx.currentTime);
         gain.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.0);
         nextT = ctx.currentTime + 0.1; step = 0;
@@ -811,4 +819,33 @@ GAME.audio = (function () {
       }
     }
   };
+})();
+
+// The title's pads from the moment the page opens, on the LOADING screen and
+// not only once the city is up (main.js takes over from there). A browser
+// may hold sound back until a key, a click or a tap; it is asked now, and
+// again on the first press, whenever that is. A save with the sound or the
+// music off is left in silence (hud.js applies those properly later).
+(function () {
+  var pr = {};
+  try { pr = JSON.parse(localStorage.getItem('neonMayhemSave') || '{}').prefs || {}; } catch (e) { }
+  if (pr.muted || pr.musicOff) return;
+  function pads() {
+    if (GAME.started) return;
+    try { GAME.audio.init(); GAME.audio.resume(); GAME.audio.titleMusic(true); } catch (e) { }
+  }
+  // (and whether they were already playing as this press began, before it
+  // woke them: main.js titlePress, which this runs ahead of)
+  function press() {
+    if (GAME.started) return;
+    var c = GAME.audio.ctx;
+    GAME.audio.pressLive = !!c && c.state === 'running' && GAME.audio.titleMusicOn;
+    pads();
+  }
+  pads();
+  window.addEventListener('pointerdown', press, true);
+  window.addEventListener('keydown', press, true);
+  // (a tap's end too, which is what unlocks sound on some phones — but the
+  // tap began at its pointerdown, and that is what counts for the press)
+  window.addEventListener('touchend', pads, true);
 })();

@@ -333,7 +333,22 @@ var HEIST = async function () {
   var ctx = await browser.newContext();
   var page = await open(ctx);
   var t0 = Date.now();
-  // --- the title, the plane in ---
+  // --- the title's music: the browser holds sound back until a press, and
+  // the first press was also the one that started the game, so the title
+  // never had a note of music. The first press wakes it now, and the next
+  // starts the game (where the browser allows sound straight away, it is
+  // playing already and one press starts it).
+  var title = function () { return page.evaluate(function () { var c = GAME.audio.ctx; return { started: GAME.started, prompt: document.getElementById('press-enter').textContent, ctx: c && c.state, pads: GAME.audio.titleMusicOn }; }); };
+  var tm = { before: await title() };
+  if (tm.before.ctx !== 'running') {
+    await page.mouse.click(640, 400); await page.waitForTimeout(400);
+    tm.woke = await title();
+  }
+  check('title: music on the title — the first press wakes it where the browser held it back, and does not start the game',
+    tm.before.pads && (tm.before.ctx === 'running' ? /PRESS ENTER|TAP TO START/.test(tm.before.prompt) :
+      /PRESS ANY KEY|TAP FOR SOUND/.test(tm.before.prompt) && tm.woke && !tm.woke.started && tm.woke.ctx === 'running' && tm.woke.pads && /PRESS ENTER|TAP TO START/.test(tm.woke.prompt)),
+    JSON.stringify(tm));
+  // --- the plane in ---
   var a = await page.evaluate(function () {
     var r = {}, E = window.E2E, P = GAME.player;
     r.title = { step: GAME.story.step, next: GAME.story.next(), cash: P.cash };
