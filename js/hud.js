@@ -582,6 +582,10 @@ GAME.hud = (function () {
     // pushed off the bottom
     var hFactor = window.innerHeight < 460 ? 0.52 : 0.68;
     var size = Math.floor(Math.min(window.innerWidth * 0.92, window.innerHeight * hFactor * MAP_W / MAP_H, 900));
+    // (a phone on its side has them in a column 260px wide beside the map
+    // instead, and the map has the rest: index.html)
+    if (window.matchMedia && window.matchMedia('(max-height:460px) and (orientation:landscape)').matches)
+      size = Math.floor(Math.max(160, Math.min(window.innerWidth - 300, (window.innerHeight - 48) * MAP_W / MAP_H, 900)));
     cv.width = size; cv.height = Math.floor(size * MAP_H / MAP_W);
     var g = cv.getContext('2d');
     mapScale = size / MAP_W;   // the whole map across the canvas: zoom 1 (times mapZoom below)
@@ -1541,12 +1545,13 @@ GAME.hud = (function () {
   // card of its own up in the corner, so a line of story never shoves a
   // MISSION PASSED out of the message stack. One page at a time; the rest
   // wait their turn.
-  var pages = [], pageT = 0, paging = false, gapT = 0;
+  var pages = [], pageT = 0, paging = false, gapT = 0, aloud = false;
   function nextPage() {
     var p = pages.shift();
     if (!p || !el.pager) { paging = false; if (el.pager) el.pager.classList.remove('on'); return; }
     paging = true;
     pageT = p.dur;
+    aloud = p.spoken;
     // (somebody beside you in the car says it out loud: no pager, no beep)
     el['pager-from'].textContent = (p.spoken ? '💬 ' : '📟 ') + p.from;
     el['pager-text'].textContent = p.text;
@@ -1565,6 +1570,14 @@ GAME.hud = (function () {
     pages.push({ from: from, text: String(text), dur: dur || Math.max(5, Math.min(10, String(text).length * 0.065)), spoken: !!spoken });
     if (!paging && gapT <= 0) nextPage();
     return true;
+  }
+  // A scene: what somebody beside you was saying out loud is over by the end
+  // of it, and they may not be beside you then. Teo's "Pull up out front"
+  // as you reached the Neon Tide came back on after the Señora's scene, when
+  // he had gone into the bar. A page waits, as a page does (scenes.js).
+  function hush() {
+    for (var i = pages.length - 1; i >= 0; i--) if (pages[i].spoken) pages.splice(i, 1);
+    if (paging && aloud && el.pager) { el.pager.classList.remove('on'); paging = false; gapT = 0; }
   }
   function stepPager(dt) {
     if (paging) {
@@ -1715,6 +1728,7 @@ GAME.hud = (function () {
       if (c) c.onpointerdown = on && onSkip ? function (e) { e.preventDefault(); onSkip(); } : null;
     },
     pager: pager,
+    hush: hush,
     enterHint: function (text) {
       var e = el['enter-hint'];
       if (!e) return;
@@ -1724,6 +1738,7 @@ GAME.hud = (function () {
     get pagerText() { return paging && el['pager-text'] ? el['pager-text'].textContent : ''; },
     get pagerFrom() { return paging && el['pager-from'] ? el['pager-from'].textContent : ''; },
     get pagerFace() { return paging && el['pager-face'] ? el['pager-face'].innerHTML : ''; },
+    get pagerQueued() { return pages.length; },
     // the huge centre numeral for mission countdowns. Callers repeat it every
     // frame while the count runs; it lets go of the screen on its own once
     // they stop (which is how "GO!" gets its moment and then clears itself)

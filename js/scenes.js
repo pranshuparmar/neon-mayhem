@@ -290,6 +290,8 @@ GAME.scenes = (function () {
       on: [], at: null, typed: 0, hold: 0, after: 0, mouth: 0, lineT: 0, cam: null, faces: {}, moods: {} };
     played++;
     GAME.sceneOpen = true;
+    // (nobody's last words from the car go on after it: hud.js)
+    if (GAME.hud.hush) GAME.hud.hush();
     if (GAME.hud.cine) GAME.hud.cine(true, function () { advance(); });
     var sk = $('cine-skip');
     if (sk) {

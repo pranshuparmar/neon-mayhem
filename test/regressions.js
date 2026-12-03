@@ -16688,6 +16688,69 @@ function withTimeout(p, ms) {
   check('faces: the scripts say how their lines are said — and only with moods the faces know',
     tagged >= 240 && unknown.length === 0, tagged + ' tagged; unknown: ' + JSON.stringify(unknown));
 
+  // ---------- 58: what the headless playtest turned up ----------
+  // Somebody beside you in the car says a line out loud (the pager, 💬), a
+  // scene opens, and the scene holds the world and its clock: the line was
+  // still there when it closed, and went on. Teo's "Pull up out front", as
+  // you reached the Neon Tide, came back on after the Señora's scene, with
+  // him gone into the bar. A spoken line ends with the scene; a page, a
+  // message on the pager, waits as it always did.
+  var hush = await page.evaluate(function () {
+    var SC = GAME.scenes, H = GAME.hud, keep = SC.enabled, r = {};
+    var sc = { shots: [{ cam: 'two', cast: ['teo', 'you'], lines: [['teo', 'Inside.'], ['you', 'Right.']] }] };
+    SC.enabled = true;
+    // (by here the run has left pages waiting on the pager — every story job
+    // it has started paged its brief — so this goes at the back of them, and
+    // counts what the scene takes out)
+    r.backlog = H.pagerQueued;
+    H.pager('TEO', 'The Neon Tide. Pull up out front.', 6, true);
+    H.pager('TEO', 'And mind the paint.', 6, true);
+    H.pager('NOBODY', 'Call me when you are free.', 6);
+    GAME.test.fastForward(0.5);   // (past any gap between two pages: one is up)
+    r.aloudNow = /TEO/.test(H.pagerFrom);
+    r.q0 = H.pagerQueued; r.text0 = H.pagerText;
+    r.played = SC.play(sc, function () {});
+    SC.skip();
+    r.over = !SC.active;
+    r.q1 = H.pagerQueued; r.from1 = H.pagerFrom; r.text1 = H.pagerText;
+    // with nothing else waiting, the page is up next
+    if (r.aloudNow) { GAME.test.fastForward(0.6); r.next = H.pagerText; }
+    SC.enabled = keep;
+    return r;
+  });
+  check('pager: a line said out loud in the car when a scene opens is not carried on after it, nor the one queued behind it',
+    hush.played && hush.over && hush.q1 === hush.q0 - (hush.aloudNow ? 1 : 2) && !/TEO/.test(hush.from1), JSON.stringify(hush));
+  check('pager: a page (not said out loud) is still there after a scene',
+    hush.played && hush.q1 >= 1 && (hush.aloudNow ? /Call me/.test(hush.next) : hush.text1 === hush.text0 && hush.text1 !== ''), JSON.stringify(hush));
+
+  // A phone on its side: the map's legend and buttons sat under it, and the
+  // row with CLOSE, the zoom and CLEAR ROUTE was below the bottom of the
+  // screen (350-377px on a 342px iPhone). They go beside the map there now;
+  // a screen with the height keeps them under it.
+  var mapAt = async function (vp) {
+    var ctx = await browser.newContext({ hasTouch: true, viewport: vp });
+    var pg = await ctx.newPage();
+    await pg.goto(origin + '/index.html', { timeout: 90000 });
+    await pg.waitForFunction(function () { return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0; }, null, { timeout: 90000 });
+    var r = await pg.evaluate(function () {
+      GAME.prefs.guide = 'done'; GAME.story.enabled = false; if (GAME.scenes) GAME.scenes.enabled = false;
+      GAME.test.start(); GAME.test.fastForward(0.5);
+      GAME.hud.toggleMap(true);
+      var b = function (id) { var e = document.getElementById(id), q = e.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+      var ms = document.getElementById('map-screen');
+      return { h: innerHeight, w: innerWidth, map: b('bigmap'), legend: b('map-legend'), close: b('map-close'), zin: b('map-zin'), clear: b('map-clear'), overflow: ms.scrollHeight - ms.clientHeight };
+    });
+    await ctx.close();
+    return r;
+  };
+  var inside = function (q, r) { return q.t >= 0 && q.b <= r.h && q.l >= 0 && q.r <= r.w; };
+  var side = await mapAt({ width: 750, height: 342 }), tall = await mapAt({ width: 1280, height: 720 });
+  check('map: a phone on its side — CLOSE, the zoom and CLEAR ROUTE are on the screen, the legend beside the map, nothing to scroll',
+    inside(side.close, side) && inside(side.zin, side) && inside(side.clear, side) && side.legend.l >= side.map.r && side.overflow <= 0 && side.map.b - side.map.t > 200,
+    JSON.stringify(side));
+  check('map: a screen with the height keeps the legend and the buttons under the map',
+    inside(tall.close, tall) && tall.legend.t >= tall.map.b && tall.close.t >= tall.legend.b && tall.overflow <= 0, JSON.stringify(tall));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands
