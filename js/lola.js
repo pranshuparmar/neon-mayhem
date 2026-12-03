@@ -10,6 +10,13 @@
 // first shift on offer, the first night in hospital. Each line is said once
 // for the life of the save, and TIPS on the pause screen turns them off for
 // anybody who knows the town already.
+//
+// In the story you have never heard of her until she pages to say hello,
+// out front of the Neon Tide (guide.js). Until then there is no Lola at all:
+// no page from her (hud.js drops them), no tip (it waits, unsaid, for the
+// first time after), no L, and no ASK LOLA or TIPS on the pause screen.
+// (Busted on the way in from the airport, and she paged about it before you
+// knew her name.)
 GAME.lola = (function () {
   function K(code) { return GAME.controls ? GAME.controls.label(code) : code.replace(/^Key/, ''); }
   function onPad() { return !!(GAME.controls && GAME.controls.usingPad && GAME.controls.usingPad()); }
@@ -43,13 +50,26 @@ GAME.lola = (function () {
   function prefs() { GAME.prefs = GAME.prefs || {}; return GAME.prefs; }
   function seen() { var p = prefs(); return p.lolaSeen || (p.lolaSeen = {}); }
   function tipsOn() { return !prefs().tipsOff; }
+  // whether she has said hello yet: always, outside the story; in it, from
+  // her first page (and a save from before this was kept had her already
+  // once it had her first job going, or anything past it)
+  function known() {
+    var pr = prefs(), S = GAME.story;
+    if (pr.lolaMet || !S || !S.enabled) return true;
+    return !!pr.guide || S.step > 1;
+  }
+  function meet() {
+    if (prefs().lolaMet) return;
+    prefs().lolaMet = true;
+    if (GAME.save) GAME.save();
+  }
 
   // The first time `key` comes up: say it (if tips are on) and remember it
   // was said either way, so switching tips back on later does not bring a
   // backlog of everything that happened while they were off.
   function first(key) {
     var line = TIPS[key];
-    if (!line) return false;
+    if (!line || !known()) return false;   // (kept for after she has said hello)
     var s = seen();
     if (s[key]) return false;
     s[key] = true;
@@ -119,12 +139,8 @@ GAME.lola = (function () {
     var KIND = { race: 'a race', courier: 'a delivery', takedown: 'a takedown', rampage: 'a rampage', story: 'the Señora\'s business' };
     // the story first: whatever the Señora wants next (story.js)
     if (S && S.enabled && !S.complete) {
+      // (no 'arrival' here: on the way in from the airport you have not met her)
       var nx = S.next();
-      if (nx === 'arrival' && GAME.prologue) {
-        // (the drive in with Teo: wherever he has you going next)
-        var tg = GAME.prologue.target(), dr = tg ? { x: tg[0], z: tg[1] } : GAME.prologue.door();
-        return { say: 'You\'re driving Teo the long way to the Neon Tide — he\'s walking you in to meet the Señora. Follow the line on your map, and keep him in the car.', acts: [mark(dr.x, dr.z, 'where Teo wants to go')] };
-      }
       if (nx === 'heist') return { say: 'The Señora\'s big score: the Savings & Loan, and Rico\'s money in it. Pick THE BIG SCORE on my menu when you\'re ready.' };
       var sd = M && M.DEFS.filter(function (x) { return x.id === nx; })[0];
       if (sd && sd.start && reachable(sd.start.x, sd.start.z)) {
@@ -395,7 +411,7 @@ GAME.lola = (function () {
   // a choice is an answer: whatever it does, closing after it is not a no
   function pick() { var o = opts[sel]; if (o) { onClose = null; o.fn(); } }
   function open() {
-    if (GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
+    if (!known() || GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
     if (GAME.player.state !== 'alive') return false;
     if (GAME.paused) GAME.togglePause();
     GAME.lolaOpen = true;
@@ -444,6 +460,8 @@ GAME.lola = (function () {
   return {
     first: first,
     setTips: setTips,
+    known: known,
+    meet: meet,
     introScene: introScene,
     // headless: the world as she tells it, part by part
     world: function () { return WORLD.map(function (w) { return { label: w[0], say: w[1]() }; }); },

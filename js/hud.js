@@ -1552,8 +1552,11 @@ GAME.hud = (function () {
     else if (GAME.audio.pagerBeep) GAME.audio.pagerBeep();
   }
   function pager(from, text, dur, spoken) {
+    // (nothing from Lola before she has said hello: lola.js)
+    if (from === 'LOLA' && GAME.lola && GAME.lola.known && !GAME.lola.known()) return false;
     pages.push({ from: from, text: String(text), dur: dur || Math.max(5, Math.min(10, String(text).length * 0.065)), spoken: !!spoken });
     if (!paging && gapT <= 0) nextPage();
+    return true;
   }
   function stepPager(dt) {
     if (paging) {
@@ -1824,6 +1827,10 @@ GAME.hud = (function () {
     setPaused: function (p) {
       el['pause-screen'].style.display = p ? 'flex' : 'none';
       if (api.paintAbandon) api.paintAbandon(true);
+      // ASK LOLA and her tips, once she has said hello (lola.js)
+      var met = !GAME.lola || !GAME.lola.known || GAME.lola.known();
+      $('pause-lola').style.display = met ? '' : 'none';
+      $('pause-tips').style.display = met ? '' : 'none';
       if (p) { pauseZone = 'tabs'; pauseSel = 0; showPausePanel('pp-stats'); paintPauseSel(); }
       // a phone has no Esc and no arrow keys to mention (and a touchscreen
       // laptop can go back to its mouse between pauses)

@@ -77,9 +77,9 @@ GAME.prologue = (function () {
   function next() { return aboard && leg < STOPS.length ? stop(leg) : door(); }
 
   // ---------- the flight in (scenes.js, with a shot of its own) ----------
-  // The island hopper — the airport's own white Skywhistle — circling out
-  // over the sea and the city while the two of you talk, then on finals
-  // from the west and down on the runway as the lights come on.
+  // The island hopper — the airport's own white Skywhistle — in over Isla
+  // Verde and along the coast while the two of you talk, then round onto
+  // finals from the west and down on the runway as the lights come on.
   function makePlane() {
     var A = GAME.city.airport;
     plane = GAME.vehicles.spawnCar('airplane', A.minX - 600, A.cz, Math.PI / 2, { mission: true, color: 0xf0f0f4 });
@@ -96,16 +96,17 @@ GAME.prologue = (function () {
     plane.mesh.rotation.set(pitch || 0, h, roll || 0);
   }
   // In from the east, low: up off the sea beyond Isla Verde and across the
-  // south of it — Puerto Dorado's towers off the right wing, the bridges
-  // below and shut — over the channel and the strip, the city and Rico's
-  // harbour, out over the sea to the west and round onto finals. (It went
-  // round and round the airport at 150 metres, and Isla Verde was a smudge
-  // you found out about later.) A smooth line through these, (x, height, z),
-  // the plane at so many seconds along it at its speed.
+  // south of it — Puerto Dorado's towers off the right wing — then down the
+  // channel and out along the south coast, a couple of hundred metres off
+  // the beach: the strip, the stadium and the town off the right wing, and
+  // on past the airport, downwind, to turn back in to it (the landing shot).
+  // (It went round and round the airport at 150 metres, then straight over
+  // the middle of town past the downtown towers.) A smooth line through
+  // these, (x, height, z), the plane at so many seconds along it at its
+  // speed, and on in a straight line if the talk outlasts it.
   var ROUTE = [
-    [1700, 72, 380], [1450, 70, 362], [1150, 68, 345], [900, 66, 332], [650, 62, 302],
-    [420, 60, 252], [200, 60, 212], [-50, 62, 172], [-320, 62, 142], [-620, 60, 126],
-    [-850, 58, 128], [-1010, 56, 200], [-1050, 54, 300], [-990, 50, 400], [-880, 46, 432], [-740, 43, 432]
+    [1700, 72, 380], [1450, 70, 372], [1150, 68, 380], [900, 66, 420], [700, 62, 480],
+    [480, 58, 570], [200, 56, 620], [-100, 55, 630], [-400, 52, 625], [-700, 50, 640], [-1000, 48, 660]
   ];
   var CRUISE = { v: 45 };
   var track = null;
@@ -128,8 +129,13 @@ GAME.prologue = (function () {
     return pts;
   }
   function along(s) {
-    var T = trackOf(), n = T.length;
-    s = Math.max(0, Math.min(T[n - 1].s, s));
+    var T = trackOf(), n = T.length, L = T[n - 1].s;
+    if (s > L) {
+      // (past the last point: on the way it was going)
+      var e = T[n - 1], q = T[n - 2], ql = Math.hypot(e.x - q.x, e.z - q.z) || 1;
+      return { x: e.x + (e.x - q.x) / ql * (s - L), y: e.y, z: e.z + (e.z - q.z) / ql * (s - L) };
+    }
+    s = Math.max(0, s);
     var lo = 0, hi = n - 1;
     while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (T[mid].s <= s) lo = mid; else hi = mid; }
     var A = T[lo], B = T[hi], f = B.s > A.s ? (s - A.s) / (B.s - A.s) : 0;
@@ -148,30 +154,47 @@ GAME.prologue = (function () {
     while (dh > Math.PI) dh -= Math.PI * 2;
     while (dh < -Math.PI) dh += Math.PI * 2;
     var turn = dh / (50 / CRUISE.v), a = along(s - 10), b = along(s + 10);
-    return { x: p.x, y: p.y, z: p.z, h: h, roll: Math.max(-0.5, Math.min(0.5, turn * 3)), pitch: 0.02 - (b.y - a.y) / 20 };
+    // (a turn to the right takes the heading down, and the right wing down
+    // is a positive roll on this model: it leaned out of its turns)
+    return { x: p.x, y: p.y, z: p.z, h: h, roll: Math.max(-0.5, Math.min(0.5, -turn * 3)), pitch: 0.02 - (b.y - a.y) / 20 };
   }
-  // Finals from the west, down a glide slope that crosses the airport fence
-  // with height to spare, a flare, wheels down a hundred metres along the
-  // runway — a puff of smoke off the tyres — and the roll-out, braking down
-  // to a taxi toward the terminal. (It came in at seventy metres a second
-  // and was gone in a cut before you had seen it touch.)
+  // Back in to the airport: a short leg north off the sea west of it, a
+  // banked turn to the right onto the runway's line, and finals from the
+  // west, down a glide slope that crosses the airport fence with height to
+  // spare, a flare, wheels down a hundred metres along the runway — a puff
+  // of smoke off the tyres — and the roll-out, braking down to a taxi toward
+  // the terminal. (It came straight in, out of nowhere, on a line already
+  // drawn: no turn, nothing to say it was coming here.)
   // (braked hard enough to be down to a taxi well short of the boost ramp
   // at the runway's east end)
-  var LAND = { past: 110, run: 420, slope: 0.1, flare: 40, v: 44, taxi: 7, roll: 7 };
-  LAND.app = LAND.run / LAND.v;
+  var LAND = { past: 110, base: 50, R: 115, run: 280, slope: 0.1, sink: 0.07, bank: 0.45, flare: 40, v: 44, taxi: 7, roll: 7 };
+  LAND.arc = Math.PI / 2 * LAND.R;
+  LAND.level = (LAND.base + LAND.arc) / LAND.v;     // wings level, on finals
+  LAND.app = LAND.level + LAND.run / LAND.v;        // wheels down
+  function ease(k) { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }
   function landingAt(t) {
     var A = GAME.city.airport, x1 = A.minX + LAND.past, x0 = x1 - LAND.run;
+    var yF = 1.2 + LAND.slope * LAND.run, s = LAND.v * t;
+    if (t < LAND.level) {
+      // the leg north and the turn, coming down to the top of the slope
+      var yT = yF + (LAND.base + LAND.arc - s) * LAND.sink, zc = A.cz + LAND.R;
+      if (s < LAND.base) return { x: x0 - LAND.R, y: yT, z: zc + LAND.base - s, h: Math.PI, pitch: -0.03, roll: 0, v: LAND.v };
+      var th = (s - LAND.base) / LAND.R;   // a quarter turn, north round to east
+      var into = ease(Math.min(th, Math.PI / 2 - th) / 0.4);
+      return { x: x0 - LAND.R * Math.cos(th), y: yT, z: zc - LAND.R * Math.sin(th), h: Math.PI - th, pitch: -0.03, roll: LAND.bank * into, v: LAND.v };
+    }
+    var tf = t - LAND.level;
     if (t < LAND.app) {
-      var x = x0 + LAND.v * t, d = x1 - x, fl = Math.min(1, d / LAND.flare);
+      var x = x0 + LAND.v * tf, d = x1 - x, fl = Math.min(1, d / LAND.flare);
       var y = 1.2 + LAND.slope * d * fl;
       // nose up a touch on the way down, and more in the flare
-      return { x: x, y: y, z: A.cz, pitch: -0.05 - 0.07 * (1 - fl), v: LAND.v };
+      return { x: x, y: y, z: A.cz, h: Math.PI / 2, pitch: -0.05 - 0.07 * (1 - fl), roll: 0, v: LAND.v };
     }
     var r = t - LAND.app, dec = (LAND.v - LAND.taxi) / LAND.roll, rx, v;
     if (r < LAND.roll) { v = LAND.v - dec * r; rx = LAND.v * r - 0.5 * dec * r * r; }
     else { v = LAND.taxi; rx = (LAND.v + LAND.taxi) / 2 * LAND.roll + LAND.taxi * (r - LAND.roll); }
     // the mains first, and the nose down a second after
-    return { x: x1 + rx, y: 1.2, z: A.cz, pitch: -0.12 * Math.max(0, 1 - r / 1.2), v: v };
+    return { x: x1 + rx, y: 1.2, z: A.cz, h: Math.PI / 2, pitch: -0.12 * Math.max(0, 1 - r / 1.2), roll: 0, v: v };
   }
   // the player's name, as he gives it and as they say it (cast.js)
   function me(full) { var C = GAME.cast; return C ? (full ? C.full('you') : C.first('you')) : (full ? 'Danny Byrne' : 'Danny'); }
@@ -180,17 +203,34 @@ GAME.prologue = (function () {
     if (teo && !teo.gone) teo.mesh.visible = false;
     P().mesh.visible = false;
   }
+  // (the picture comes up out of black, and nobody says a word for a few
+  // seconds after it has: the talk began the moment there was a picture)
+  var FADE_IN = 1.6, LEAD = 3;
+  // the lens on the plane from a camera on the ground: closing in with the
+  // distance, to keep it big
+  function lens(d) { return Math.max(9, Math.min(50, 2 * Math.atan(16 / d) * 180 / Math.PI)); }
   function flight() {
     var A = GAME.city.airport, ap = apron(), touched = false, chirp = 0;
     // (the camera on the grass between the runway and the fence, fifty
     // metres on from where the wheels go down: it comes in at you, touches
     // in front of you — the stunt ramp beside the touchdown off to one side,
     // not stood behind the plane — and rolls past and away toward the
-    // terminal, the lens closing in to keep it big)
+    // terminal)
     var CAM = { x: A.minX + LAND.past + 55, z: A.cz - 24 };
     CAM.y = GAME.city.groundY(CAM.x, CAM.z) + 2.2;
+    // (and before it, for the turn, a camera off the plane's outside wing
+    // and a little above, looking on ahead of it: banked round to the right
+    // over the sea, the shore and then the runway swing into the frame in
+    // front of it. From the ground it was a plane leaning over against an
+    // empty sky, going nowhere you could see.)
+    var CUT = LAND.level + 1.2;
+    function turnView(t) {
+      var l = landingAt(t), fx = Math.sin(l.h), fz = Math.cos(l.h), lx = Math.cos(l.h), lz = -Math.sin(l.h);
+      return { pos: { x: l.x - fx * 24 + lx * 10, y: l.y + 8, z: l.z - fz * 24 + lz * 10 },
+        look: { x: l.x + fx * 45, y: l.y - 12, z: l.z + fz * 45 }, fov: 50 };
+    }
     return { id: 'last-seat', cold: true, shots: [
-      { set: null, fadeOut: 0.7,
+      { set: null, fadeOut: 0.7, delay: FADE_IN + LEAD,
         act: function (dt, t) { offStage(); var c = cruiseAt(t); putPlane(c.x, c.y, c.z, c.h, c.pitch, c.roll); },
         view: function (t) {
           var c = cruiseAt(t), fx = Math.sin(c.h), fz = Math.cos(c.h), sx = Math.cos(c.h), sz = -Math.sin(c.h);
@@ -198,7 +238,7 @@ GAME.prologue = (function () {
             look: { x: c.x + fx * 30, y: c.y - 14, z: c.z + fz * 30 }, fov: 52 };
         },
         lines: [
-          ['teo', 'First time in Costa Rosa?'],
+          ['teo', 'Hey there! First time in Costa Rosa?'],
           ['you', 'That obvious?'],
           ['teo', 'You\'ve been looking at that ocean like it owes you money. I\'m Teo — Teo Marín. Born and raised down there.'],
           ['you', me(true) + '.'],
@@ -211,14 +251,14 @@ GAME.prologue = (function () {
           ['teo', 'Everybody can drive.'],
           ['you', 'Not like me.'],
           ['teo', 'My boss is always looking for people who don\'t ask questions. I\'ll put in a word.']] },
-      // the touchdown, with nothing said over it: the line comes once the
-      // wheels are down, and the shot stays until it has slowed (a press
-      // cannot hurry it; scenes.js)
+      // the turn in and the touchdown, with nothing said over it: the line
+      // comes once the wheels are down, and the shot stays until it has
+      // slowed (a press cannot hurry it; scenes.js)
       { set: null, delay: LAND.app + 0.9, minT: LAND.app + 6.5, fadeOut: 0.7,
         act: function (dt, t) {
           offStage();
           var l = landingAt(t);
-          putPlane(l.x, l.y, l.z, Math.PI / 2, l.pitch, 0);
+          putPlane(l.x, l.y, l.z, l.h, l.pitch, l.roll);
           if (!touched && t >= LAND.app) { touched = true; chirp = 0.45; if (GAME.audio.skid) GAME.audio.skid(0.9); }
           // smoke off the tyres for the first half second on the ground
           if (touched && t < LAND.app + 0.5) {
@@ -231,9 +271,9 @@ GAME.prologue = (function () {
           if (GAME.fx.update) GAME.fx.update(dt);
         },
         view: function (t) {
+          if (t < CUT) return turnView(t);
           var l = landingAt(t), d = Math.hypot(l.x - CAM.x, l.y - CAM.y, l.z - CAM.z);
-          var fov = Math.max(9, Math.min(50, 2 * Math.atan(16 / d) * 180 / Math.PI));
-          return { pos: { x: CAM.x, y: CAM.y, z: CAM.z }, look: { x: l.x, y: l.y + 1.2, z: l.z }, fov: fov };
+          return { pos: { x: CAM.x, y: CAM.y, z: CAM.z }, look: { x: l.x, y: l.y + 1.2, z: l.z }, fov: lens(d) };
         },
         lines: [['teo', 'Welcome to Costa Rosa, rookie.']] },
       // (beside his car, on the driver's side, the car between them and the
@@ -283,7 +323,7 @@ GAME.prologue = (function () {
     var go = function () { dropPlane(); if (teo && !teo.gone) teo.mesh.visible = true; obj('Get in Teo\'s car — ' + getInKey()); };
     // (up out of the black the game started in: cue())
     var played = GAME.scenes && GAME.scenes.play(flight(), go);
-    if (cued) { cued = false; GAME.hud.fadeSet(0, played ? 1.6 : 0.5); }
+    if (cued) { cued = false; GAME.hud.fadeSet(0, played ? FADE_IN : 0.5); }
     if (played) return;
     // (the scenes off: the talk on the pager, and straight to the car)
     dropPlane();

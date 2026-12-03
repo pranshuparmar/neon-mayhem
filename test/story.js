@@ -63,7 +63,8 @@ var IN_PAGE = function () {
   var pg0 = GAME.hud.pager, ms0 = GAME.hud.message, sp0 = GAME.scenes.play, tr0 = GAME.track;
   // what would go to the counter (it sends nothing from localhost: analytics.js)
   GAME.track = function (name) { if (log.tracks.indexOf(name) < 0) log.tracks.push(name); return tr0.apply(GAME, arguments); };
-  GAME.hud.pager = function (f, t) { log.pages.push(f + ': ' + t); return pg0.apply(GAME.hud, arguments); };
+  // (a page only if it went up: nothing from Lola before her hello, hud.js)
+  GAME.hud.pager = function (f, t) { var up = pg0.apply(GAME.hud, arguments); if (up !== false) log.pages.push(f + ': ' + t); return up; };
   GAME.hud.message = function (t) {
     var s = String(t);
     log.msgs.push(s);
@@ -342,9 +343,14 @@ var HEIST = async function () {
     r.cold = { black: document.getElementById('fade-layer').style.opacity === '1', open: !!GAME.sceneOpen };
     E.ff(1 / 60);
     r.cold.shot = !!GAME.scenes.line && GAME.scenes.line.shot === 0;
+    // (and a few seconds of the plane before anybody speaks: the talk began
+    // the moment there was a picture)
     E.ff(1.2);
+    r.quiet = { who: GAME.scenes.line && GAME.scenes.line.who, text: GAME.scenes.line && GAME.scenes.line.text };
+    E.ff(3.8);
     r.flying = GAME.scenes.active && GAME.prologue.phase === 'getin';
     r.firstLine = GAME.scenes.line && GAME.scenes.line.who;
+    r.hello = GAME.scenes.line && GAME.scenes.line.text;
     // the talk on the plane goes by at its own pace: watch it, hurrying nothing
     var shots = {}, n = 0;
     while (GAME.scenes.active && n++ < 4000) { E.ff(1 / 10); if (GAME.scenes.line) shots[GAME.scenes.line.shot] = (shots[GAME.scenes.line.shot] || 0) + 1; }
@@ -355,6 +361,14 @@ var HEIST = async function () {
     // in his car: he walks round and gets in
     GAME.test.enterNearestCar(car); E.ff(4);
     r.aboard = GAME.prologue.aboard && GAME.prologue.phase === 'go';
+    // a star on the way in (a cop run down, say): she paged about it, and L
+    // brought her menu up, before she had ever said hello. Not now.
+    var lolaN = function () { return E.log.pages.filter(function (p) { return /^LOLA:/.test(p); }).length; }, l0 = lolaN();
+    GAME.test.setWanted(1); E.ff(2);
+    GAME.onKeyDown('KeyL'); E.ff(0.3);
+    r.noLola = { pages: lolaN() - l0, menu: !!GAME.lolaOpen, tipSaved: !!(GAME.prefs.lolaSeen && GAME.prefs.lolaSeen.star), phase: GAME.prologue.phase };
+    if (GAME.lolaOpen) GAME.lola.close();
+    GAME.police.clearWanted(); E.ff(0.5);
     // the drive: the long way he asks for, along the roads, a hop at a time —
     // the harbour, downtown, the north end of the strip, then the club
     var door = GAME.prologue.door(), legs = GAME.prologue.stops().concat([door]);
@@ -379,6 +393,10 @@ var HEIST = async function () {
     r.met.pages = E.log.pages.filter(function (p) { return /^LOLA:/.test(p); }).slice(lola0);
     r.met.after = GAME.guide.step;
     r.met.arrow = !!GAME.guide.car && GAME.guide.car.type === 'sports';
+    // and from her hello on, she is a button away
+    GAME.onKeyDown('KeyL'); E.ff(0.2);
+    r.met.menu = !!GAME.lolaOpen;
+    if (GAME.lolaOpen) GAME.lola.close();
     // into his car, and she routes you to the ring
     if (GAME.guide.car) { GAME.test.enterNearestCar(GAME.guide.car); E.ff(1.5); }
     r.met.ring = GAME.guide.step;
@@ -386,15 +404,18 @@ var HEIST = async function () {
   });
   check('new game: the story starts at the flight in, with $40', a.title.next === 'arrival' && a.title.cash === 40, JSON.stringify(a.title));
   check('new game: black from the click, and the first frame is the plane — no moment on the strip first', a.cold.black && !a.cold.open && a.cold.shot, JSON.stringify(a.cold));
-  check('new game: the title opens on the plane — Teo talking, a scene of three shots', a.flying && a.firstLine === 'teo' && a.shots === 3, JSON.stringify(a));
+  check('new game: the title opens on the plane — a few quiet seconds, then Teo\'s hello, a scene of three shots',
+    !a.quiet.text && a.flying && a.firstLine === 'teo' && /^Hey there!/.test(a.hello) && a.shots === 3, JSON.stringify(a));
   check('new game: down at the airport by his pink car, and no rings out yet', a.landed.phase === 'getin' && a.landed.car && a.landed.near && a.landed.rings === 0, JSON.stringify(a.landed));
+  check('new game: a star on the drive in brings no page from Lola, and L no menu — you have not met her yet',
+    a.noLola && a.noLola.pages === 0 && !a.noLola.menu && !a.noLola.tipSaved && a.noLola.phase === 'go', JSON.stringify(a.noLola));
   check('new game: Teo gets in, and has you take the long way — the harbour, downtown, the strip — talking it through',
     a.aboard && a.drove > 1500 && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Centro Alto/.test(p); }) &&
     a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify({ drove: a.drove, teo: a.teo }));
   check('new game: at the Neon Tide the Señora — then on your feet by his car, and ten seconds on Lola pages: hello, then BEACH RUN, no question asked',
     a.meeting && a.met.next === 'courier2' && !a.met.offer && !a.met.guide && a.met.onFoot && a.met.calling > 8 &&
     a.met.pages.length >= 2 && /Hi, Danny/.test(a.met.pages[0]) && /BEACH RUN/.test(a.met.pages[1]) &&
-    a.met.after === 'ride' && a.met.arrow && a.met.ring === 'ring', JSON.stringify(a.met));
+    a.met.after === 'ride' && a.met.arrow && a.met.menu && a.met.ring === 'ring', JSON.stringify(a.met));
   console.log('  info  the flight in, unhurried: ' + a.flightSecs + ' s');
 
   // --- Lola's first day: shown around ---

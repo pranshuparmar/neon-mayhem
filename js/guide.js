@@ -267,6 +267,7 @@ GAME.guide = (function () {
     callT = -1;
     var pr = prefs();
     pr.guide = 'offered';
+    if (GAME.lola && GAME.lola.meet) GAME.lola.meet();   // (and from here on, there is a Lola)
     save();
     if (GAME.track) GAME.track('guide-offered');
     var me = GAME.cast ? GAME.cast.first('you') : 'Danny';
@@ -365,6 +366,10 @@ GAME.guide = (function () {
 
   // ---------- every tick ----------
   function update(dt) {
+    // (a save kept in the seconds between the Señora and Lola's hello: she
+    // has still to say it, and nothing of hers works until she has — lola.js)
+    if (callT < 0 && !step && story() && !prefs().guide && GAME.started && !GAME.sceneOpen &&
+        GAME.story.next() === COURIER && fresh()) firstJob({ delay: 4 });
     // the first job's page, waiting its few seconds (not over anything else)
     if (callT >= 0) {
       if (GAME.player.state === 'alive' && !GAME.sceneOpen && !(GAME.missions && GAME.missions.active)) {

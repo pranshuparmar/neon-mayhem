@@ -3119,6 +3119,7 @@ GAME.missions = (function () {
     GAME.save();
     // a brand new save: she offers to show you around instead (guide.js)
     if (GAME.guide && GAME.guide.offer()) return;
+    if (GAME.lola && GAME.lola.meet) GAME.lola.meet();   // (this is her hello)
     lola('Lola here — I run the Señora\'s phones. You need work, she has work: the rings on your map are hers. ' +
       (GAME.story && GAME.story.enabled ? 'The gold one is what she wants next.' : 'Start with a race, and win it.'), 9);
   }

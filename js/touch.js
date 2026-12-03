@@ -396,7 +396,7 @@ GAME.touch = (function () {
   // Lola's button sits in the top row while her tips are on; fullscreen keeps
   // the last slot of the row either way, so it steps along when she is there
   function stepLola() {
-    var on = !!(GAME.lola && GAME.lola.tips);
+    var on = !!(GAME.lola && GAME.lola.tips && (!GAME.lola.known || GAME.lola.known()));
     if (on === lolaShown) return;
     lolaShown = on;
     show(btns.lola, on);

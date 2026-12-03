@@ -15858,6 +15858,30 @@ function withTimeout(p, ms) {
       fly.startX = Math.round(GAME.prologue.cruise(0).x);
       var fs = GAME.prologue.script('flight'), fl1 = fs.shots[1];
       fly.shot = { cold: !!fs.cold, out0: !!fs.shots[0].fadeOut, delay: fl1.delay, minT: fl1.minT, app: Lp.app, out1: !!fl1.fadeOut };
+      // Then it flew straight over the middle of town, past the downtown
+      // towers, and came straight in on the runway's line, no turn to say
+      // it was coming here. It keeps off the coast now, the town off the
+      // right wing, on past the airport; and the landing shot opens on a
+      // leg north off the sea west of it and a banked turn right onto the
+      // runway's line, seen from off the outside wing. And nobody spoke the
+      // moment the picture came up: three seconds of the plane first, and
+      // Teo opens with a hello.
+      fly.overTown = [];
+      for (var ot = 0; ot <= 60; ot += 0.5) {
+        var oc = GAME.prologue.cruise(ot);
+        if (oc.x > -500 && oc.x < 400 && oc.z < 500) fly.overTown.push([ot, Math.round(oc.x), Math.round(oc.z)]);
+      }
+      var tn = { bank: 0, overSea: true }, l0 = GAME.prologue.landing(0), lv = GAME.prologue.landing(Lp.level);
+      for (var tt = 0; tt < Lp.level; tt += 0.1) {
+        var tl = GAME.prologue.landing(tt);
+        tn.bank = Math.max(tn.bank, tl.roll);
+        if (tl.x > A.fx0) tn.overSea = false;
+      }
+      tn.from = +l0.h.toFixed(2); tn.to = +lv.h.toFixed(2); tn.lined = Math.abs(lv.z - A.cz) < 1;
+      var tv = fl1.view(Lp.level / 2), tp = GAME.prologue.landing(Lp.level / 2);
+      tn.camNear = Math.round(Math.hypot(tv.pos.x - tp.x, tv.pos.y - tp.y, tv.pos.z - tp.z));
+      fly.turn = tn;
+      fly.lead = fs.shots[0].delay; fly.hello = fs.shots[0].lines[0][1];
       r.fly = fly;
       // Teo said "Teo." and you never said a word about who you were: the
       // whole town was built around a man with no name. On the plane you
@@ -15956,9 +15980,9 @@ function withTimeout(p, ms) {
       // my own way" is gone), walking off is not leaving it, and shifts and
       // favours wait until it is done.
       var guide0 = GAME.prefs.guide;
-      delete GAME.prefs.guide;
+      delete GAME.prefs.guide; delete GAME.prefs.lolaMet;
       var said3 = [], pg3 = GAME.hud.pager;
-      GAME.hud.pager = function (f, t) { said3.push(f + ': ' + t); return pg3.apply(GAME.hud, arguments); };
+      GAME.hud.pager = function (f, t) { var up = pg3.apply(GAME.hud, arguments); if (up !== false) said3.push(f + ': ' + t); return up; };
       var lola3 = function () { return said3.filter(function (t) { return /^LOLA/.test(t); }); };
       var car4 = GAME.prologue.car;
       if (car4) { GAME.test.enterNearestCar(car4); ff(3); }
@@ -15968,7 +15992,20 @@ function withTimeout(p, ms) {
       ff(2);
       r.handoff = { next: Sy.next(), onFoot: !P.inCar, kerb: !!car4 && !car4.dead && GAME.world.cars.indexOf(car4) >= 0,
         calling: +GAME.guide.calling.toFixed(1), early: lola3().length };
+      // Busted on the way in from the airport, and Lola paged about it — and
+      // L had her menu up — before she had said who she was. There is no
+      // Lola until her hello: no page, no tip (kept for later), no L, no
+      // ASK LOLA or TIPS on the pause screen.
+      var seen0 = GAME.prefs.lolaSeen = GAME.prefs.lolaSeen || {}, star0 = seen0.star;
+      delete seen0.star;
+      var pause = function () { GAME.togglePause(); var b = { ask: document.getElementById('pause-lola').style.display !== 'none', tips: document.getElementById('pause-tips').style.display !== 'none' }; GAME.togglePause(); return b; };
+      r.gate = { known: GAME.lola.known(), open: GAME.lola.open(), tip: GAME.lola.first('star'), page: GAME.hud.pager('LOLA', 'Before hello.'), pause: pause() };
+      if (GAME.lolaOpen) GAME.lola.close();
+      r.gate.kept = !seen0.star;
+      if (star0) seen0.star = star0;
       ff(9);
+      r.gate.after = { known: GAME.lola.known(), met: !!GAME.prefs.lolaMet, pause: pause(), open: GAME.lola.open() };
+      if (GAME.lolaOpen) GAME.lola.close();
       r.handoff.pages = lola3().map(function (t) { return t.slice(0, 50); });
       r.handoff.hi = /Hi, \S+ — welcome/.test(lola3()[0] || '') && /I'm Lola/.test(lola3()[0] || '');
       r.handoff.job = /BEACH RUN/.test(lola3()[1] || '') && /Teo's car/.test(lola3()[1] || '');
@@ -16075,6 +16112,11 @@ function withTimeout(p, ms) {
     st.names && /\S+ \S+/.test(st.names.full) && st.names.label !== 'YOU' && st.names.teo && st.names.you && st.names.back && st.names.vouch && st.names.her, JSON.stringify(st.names));
   check('story: the plane in comes low from the east over Isla Verde, clear of every roof and hill',
     st.fly && st.fly.isla && st.fly.maxY < 90 && st.fly.minClear > 15 && st.fly.startX > 1470, JSON.stringify(st.fly));
+  check('story: and then along the coast, not over the town; three seconds of it before a word, and Teo opens with a hello',
+    st.fly && st.fly.overTown.length === 0 && st.fly.lead >= 4.5 && /^Hey there!/.test(st.fly.hello), JSON.stringify(st.fly && { over: st.fly.overTown, lead: st.fly.lead, hello: st.fly.hello }));
+  check('story: the landing opens with the turn in — north off the sea, banked right onto the runway\'s line, seen from off the wing',
+    st.fly && Math.abs(st.fly.turn.from - Math.PI) < 0.05 && Math.abs(st.fly.turn.to - Math.PI / 2) < 0.05 && st.fly.turn.bank > 0.3 &&
+    st.fly.turn.overSea && st.fly.turn.lined && st.fly.turn.camNear < 40, JSON.stringify(st.fly && st.fly.turn));
   check('story: the landing is seen — the line after touchdown, held till it slows, dips to black either side, and the scene opens cold',
     st.fly && st.fly.shot.cold && st.fly.shot.out0 && st.fly.shot.out1 && st.fly.shot.delay > st.fly.shot.app && st.fly.shot.minT > st.fly.shot.app + 4, JSON.stringify(st.fly && st.fly.shot));
   check('story: the plane in crosses the airport fence high, and lands a hundred metres down the runway',
@@ -16096,6 +16138,9 @@ function withTimeout(p, ms) {
     st.rules && st.rules.wreck.phase === 'again' && st.rules.wreck.msg && st.rules.wreck.state === 'alive' && st.rules.wreck.back &&
     st.rules.left.phase === 'again' && st.rules.left.msg && st.rules.left.back && st.rules.other.phase === 'again' && st.rules.other.msg && st.rules.other.back && !st.rules.cab,
     JSON.stringify(st.rules));
+  check('story: no Lola before her hello — no page, no tip, no L, no ASK LOLA or TIPS; all of it from her first page on',
+    st.gate && !st.gate.known && !st.gate.open && !st.gate.tip && st.gate.page === false && !st.gate.pause.ask && !st.gate.pause.tips && st.gate.kept &&
+    st.gate.after.known && st.gate.after.met && st.gate.after.pause.ask && st.gate.after.pause.tips && st.gate.after.open, JSON.stringify(st.gate));
   check('story: after the Señora you are on foot by his car, and Lola pages ten seconds on — hello first, then BEACH RUN, the arrow over his car',
     st.handoff && st.handoff.next === 'courier2' && st.handoff.onFoot && st.handoff.kerb && st.handoff.calling > 5 && st.handoff.early === 0 &&
     st.handoff.hi && st.handoff.job && st.handoff.step === 'ride' && st.handoff.arrow, JSON.stringify(st.handoff));
