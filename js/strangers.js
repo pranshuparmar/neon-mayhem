@@ -35,7 +35,7 @@ GAME.strangers = (function () {
   function avail(d) {
     // AFTER HOURS: out when it is what the story is waiting on, and only then
     if (d.story) return !!(GAME.story && GAME.story.enabled && GAME.story.next() === d.story);
-    if (GAME.story && GAME.story.enabled && !GAME.story.passed('courier2')) return false;
+    if (GAME.firstDay()) return false;
     return !d.isla || !!(GAME.isla && GAME.isla.isOpen());
   }
   function reachable() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (counted(DEFS[i]) && avail(DEFS[i])) n++; return n; }

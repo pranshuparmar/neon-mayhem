@@ -63,7 +63,7 @@ GAME.lola = (function () {
   function known() {
     var pr = prefs(), S = GAME.story;
     if (pr.lolaMet || !S || !S.enabled) return true;
-    return !!pr.guide || S.step > 1;
+    return !!pr.guide || S.step > 1 || S.legacy;
   }
   function meet() {
     if (prefs().lolaMet) return;
@@ -387,7 +387,13 @@ GAME.lola = (function () {
   function noticed(what) { if (known()) { prefs().lolaLook = what; if (GAME.save) GAME.save(); } }
   // Back on your feet from a hospital or a cell, once Rico has a price on
   // you and before it is over: past the first time's tip, a word that is not
-  // a tip — no more than once a day on the town clock
+  // a tip — no more than once a day on the town clock. (That clock, like
+  // GAME.time, starts over with every load: the day she last worried is
+  // this load's, so a reload neither hushes her nor doubles her up on a
+  // day number from the time before.)
+  // (the load's own mark is the hour it started, not a roll: a roll here,
+  // before the town is laid out, would hand the town a different hand of dice)
+  var LOAD = Date.now().toString(36);
   var WORRY = {
     wasted: ['Hospital. Again. I had to hear it on the police band.', 'They said you walked out of there on your own. Don\'t make me hear that again.',
       'You scared me. Don\'t do that.', 'I called every hospital on the island before they told me which. Be careful. For me.'],
@@ -397,10 +403,10 @@ GAME.lola = (function () {
     var S = GAME.story, pr = prefs(), list = WORRY[kind];
     if (!list || !known() || !S || !S.enabled || !S.passed('tide') || S.passed('hit2')) return false;
     if (!seen()[kind]) return false;   // (the first time is the tip)
-    var day = Math.floor((GAME.time || 0) / (GAME.DAY_SECONDS || 720));
-    if (pr.lolaWorry && pr.lolaWorry.day === day) return false;
-    var n = pr.lolaWorry ? pr.lolaWorry.n + 1 : 0;
-    pr.lolaWorry = { day: day, n: n };
+    var lw = pr.lolaWorry, now = GAME.time || 0;
+    if (lw && lw.load === LOAD && now - lw.at < (GAME.DAY_SECONDS || 720)) return false;
+    var n = lw && typeof lw.n === 'number' ? lw.n + 1 : 0;
+    pr.lolaWorry = { n: n, at: now, load: LOAD };
     if (GAME.hud && GAME.hud.pager) GAME.hud.pager('LOLA', list[n % list.length], 6);
     if (GAME.save) GAME.save();
     return true;

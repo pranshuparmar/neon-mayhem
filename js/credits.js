@@ -198,7 +198,9 @@ GAME.credits = (function () {
     if (!cur) return false;
     if (code === 'Space' || code === 'Enter' || code === 'NumpadEnter') return faster();
     if (code === 'Escape' || code === 'Backspace' || code === 'KeyX') return skip();
-    return true;
+    // (anything else is not theirs: the sound and the screen's own switches
+    // go on through, as they do over a scene — main.js)
+    return false;
   }
 
   return {

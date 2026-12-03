@@ -15903,13 +15903,24 @@ function withTimeout(p, ms) {
       return log;   // (the cuts between parts go by on the pager: the scenes are off)
     }
     window.__storyPlay = play;
+    // A brand new save: no bests, no story, and nothing else to show for
+    // time in town while the story reads it (jumps, homes, favours from the
+    // groups before count as an old save: story.js playedBefore). What the
+    // earlier groups left is put back once the story has made up its mind.
+    function newSave() {
+      var held = {}, PK = ['stunts', 'strangers', 'safehouses', 'garage', 'tapes', 'business'];
+      GAME.bests = {}; delete GAME.prefs.story; delete GAME.prefs.storyIntro;
+      PK.forEach(function (k) { held[k] = GAME.prefs[k]; delete GAME.prefs[k]; });
+      Sy.next();
+      PK.forEach(function (k) { if (held[k] !== undefined) GAME.prefs[k] = held[k]; });
+    }
     try {
       if (P.inCar) GAME.exitCar();
       GAME.police.clearWanted();
       GAME.prefs.guide = 'done';
       Sy.enabled = true;
       // --- a brand new story starts on the plane in, beside Teo
-      GAME.bests = {}; delete GAME.prefs.story; delete GAME.prefs.storyIntro; delete GAME.prefs.heist;
+      newSave(); delete GAME.prefs.heist;
       I.syncUnlock();
       r.fresh = { next: Sy.next(), legacy: Sy.legacy, shut: !I.isOpen() };
       ff(1);
@@ -16034,7 +16045,7 @@ function withTimeout(p, ms) {
       GAME.hud.pager = function (f, t) { said2.push(f + ': ' + t); return pg2.apply(GAME.hud, arguments); };
       var again = function () { ff(4); return GAME.prologue.phase === 'getin' && !!GAME.prologue.car && !GAME.prologue.car.dead; };
       var failed = function (re) { return (window.__msgs || []).slice(-8).some(function (m) { return /LAST SEAT FAILED/.test(m) && re.test(m); }); };
-      delete GAME.prefs.story; delete GAME.prefs.storyIntro; GAME.bests = {}; ff(1);
+      newSave(); ff(1);
       var car2 = GAME.prologue.car;
       if (car2) { GAME.test.enterNearestCar(car2); ff(3); }
       r.rules = { aboard: GAME.prologue.aboard };
@@ -16469,7 +16480,10 @@ function withTimeout(p, ms) {
       }
       // --- and then the credits
       r.cr = { active: GAME.credits.active, frozen: GAME.sceneOpen, hud: document.body.classList.contains('credits-on'), complete: Sy.complete,
-        text: GAME.credits.text(), links: GAME.credits.links(), fast: GAME.credits.key('Space'), swallow: GAME.credits.key('KeyW') };
+        text: GAME.credits.text(), links: GAME.credits.links(), fast: GAME.credits.key('Space'),
+        // (a game key goes nowhere — no map over the credits — but M still mutes, as over a scene)
+        swallow: (GAME.onKeyDown('KeyP'), !GAME.mapOpen && GAME.credits.active),
+        mute: (function () { var m0 = GAME.audio.muted; GAME.onKeyDown('KeyM'); var m1 = GAME.audio.muted; GAME.onKeyDown('KeyM'); return m1 !== m0 && GAME.audio.muted === m0 && GAME.credits.active; })() };
       ff(5);
       r.cr.p = GAME.credits.progress;
       GAME.credits.skip(); ff(3.5);
@@ -16547,7 +16561,7 @@ function withTimeout(p, ms) {
     arc.fin.hands.hands && arc.fin.hands.side && arc.fin.hands.props && arc.fin.held, JSON.stringify(arc.fin));
   check('lola arc: then the credits — the world held, the HUD away, the story complete, the cast, who made it, what with, and the links',
     arc.cr && arc.cr.active && arc.cr.frozen && arc.cr.hud && arc.cr.complete && /THE END/.test(arc.cr.text) && /Congratulations, and thank you for playing/.test(arc.cr.text) &&
-    /Pranshu Parmar/.test(arc.cr.text) && /BUILT WITHthree\.js and Claude/.test(arc.cr.text) && /THANK YOU FOR PLAYING/.test(arc.cr.text) && arc.cr.fast && arc.cr.swallow && arc.cr.p > 0 &&
+    /Pranshu Parmar/.test(arc.cr.text) && /BUILT WITHthree\.js and Claude/.test(arc.cr.text) && /THANK YOU FOR PLAYING/.test(arc.cr.text) && arc.cr.fast && arc.cr.swallow && arc.cr.mute && arc.cr.p > 0 &&
     arc.cr.links.join() === 'https://github.com/pranshuparmar,mailto:pranshu.parmar@gmail.com,https://github.com/pranshuparmar/neon-mayhem,https://pranshuparmar.github.io/neon-mayhem/',
     JSON.stringify(arc.cr && { active: arc.cr.active, frozen: arc.cr.frozen, hud: arc.cr.hud, complete: arc.cr.complete, links: arc.cr.links, p: arc.cr.p }));
   check('lola arc: after them the town is yours — the world back, the clock running, Lola\'s last page and LEFTOVERS with it, her hello, and no more Lola on the kerb',
@@ -16750,6 +16764,144 @@ function withTimeout(p, ms) {
     JSON.stringify(side));
   check('map: a screen with the height keeps the legend and the buttons under the map',
     inside(tall.close, tall) && tall.legend.t >= tall.map.b && tall.close.t >= tall.legend.b && tall.overflow <= 0, JSON.stringify(tall));
+
+  // ---------- 59: what the last read of the code turned up ----------
+  // An old save was walked into the story by its mission bests alone: one
+  // that had opened the bridges by clearing every stunt jump, with no best on
+  // file, came back to the plane with the bridges shut; and one that had done
+  // all sorts but never the beach bars was held on a first day — homes,
+  // shops, cheats and all shut. Teo's leg clock, and the clock to BEACH RUN,
+  // ran on while the game said to lose the law first. Lola's "once a day"
+  // was a day number off a clock that starts over with every load. M did
+  // nothing over the credits, and Teo's car came back to the kerb pointing
+  // the way it was last driven.
+  var rv = await page.evaluate(function () {
+    var Sy = GAME.story, I = GAME.isla, P = GAME.player, L = GAME.lola, r = {};
+    function ff(t) { GAME.test.fastForward(t); }
+    var KEYS = ['story', 'storyIntro', 'stunts', 'strangers', 'safehouses', 'garage', 'tapes', 'business', 'guide', 'lolaMet', 'lolaWorry', 'lolaSeen', 'heist'];
+    var keep = {}, bests0 = JSON.stringify(GAME.bests || {}), en0 = Sy.enabled, sc0 = GAME.scenes.enabled;
+    KEYS.forEach(function (k) { keep[k] = GAME.prefs[k] === undefined ? undefined : JSON.stringify(GAME.prefs[k]); });
+    function blank() {
+      GAME.bests = {};
+      KEYS.forEach(function (k) { delete GAME.prefs[k]; });
+    }
+    var spawned = [];
+    try {
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      Sy.enabled = true; GAME.scenes.enabled = false;
+      // --- the saves
+      blank();
+      var fresh = Sy.testMigrate();
+      r.fresh = { step: fresh.step, legacy: !!fresh.legacy, bridges: !!fresh.bridges };
+      blank(); GAME.prefs.stunts = { found: { j1: true, j2: true }, rewarded: true };
+      var jumps = Sy.testMigrate();
+      GAME.prefs.story = jumps; I.syncUnlock();
+      var home = GAME.shops.locations().filter(function (l) { return l.kind === 'safehouse'; })[0];
+      r.jumps = { next: Sy.next(), legacy: !!jumps.legacy, open: I.isOpen(), plane: !!GAME.prologue.pending, firstDay: GAME.firstDay(),
+        home: !!home && !GAME.shops.hidden(home), known: L.known() };
+      blank(); GAME.prefs.safehouses = ['beach'];
+      r.home = { legacy: !!Sy.testMigrate().legacy };
+      blank(); GAME.bests = { race0: 1, rampage0: 1, courier1: 1, hit0: 1 };
+      var vet = Sy.testMigrate();
+      GAME.prefs.story = vet; I.syncUnlock();
+      r.vet = { next: Sy.next(), legacy: !!vet.legacy, firstDay: GAME.firstDay(), home: !!home && !GAME.shops.hidden(home), known: L.known() };
+      // (and a new save is still a first day, all shut)
+      blank(); GAME.prefs.story = Sy.testMigrate(); Sy.step = 'courier2';
+      r.vet.newOne = GAME.firstDay() && !!home && GAME.shops.hidden(home);
+
+      // --- Teo's leg clock waits on the law
+      blank(); GAME.prefs.guide = 'done'; GAME.prefs.story = Sy.testMigrate(); I.syncUnlock();
+      ff(1);
+      var car = GAME.prologue.car;
+      if (car) { GAME.test.enterNearestCar(car); ff(3); }
+      r.leg = { phase: GAME.prologue.phase, aboard: GAME.prologue.aboard };
+      ff(4);
+      var l1 = GAME.prologue.legTime;
+      for (var i = 0; i < 6; i++) { GAME.police.setWanted(1); ff(1); }
+      var l2 = GAME.prologue.legTime;
+      GAME.police.clearWanted(); ff(0.5);
+      var l3 = GAME.prologue.legTime;
+      r.leg.t = [+l1.toFixed(1), +l2.toFixed(1), +l3.toFixed(1)];
+      r.leg.held = Math.abs(l2 - l1) < 0.3 && GAME.prologue.phase === 'go';
+      r.leg.fresh = l3 > l2 + 2;
+      if (P.inCar) GAME.exitCar();
+      GAME.prologue.reset();
+
+      // --- and the clock to BEACH RUN; and Teo's car back at the kerb the right way round
+      // (the offer before a frame goes by: on a tick of its own the guide pages
+      // BEACH RUN without a car — guide.js update — and so does the game's
+      // first page without storyIntro, after the story is read — missions.js)
+      blank(); GAME.prefs.story = Sy.testMigrate(); Sy.step = 'courier2'; GAME.prefs.lolaMet = true; GAME.prefs.storyIntro = true;
+      var kc = GAME.test.spawnCar('sports', 6, 0); spawned.push(kc);
+      var h0 = 0.7; kc.heading = h0; kc.mesh.rotation.y = h0;
+      r.reach = { offered: GAME.guide.offer({ car: kc, delay: 0 }) };
+      ff(1);
+      var c1 = GAME.guide.reachTime;
+      ff(4);
+      var c2 = GAME.guide.reachTime;
+      for (var k = 0; k < 6; k++) { GAME.police.setWanted(1); ff(1); }
+      var c3 = GAME.guide.reachTime;
+      GAME.police.clearWanted(); ff(0.5);
+      var c4 = GAME.guide.reachTime;
+      r.reach.t = [+c1.toFixed(1), +c2.toFixed(1), +c3.toFixed(1), +c4.toFixed(1)];
+      r.reach.ran = c2 < c1 - 3;
+      r.reach.held = Math.abs(c3 - c2) < 0.3 && GAME.guide.step && !GAME.guide.goingBack;
+      r.reach.fresh = c4 > c3 + 2;
+      // (driven off another way: the heading and the mesh with it, as a drive leaves them)
+      kc.heading = h0 + 1.5; kc.mesh.rotation.y = h0 + 1.5; ff(0.3);
+      r.reach.turned = Math.abs(kc.heading - (h0 + 1.5)) < 0.05;
+      r.reach.abandon = GAME.guide.abandon(); ff(2.5);
+      var back = GAME.guide.car;
+      var dh = back ? Math.atan2(Math.sin(back.heading - h0), Math.cos(back.heading - h0)) : 9;
+      r.reach.kerb = { same: back === kc, dh: +dh.toFixed(3), mesh: back ? +Math.abs(back.mesh.rotation.y - back.heading).toFixed(3) : 9 };
+      GAME.guide.skip();
+
+      // --- Lola's worry: once a day on this load's clock, whatever a save from another load says
+      blank(); GAME.prefs.guide = 'done'; GAME.prefs.lolaMet = true; GAME.prefs.story = Sy.testMigrate(); Sy.step = 'hit0';
+      GAME.prefs.lolaSeen = { wasted: true };
+      GAME.prefs.lolaWorry = { day: Math.floor((GAME.time || 0) / (GAME.DAY_SECONDS || 720)), n: 0 };   // (as an older build kept it)
+      r.worry = { oldFormat: L.worry('wasted') };
+      r.worry.again = L.worry('wasted');
+      GAME.prefs.lolaWorry.load = 'another-load';
+      r.worry.otherLoad = L.worry('wasted');
+      GAME.prefs.lolaWorry.at -= (GAME.DAY_SECONDS || 720) + 1;
+      r.worry.nextDay = L.worry('wasted');
+      r.worry.n = GAME.prefs.lolaWorry.n;
+      // --- the credits keep only their own keys
+      r.creditsKey = { m: GAME.credits.key('KeyM'), t: GAME.credits.key('KeyT') };
+    } catch (e) { r.err = String(e && e.stack || e); }
+    if (P.inCar) GAME.exitCar();
+    GAME.police.clearWanted();
+    if (GAME.guide.step) GAME.guide.skip();
+    GAME.prologue.reset();
+    spawned.forEach(function (c) { if (c && !c.gone) GAME.vehicles.removeCar(c); });
+    GAME.bests = JSON.parse(bests0);
+    KEYS.forEach(function (k) { if (keep[k] === undefined) delete GAME.prefs[k]; else GAME.prefs[k] = JSON.parse(keep[k]); });
+    Sy.enabled = en0; GAME.scenes.enabled = sc0;
+    I.syncUnlock();
+    return r;
+  });
+  check('old saves: no error walking them in', !rv.err, rv.err);
+  check('old saves: a new save is still a new save — the plane, nothing open',
+    rv.fresh && rv.fresh.step === 0 && !rv.fresh.legacy && !rv.fresh.bridges, JSON.stringify(rv.fresh));
+  check('old saves: every stunt jump and no mission best — bridges still open, no plane, no first day, its home and Lola still there',
+    rv.jumps && rv.jumps.legacy && rv.jumps.open && !rv.jumps.plane && rv.jumps.next === 'courier2' && !rv.jumps.firstDay && rv.jumps.home && rv.jumps.known,
+    JSON.stringify(rv.jumps));
+  check('old saves: a home bought and nothing else is somebody who has been in town', rv.home && rv.home.legacy, JSON.stringify(rv.home));
+  check('old saves: a veteran who never ran the beach bars has BEACH RUN next, and no first-day lockdown',
+    rv.vet && rv.vet.legacy && rv.vet.next === 'courier2' && !rv.vet.firstDay && rv.vet.home && rv.vet.known && rv.vet.newOne, JSON.stringify(rv.vet));
+  check('the flight in: Teo\'s leg clock waits while the law is on you, and starts afresh once you have lost them',
+    rv.leg && rv.leg.phase === 'go' && rv.leg.aboard && rv.leg.held && rv.leg.fresh, JSON.stringify(rv.leg));
+  check('BEACH RUN: the clock to the ring waits while the law is on you, and starts afresh after',
+    rv.reach && rv.reach.offered && rv.reach.ran && rv.reach.held && rv.reach.fresh, JSON.stringify(rv.reach));
+  check('BEACH RUN: started over, Teo\'s car is back at the kerb the way it was parked, not the way it was last driven',
+    rv.reach && rv.reach.turned && rv.reach.abandon && rv.reach.kerb && rv.reach.kerb.same && Math.abs(rv.reach.kerb.dh) < 0.05 && rv.reach.kerb.mesh < 0.05,
+    JSON.stringify(rv.reach && rv.reach.kerb));
+  check('Lola\'s worry: once a day on this load\'s clock — a day number from another load neither hushes her nor doubles her up',
+    rv.worry && rv.worry.oldFormat && !rv.worry.again && rv.worry.otherLoad && rv.worry.nextDay && rv.worry.n === 3, JSON.stringify(rv.worry));
+  check('credits: M and T are not theirs (the sound and the screen switches go on through)',
+    rv.creditsKey && rv.creditsKey.m === false && rv.creditsKey.t === false, JSON.stringify(rv.creditsKey));
 
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the

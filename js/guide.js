@@ -63,7 +63,7 @@ GAME.guide = (function () {
     for (var k in (GAME.bests || {})) return false;
     // (in the story, a save is new until its first job: story.js — the flight
     // in and the Señora are only the start of the first day)
-    if (GAME.story && GAME.story.enabled && GAME.story.step > 1) return false;
+    if (GAME.story && GAME.story.enabled && (GAME.story.step > 1 || GAME.story.legacy)) return false;
     return true;
   }
   function landCar(c) { return !!c && !c.dead && !c.spec.heli && !c.spec.plane && !c.spec.boat; }
@@ -252,7 +252,7 @@ GAME.guide = (function () {
   // front of the Neon Tide: on your feet by Teo's car, her page, a fresh
   // clock.
   var REACH_PACE = 9, REACH_SLACK = 40, REACH_MIN = 60;
-  var reachT = -1, reachWarned = false, backT = -1, backFaded = false, kerb = null, xAsk = 0;
+  var reachT = -1, reachWarned = false, reachHeat = false, backT = -1, backFaded = false, kerb = null, xAsk = 0;
   // (down during the run itself: that is the run failed, and its retry —
   // not the way to the ring)
   var downOnRun = false;
@@ -278,7 +278,7 @@ GAME.guide = (function () {
   }
   function back(why) {
     if (backT >= 0) return;
-    backT = 1.4; backFaded = false; reachT = -1; xAsk = 0;
+    backT = 1.4; backFaded = false; reachT = -1; reachHeat = false; xAsk = 0;
     GAME.hud.missionTimer(null);
     hideArrow();
     GAME.hud.message('BEACH RUN — ' + why + ' Back to the Neon Tide.', 3.5);
@@ -305,7 +305,9 @@ GAME.guide = (function () {
     var c = usable(teoCar) && !teoCar.dead ? teoCar : null;
     if (!c) c = GAME.vehicles.spawnCar('sports', k.car.x, k.car.z, k.car.h, { ai: { mode: 'parked' }, color: 0xff6fb8 });
     c.pos.set(k.car.x, C.groundY(k.car.x, k.car.z), k.car.z);
-    c.mesh.rotation.y = k.car.h;
+    // (the heading as well as the mesh: the mesh is set from the heading
+    // every frame, and Teo's car came back pointing the way it was last driven)
+    c.heading = k.car.h; c.mesh.rotation.y = k.car.h;
     c.speed = 0; c.lat = 0; c.vx = 0; c.vz = 0; c.controls = { throttle: 0, steer: 0, handbrake: false };
     c.hp = c.spec.hp; c.stage = 0; c.fireFuse = 0;
     if (GAME.vehicles.mend) GAME.vehicles.mend(c);
@@ -477,7 +479,14 @@ GAME.guide = (function () {
     // the clock to the ring (the story's first job)
     if (reaching() && !a && !GAME.sceneOpen) {
       if (reachT < 0) startReach();
-      reachT -= dt;
+      // (stars on you, and the clock waits: the ring won't start a job with
+      // the heat on, and the clock ran out while she said to lose them.
+      // Clean again, a fresh clock from wherever you are)
+      if (GAME.police.wanted > 0) reachHeat = true;
+      else {
+        if (reachHeat) { reachHeat = false; startReach(); }
+        reachT -= dt;
+      }
       GAME.hud.missionTimer(Math.max(0, reachT), true);
       if (reachT < 15 && !reachWarned) { reachWarned = true; say('Clock\'s running. The bars open for lunch whether you\'re there or not.', 5); }
       if (reachT <= 0) { back('too slow getting there.'); return; }

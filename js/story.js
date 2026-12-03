@@ -104,18 +104,33 @@ GAME.story = (function () {
     var st = GAME.prefs && GAME.prefs.stunts;
     return n >= 4 || !!(st && st.rewarded) || !!(GAME.stunts && GAME.stunts.complete);
   }
+  // ...and the rest of what a save from before the chain can hold that is
+  // not a mission best: jumps found, tapes, favours done, a home, a car in
+  // the garage, a business. Somebody with any of that has been in town a
+  // while — not off the plane, and not on a first day with it all shut.
+  function some(o) {
+    if (!o) return false;
+    if (Array.isArray(o)) return o.length > 0;
+    for (var k in o) if (o[k]) return true;
+    return false;
+  }
+  function playedBefore(pr) {
+    var st = pr.stunts || {};
+    return some(st.found) || some(st.isla) || !!st.rewarded || some(pr.strangers) || some(pr.safehouses) ||
+      some(pr.garage) || some(pr.tapes && pr.tapes.got) || some(pr.business && pr.business.owned);
+  }
   function migrate() {
     var s = { step: 0, v: 2 }, pr = GAME.prefs || {};
-    if (anyBest() || pr.storyIntro || heistStep() > 0) {
+    if (anyBest() || pr.storyIntro || heistStep() > 0 || playedBefore(pr)) {
       s.legacy = true;
       // Rico already went down on his marina: all that is left is the
       // evening off with Lola (AFTER HOURS), and the credits
       if (bests().hit2 !== undefined) s.step = index('afterhours');
       else while (s.step < CHAIN.length && didBefore(CHAIN[s.step])) s.step++;
-      // and bridges that were open stay open: nobody is shut out of a place
-      // they have already been
-      if (oldBridges()) s.bridges = true;
     }
+    // and bridges that were open stay open, whatever else the save had done:
+    // nobody is shut out of a place they have already been
+    if (oldBridges()) s.bridges = true;
     return s;
   }
   function state() {
@@ -157,8 +172,10 @@ GAME.story = (function () {
   // happenings (streetlife.js), no strangers, no cheats, every door shut
   // (shops.js) and the respray, no side jobs, shifts, jumps, tapes, export
   // or toy race, nothing lying about to pick up, and no front pages. It all
-  // comes out the moment the first delivery is in.
-  function firstDay() { return enabled && !passed('courier2'); }
+  // comes out the moment the first delivery is in. (A save from before the
+  // chain has had its first day: its BEACH RUN may still be to run, but its
+  // homes, shops and the rest stay open.)
+  function firstDay() { return enabled && !passed('courier2') && !state().legacy; }
   // ...and what is said to anything tried meanwhile: Teo's ride, then
   // nothing in particular until Lola has said hello, then her first job
   function holdText() {

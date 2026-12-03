@@ -29,7 +29,7 @@ GAME.prologue = (function () {
   var phase = null;        // 'getin', 'go', 'meet', 'again' (failed), or null
   var car = null, teo = null, plane = null, ring = null, route = null, routeT = 0;
   var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, outT = 0, cued = false;
-  var leg = 0, drive = null, againT = 0, legT = -1, legWarned = false;
+  var leg = 0, drive = null, againT = 0, legT = -1, legWarned = false, heat = false;
   // the clock for a leg: the road there at a fair lick, and some to spare
   var LEG_PACE = 13, LEG_SLACK = 20, LEG_MIN = 35;
 
@@ -293,7 +293,7 @@ GAME.prologue = (function () {
   function begin(again) {
     var p = P(), C = GAME.city, ap = apron();
     if (p.inCar) GAME.exitCar();   // (out of his car before it goes)
-    legT = -1; GAME.hud.missionTimer(null);
+    legT = -1; heat = false; GAME.hud.missionTimer(null);
     if (car && !car.gone) GAME.vehicles.removeCar(car);
     if (teo && !teo.gone) GAME.peds.removePed(teo);
     car = null; teo = null;
@@ -432,7 +432,16 @@ GAME.prologue = (function () {
       }
       stepRoute(dt);
       if (legT < 0) startLeg();
-      legT -= dt;
+      // The law on you, and the clock waits: Teo won't be walked in to the
+      // Señora with them on your tail, and shaking a star took longer than a
+      // leg's slack, so the clock ran out at the door while the game said to
+      // lose them. Once they are gone, a fresh clock from wherever the chase
+      // took you.
+      if (GAME.police.wanted > 0) heat = true;
+      else {
+        if (heat) { heat = false; startLeg(); }
+        legT -= dt;
+      }
       GAME.hud.missionTimer(legT, true);
       if (legT < 12 && !legWarned) { legWarned = true; say('Clock\'s ticking, rookie. I said I wanted to see you drive.', 5); }
       if (legT <= 0) { fail('too slow. Teo wanted a driver, not a sightseer.'); return; }
