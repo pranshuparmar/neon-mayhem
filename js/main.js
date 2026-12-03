@@ -438,7 +438,9 @@
     // ride on: without this the mouse did nothing until an unexplained second
     // click into the canvas
     GAME.regainPointer();
-    // (a brand new story opens on the plane in: prologue.js says its own hello)
+    // (a brand new story opens on the plane in, from black, before a frame of
+    // the strip is drawn: prologue.js says its own hello)
+    if (GAME.prologue && GAME.prologue.pending && GAME.prologue.cue) GAME.prologue.cue();
     if (!(GAME.prologue && GAME.prologue.pending)) GAME.hud.message(home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
   };
 

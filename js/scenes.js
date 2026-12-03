@@ -21,7 +21,14 @@
 // tick it plays (the world being frozen, it moves what it moves itself) — a
 // camera of its own, `view(t)` → { pos, look, fov }, in place of the two-
 // shot, and `minT`: the seconds its last line stays up for, so what is
-// happening has time to happen (export.js: the crane loading a car).
+// happening has time to happen (export.js: the crane loading a car) — a
+// press cannot hurry it past that either, only ESC skips. `delay`: seconds
+// of the shot before its first line, the subtitle down, so what is on
+// screen is all there is to look at (the plane touching down). `fadeOut`:
+// the shot ends in a dip to black and the next comes up out of it, for a
+// cut that means time has gone by. And a script with `cold: true` opens on
+// its first shot straight away, without the bars coming in over the game
+// (prologue.js: a new game is on the plane from its first frame).
 GAME.scenes = (function () {
   var enabled = true;
   var cur = null;           // the scene playing
@@ -37,7 +44,7 @@ GAME.scenes = (function () {
     if (!script) return null;
     var s = Array.isArray(script) ? { id: script.id, shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: script }] } : script;
     var shots = (s.shots || []).filter(function (sh) { return sh.lines && sh.lines.length; });
-    return shots.length ? { id: s.id || '', shots: shots } : null;
+    return shots.length ? { id: s.id || '', shots: shots, cold: !!s.cold } : null;
   }
 
   // ---------- the places ----------
@@ -186,6 +193,14 @@ GAME.scenes = (function () {
     if (GAME.releasePointer) GAME.releasePointer();
     if (GAME.syncOverlayMusic) GAME.syncOverlayMusic();
     if (GAME.track) GAME.track('scene-' + (s.id || 'untitled'));
+    // (straight onto the first shot, the camera put there before the frame
+    // is drawn: nothing of the game shows first)
+    if (s.cold) {
+      cutTo(0);
+      var sh0 = s.shots[0];
+      if (sh0.act) sh0.act(0, 0);
+      shoot();
+    }
     return true;
   }
 
@@ -218,7 +233,21 @@ GAME.scenes = (function () {
       });
       if (c.on.some(function (o) { return o.id === 'you'; })) P().mesh.visible = false;
     }
+    // (a shot can hold its first line back while something happens in it)
+    c.wait = sh.delay || 0;
+    if (c.wait > 0) {
+      c.who = null; c.text = ''; c.typed = 0;
+      var sub = $('scene-sub');
+      if (sub) sub.classList.remove('on');
+      return;
+    }
     nextLine();
+  }
+  // the last line of a shot with something still happening in it stays up
+  // until it has happened
+  function holding() {
+    var c = cur, sh = c.s.shots[c.shot];
+    return !!(sh.minT && c.line === sh.lines.length - 1 && c.t - c.shotT0 < sh.minT);
   }
   function clearStage() {
     var c = cur;
@@ -232,7 +261,16 @@ GAME.scenes = (function () {
     var c = cur, sh = c.s.shots[c.shot];
     c.line++;
     if (c.line >= sh.lines.length) {
-      if (c.shot + 1 < c.s.shots.length) { cutTo(c.shot + 1); return; }
+      if (c.shot + 1 < c.s.shots.length) {
+        // a dip to black, and the next shot comes up out of it
+        if (sh.fadeOut) {
+          c.fadeT = sh.fadeOut; c.faded = true;
+          if (GAME.hud.fadeSet) GAME.hud.fadeSet(1, sh.fadeOut * 0.85);
+          return;
+        }
+        cutTo(c.shot + 1);
+        return;
+      }
       end(false);
       return;
     }
@@ -263,8 +301,10 @@ GAME.scenes = (function () {
   function advance() {
     var c = cur;
     if (!c || c.shot < 0) return false;
+    if (c.wait > 0 || c.fadeT > 0) return true;   // nothing said yet, or on the way out
     if (c.lineT < 0.15) return true;       // the press that brought this line on
     if (c.typed < c.text.length) { c.typed = c.text.length; c.after = readFor(c.text); showText(); return true; }
+    if (holding()) return true;            // (what is happening has not happened yet)
     nextLine();
     return true;
   }
@@ -277,6 +317,7 @@ GAME.scenes = (function () {
     cur = null;
     GAME.sceneOpen = false;
     GAME.cast.hush();
+    if (c.faded && GAME.hud.fadeSet) GAME.hud.fadeSet(0, 0.4);
     var cam = GAME.cameraObj;
     if (cam.fov !== c.fov) { cam.fov = c.fov; cam.updateProjectionMatrix(); }
     var sub = $('scene-sub');
@@ -300,6 +341,25 @@ GAME.scenes = (function () {
     c.lineT += dt;
     var shN = c.s.shots[c.shot];
     if (shN.act) shN.act(dt, c.t - c.shotT0);
+    // on the way out to black: the shot plays on under it, then the cut
+    if (c.fadeT > 0) {
+      c.fadeT -= dt;
+      pose(dt); shoot();
+      if (c.fadeT <= 0) {
+        c.fadeT = 0;
+        cutTo(c.shot + 1);
+        if (GAME.hud.fadeSet) GAME.hud.fadeSet(0, 0.6);
+        if (cur) shoot();
+      }
+      return;
+    }
+    // a shot holding its first line back
+    if (c.wait > 0) {
+      c.wait -= dt;
+      pose(dt); shoot();
+      if (c.wait <= 0) { c.wait = 0; nextLine(); }
+      return;
+    }
     var v = GAME.cast.voice(c.who) || { cps: 34 };
     // the typewriter, a letter at a time, catching its breath at stops
     if (c.typed < c.text.length) {
@@ -322,8 +382,7 @@ GAME.scenes = (function () {
       c.after -= dt;
       // (the last line of a shot that has something still happening in it
       // stays up until it has happened)
-      var held = shN.minT && c.line === shN.lines.length - 1 && c.t - c.shotT0 < shN.minT;
-      if (c.after <= 0 && !held) { nextLine(); if (!cur) return; }
+      if (c.after <= 0 && !holding()) { nextLine(); if (!cur) return; if (c.fadeT > 0) return; }
     }
     c.mouth -= dt;
     var face = $('scene-face');

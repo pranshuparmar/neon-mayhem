@@ -121,8 +121,9 @@ GAME.lola = (function () {
     if (S && S.enabled && !S.complete) {
       var nx = S.next();
       if (nx === 'arrival' && GAME.prologue) {
-        var dr = GAME.prologue.door();
-        return { say: 'Teo\'s waiting for you at the Neon Tide, ' + there(dr.x, dr.z) + '. Get yourself there — he\'s walking you in to meet the Señora.', acts: [mark(dr.x, dr.z, 'the Neon Tide')] };
+        // (the drive in with Teo: wherever he has you going next)
+        var tg = GAME.prologue.target(), dr = tg ? { x: tg[0], z: tg[1] } : GAME.prologue.door();
+        return { say: 'You\'re driving Teo the long way to the Neon Tide — he\'s walking you in to meet the Señora. Follow the line on your map, and keep him in the car.', acts: [mark(dr.x, dr.z, 'where Teo wants to go')] };
       }
       if (nx === 'heist') return { say: 'The Señora\'s big score: the Savings & Loan, and Rico\'s money in it. Pick THE BIG SCORE on my menu when you\'re ready.' };
       var sd = M && M.DEFS.filter(function (x) { return x.id === nx; })[0];

@@ -12,20 +12,23 @@
 // you over, remembers her own plane in '79, and hands you a pager: when it
 // goes off, it's Lola.
 //
-// Kill him before he is in the car and it is over, and it starts again at
-// the airport (he is somebody the story needs); wreck the car with him in it
-// and he gets out and takes a cab. Every leg of the way has a clock on it —
-// fair for somebody following the line on the map, no time to wander off
-// with him — and so does the way to the club when he has taken a cab: run
-// one out and that is no way to start either.
+// There is one way through it: in his car, with him in it, to the club.
+// Kill him, wreck his car, leave him standing at the airport or sitting in
+// it, get yourself killed or arrested, or run out a leg's clock (fair for
+// somebody following the line on the map, no time to wander off with him),
+// and it is over and starts again at the airport — no flight the second
+// time. There is no cab, and no walking away from it.
 //
 // It is the story's first step (story.js 'arrival'), and nothing else is on
-// offer while it runs. Walking away (X twice) leaves the club's gold ring on
-// the map: walk up to its door whenever you like and the meeting goes on.
+// offer while it runs. A new game opens on it cold: no frame of the town
+// before the first shot of the plane (main.js asks for it, cue()).
+//
+// Out front of the club afterwards you are on your feet, his car at the
+// kerb and yours for the night; Lola pages a few seconds later (guide.js).
 GAME.prologue = (function () {
-  var phase = null;        // 'getin', 'go', 'wait' (walked away), 'meet', 'again' (failed), or null
+  var phase = null;        // 'getin', 'go', 'meet', 'again' (failed), or null
   var car = null, teo = null, plane = null, ring = null, route = null, routeT = 0;
-  var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, abandonAsk = 0;
+  var aboard = false, waited = 0, introT = 0, said = {}, nagT = 0, outT = 0, cued = false;
   var leg = 0, drive = null, againT = 0, legT = -1, legWarned = false;
   // the clock for a leg: the road there at a fair lick, and some to spare
   var LEG_PACE = 13, LEG_SLACK = 20, LEG_MIN = 35;
@@ -92,38 +95,107 @@ GAME.prologue = (function () {
     plane.mesh.position.set(x, y, z);
     plane.mesh.rotation.set(pitch || 0, h, roll || 0);
   }
-  // around the island, out over the sea and back over the lights
-  var CRUISE = { r: 560, y: 150, w: 0.075, a0: Math.PI / 2 };
+  // In from the east, low: up off the sea beyond Isla Verde and across the
+  // south of it — Puerto Dorado's towers off the right wing, the bridges
+  // below and shut — over the channel and the strip, the city and Rico's
+  // harbour, out over the sea to the west and round onto finals. (It went
+  // round and round the airport at 150 metres, and Isla Verde was a smudge
+  // you found out about later.) A smooth line through these, (x, height, z),
+  // the plane at so many seconds along it at its speed.
+  var ROUTE = [
+    [1700, 72, 380], [1450, 70, 362], [1150, 68, 345], [900, 66, 332], [650, 62, 302],
+    [420, 60, 252], [200, 60, 212], [-50, 62, 172], [-320, 62, 142], [-620, 60, 126],
+    [-850, 58, 128], [-1010, 56, 200], [-1050, 54, 300], [-990, 50, 400], [-880, 46, 432], [-740, 43, 432]
+  ];
+  var CRUISE = { v: 45 };
+  var track = null;
+  function trackOf() {
+    if (track) return track;
+    var R = ROUTE, pts = [], s = 0;
+    function cr(a, b, c, d, t) { var t2 = t * t, t3 = t2 * t; return 0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3); }
+    for (var i = 0; i < R.length - 1; i++) {
+      var a = R[Math.max(0, i - 1)], b = R[i], c = R[i + 1], d = R[Math.min(R.length - 1, i + 2)];
+      for (var k = 0; k < 24; k++) {
+        var t = k / 24, q = { x: cr(a[0], b[0], c[0], d[0], t), y: cr(a[1], b[1], c[1], d[1], t), z: cr(a[2], b[2], c[2], d[2], t) };
+        if (pts.length) { var l = pts[pts.length - 1]; s += Math.hypot(q.x - l.x, q.z - l.z); }
+        q.s = s; pts.push(q);
+      }
+    }
+    var e = R[R.length - 1], l2 = pts[pts.length - 1];
+    s += Math.hypot(e[0] - l2.x, e[2] - l2.z);
+    pts.push({ x: e[0], y: e[1], z: e[2], s: s });
+    track = pts;
+    return pts;
+  }
+  function along(s) {
+    var T = trackOf(), n = T.length;
+    s = Math.max(0, Math.min(T[n - 1].s, s));
+    var lo = 0, hi = n - 1;
+    while (hi - lo > 1) { var mid = (lo + hi) >> 1; if (T[mid].s <= s) lo = mid; else hi = mid; }
+    var A = T[lo], B = T[hi], f = B.s > A.s ? (s - A.s) / (B.s - A.s) : 0;
+    return { x: A.x + (B.x - A.x) * f, y: A.y + (B.y - A.y) * f, z: A.z + (B.z - A.z) * f };
+  }
+  function headingAt(s) {
+    var T = trackOf(), L = T[T.length - 1].s;
+    s = Math.max(6, Math.min(L - 6, s));   // (off either end of the line, its end's heading)
+    var a = along(s - 6), b = along(s + 6);
+    return Math.atan2(b.x - a.x, b.z - a.z);
+  }
   function cruiseAt(t) {
-    var A = GAME.city.airport, a = CRUISE.a0 + CRUISE.w * t;
-    return { x: A.cx + Math.cos(a) * CRUISE.r, z: A.cz + Math.sin(a) * CRUISE.r, h: Math.atan2(-Math.sin(a), Math.cos(a)) };
+    var s = CRUISE.v * t, p = along(s), h = headingAt(s);
+    // banked into the turns, and the nose with the climb or the descent
+    var dh = headingAt(s + 25) - headingAt(s - 25);
+    while (dh > Math.PI) dh -= Math.PI * 2;
+    while (dh < -Math.PI) dh += Math.PI * 2;
+    var turn = dh / (50 / CRUISE.v), a = along(s - 10), b = along(s + 10);
+    return { x: p.x, y: p.y, z: p.z, h: h, roll: Math.max(-0.5, Math.min(0.5, turn * 3)), pitch: 0.02 - (b.y - a.y) / 20 };
   }
   // Finals from the west, down a glide slope that crosses the airport fence
-  // with height to spare (it came in on a curve that had it under the fence
-  // and through it), a flare, wheels down well along the runway, and the
-  // roll-out toward the terminal.
-  var LAND = { app: 10, roll: 5, slope: 0.1, run: 700, past: 110, rollout: 130, flare: 40 };
+  // with height to spare, a flare, wheels down a hundred metres along the
+  // runway — a puff of smoke off the tyres — and the roll-out, braking down
+  // to a taxi toward the terminal. (It came in at seventy metres a second
+  // and was gone in a cut before you had seen it touch.)
+  // (braked hard enough to be down to a taxi well short of the boost ramp
+  // at the runway's east end)
+  var LAND = { past: 110, run: 420, slope: 0.1, flare: 40, v: 44, taxi: 7, roll: 7 };
+  LAND.app = LAND.run / LAND.v;
   function landingAt(t) {
-    var A = GAME.city.airport, x1 = A.minX + LAND.past, x0 = x1 - LAND.run, x2 = x1 + LAND.rollout;
+    var A = GAME.city.airport, x1 = A.minX + LAND.past, x0 = x1 - LAND.run;
     if (t < LAND.app) {
-      var x = x0 + (x1 - x0) * (t / LAND.app), d = x1 - x;
-      var y = 1.2 + LAND.slope * d * Math.min(1, d / LAND.flare);
-      return { x: x, y: y, z: A.cz, pitch: -0.05 };
+      var x = x0 + LAND.v * t, d = x1 - x, fl = Math.min(1, d / LAND.flare);
+      var y = 1.2 + LAND.slope * d * fl;
+      // nose up a touch on the way down, and more in the flare
+      return { x: x, y: y, z: A.cz, pitch: -0.05 - 0.07 * (1 - fl), v: LAND.v };
     }
-    var r = Math.min(1, (t - LAND.app) / LAND.roll), e = 1 - (1 - r) * (1 - r);
-    return { x: x1 + (x2 - x1) * e, y: 1.2, z: A.cz, pitch: 0 };
+    var r = t - LAND.app, dec = (LAND.v - LAND.taxi) / LAND.roll, rx, v;
+    if (r < LAND.roll) { v = LAND.v - dec * r; rx = LAND.v * r - 0.5 * dec * r * r; }
+    else { v = LAND.taxi; rx = (LAND.v + LAND.taxi) / 2 * LAND.roll + LAND.taxi * (r - LAND.roll); }
+    // the mains first, and the nose down a second after
+    return { x: x1 + rx, y: 1.2, z: A.cz, pitch: -0.12 * Math.max(0, 1 - r / 1.2), v: v };
   }
   // the player's name, as he gives it and as they say it (cast.js)
   function me(full) { var C = GAME.cast; return C ? (full ? C.full('you') : C.first('you')) : (full ? 'Danny Byrne' : 'Danny'); }
+  // (you and Teo are still on the plane: nobody stands by his car yet)
+  function offStage() {
+    if (teo && !teo.gone) teo.mesh.visible = false;
+    P().mesh.visible = false;
+  }
   function flight() {
-    var A = GAME.city.airport, ap = apron();
-    return { id: 'last-seat', shots: [
-      { set: null,
-        act: function (dt, t) { var c = cruiseAt(t); putPlane(c.x, CRUISE.y, c.z, c.h, 0.02, -0.22); },
+    var A = GAME.city.airport, ap = apron(), touched = false, chirp = 0;
+    // (the camera on the grass between the runway and the fence, fifty
+    // metres on from where the wheels go down: it comes in at you, touches
+    // in front of you — the stunt ramp beside the touchdown off to one side,
+    // not stood behind the plane — and rolls past and away toward the
+    // terminal, the lens closing in to keep it big)
+    var CAM = { x: A.minX + LAND.past + 55, z: A.cz - 24 };
+    CAM.y = GAME.city.groundY(CAM.x, CAM.z) + 2.2;
+    return { id: 'last-seat', cold: true, shots: [
+      { set: null, fadeOut: 0.7,
+        act: function (dt, t) { offStage(); var c = cruiseAt(t); putPlane(c.x, c.y, c.z, c.h, c.pitch, c.roll); },
         view: function (t) {
           var c = cruiseAt(t), fx = Math.sin(c.h), fz = Math.cos(c.h), sx = Math.cos(c.h), sz = -Math.sin(c.h);
-          return { pos: { x: c.x - fx * 17 + sx * 7, y: CRUISE.y + 4.5, z: c.z - fz * 17 + sz * 7 },
-            look: { x: c.x + fx * 24, y: CRUISE.y - 9, z: c.z + fz * 24 }, fov: 50 };
+          return { pos: { x: c.x - fx * 19 + sx * 8, y: c.y + 5, z: c.z - fz * 19 + sz * 8 },
+            look: { x: c.x + fx * 30, y: c.y - 14, z: c.z + fz * 30 }, fov: 52 };
         },
         lines: [
           ['teo', 'First time in Costa Rosa?'],
@@ -139,14 +211,29 @@ GAME.prologue = (function () {
           ['teo', 'Everybody can drive.'],
           ['you', 'Not like me.'],
           ['teo', 'My boss is always looking for people who don\'t ask questions. I\'ll put in a word.']] },
-      { set: null, minT: LAND.app + LAND.roll - 1,
-        act: function (dt, t) { var l = landingAt(t); putPlane(l.x, l.y, l.z, Math.PI / 2, l.pitch, 0); },
-        // (on the near side of the runway, between it and the fence, a little
-        // short of where the wheels go down: the terminal and the tower stand
-        // behind the plane as it rolls, not between it and the camera)
-        view: function (t) {
+      // the touchdown, with nothing said over it: the line comes once the
+      // wheels are down, and the shot stays until it has slowed (a press
+      // cannot hurry it; scenes.js)
+      { set: null, delay: LAND.app + 0.9, minT: LAND.app + 6.5, fadeOut: 0.7,
+        act: function (dt, t) {
+          offStage();
           var l = landingAt(t);
-          return { pos: { x: A.minX + LAND.past - 40, y: 4.5, z: A.cz - 22 }, look: { x: l.x, y: l.y + 1, z: l.z }, fov: 42 };
+          putPlane(l.x, l.y, l.z, Math.PI / 2, l.pitch, 0);
+          if (!touched && t >= LAND.app) { touched = true; chirp = 0.45; if (GAME.audio.skid) GAME.audio.skid(0.9); }
+          // smoke off the tyres for the first half second on the ground
+          if (touched && t < LAND.app + 0.5) {
+            for (var side = -1; side <= 1; side += 2) {
+              GAME.fx.spawn(l.x - 1, 0.5, l.z + side * 1.6, { count: 4, life: 1.8, spread: 2.6, vy: 0.9, vx: 5, grav: 0.15, color: 0xe4e4e8 });
+            }
+          }
+          if (chirp > 0) { chirp -= dt; if (chirp <= 0 && GAME.audio.skid) GAME.audio.skid(0); }
+          // (the world is held while a scene plays: the smoke is moved here)
+          if (GAME.fx.update) GAME.fx.update(dt);
+        },
+        view: function (t) {
+          var l = landingAt(t), d = Math.hypot(l.x - CAM.x, l.y - CAM.y, l.z - CAM.z);
+          var fov = Math.max(9, Math.min(50, 2 * Math.atan(16 / d) * 180 / Math.PI));
+          return { pos: { x: CAM.x, y: CAM.y, z: CAM.z }, look: { x: l.x, y: l.y + 1.2, z: l.z }, fov: fov };
         },
         lines: [['teo', 'Welcome to Costa Rosa, rookie.']] },
       // (beside his car, on the driver's side, the car between them and the
@@ -182,7 +269,7 @@ GAME.prologue = (function () {
     GAME.cam.yaw = p.heading; GAME.cam.x = GAME.cam.y = GAME.cam.z = null;
     teo = GAME.peds.spawnPed(ap.x + 2.6, ap.z + 1.2, { look: look('teo') });
     if (teo) { teo.jobPed = true; teo.state = 'wait'; teo.speed = 0; teo.heading = -Math.PI / 2; teo.mesh.rotation.y = teo.heading; }
-    aboard = false; waited = 0; said = {}; nagT = 0; leg = 0; drive = null;
+    aboard = false; waited = 0; said = {}; nagT = 0; outT = 0; leg = 0; drive = null;
     phase = 'getin';
     // (again, after it went wrong: straight to the car, no second flight)
     if (again) {
@@ -194,7 +281,10 @@ GAME.prologue = (function () {
     if (GAME.track) GAME.track('prologue-begun');
     makePlane();
     var go = function () { dropPlane(); if (teo && !teo.gone) teo.mesh.visible = true; obj('Get in Teo\'s car — ' + getInKey()); };
-    if (GAME.scenes && GAME.scenes.play(flight(), go)) return;
+    // (up out of the black the game started in: cue())
+    var played = GAME.scenes && GAME.scenes.play(flight(), go);
+    if (cued) { cued = false; GAME.hud.fadeSet(0, played ? 1.6 : 0.5); }
+    if (played) return;
     // (the scenes off: the talk on the pager, and straight to the car)
     dropPlane();
     flight().shots.forEach(function (sh) { sh.lines.forEach(function (l) { if (l[0] !== 'you') say(l[1], 4); }); });
@@ -221,15 +311,22 @@ GAME.prologue = (function () {
     return { x: c.pos.x + px * off, z: c.pos.z + pz * off };
   }
   function inHisCar() { var p = P(); return p.inCar && p.car === car && car && !car.dead; }
+  // (on fire is wrecked: it only goes on to blow up)
+  function wrecked() { return !car || car.dead || car.stage >= 2; }
 
   // ---------- each tick ----------
   function update(dt) {
     if (!GAME.started) return;
     var p = P();
     if (!phase) {
-      if (!pending() || GAME.sceneOpen || p.state !== 'alive') { introT = 0; return; }
+      if (!pending() || GAME.sceneOpen || p.state !== 'alive') {
+        introT = 0;
+        // (cued, and then there was nothing to open on: no black screen)
+        if (cued && !pending()) { cued = false; GAME.hud.fadeSet(0, 0); }
+        return;
+      }
       introT += dt;
-      if (introT > 0.4) begin();
+      if (cued || introT > 0.4) begin();
       return;
     }
     if (!pending()) { tidy(); return; }
@@ -244,21 +341,20 @@ GAME.prologue = (function () {
     // he is somebody the story needs: dead, and it is over
     if (teo && teo.dead && (phase === 'getin' || phase === 'go')) { fail('Teo\'s dead — nobody vouches for you now.'); return; }
     if (p.state !== 'alive') {
-      // down on the way: he takes a cab, and waits at the club
-      if (phase === 'getin' || phase === 'go') { aboard = false; lose(); phase = 'go'; said.cab = true; legT = -1; }
+      // down on the way, or picked up: over, and back to the airport once
+      // you are on your feet again
+      if (phase === 'getin' || phase === 'go') fail(p.state === 'busted' ? 'busted, with Teo watching.' : 'wasted. That\'s no way to start.');
       return;
     }
     if (phase === 'meet') return;
-    // X twice walks away from it, as from a favour or a part of the big score
-    if ((phase === 'getin' || phase === 'go') && GAME.keyPressed('KeyX')) {
-      if (GAME.time < abandonAsk) { abandon(); return; }
-      abandonAsk = GAME.time + 3;
-      GAME.hud.message((GAME.controls ? GAME.controls.label('KeyX') : 'X') + ' again to walk away from THE LAST SEAT', 3);
-    }
     stepRing();
     var d = door(), f = GAME.focus(), dd = Math.sqrt(U.dist2(f.x, f.z, d.x, d.z));
 
     if (phase === 'getin') {
+      // his car wrecked, or him left behind: over
+      if (wrecked()) { fail('you wrecked Teo\'s car before you\'d left the airport.'); return; }
+      var leftHim = (p.inCar && p.car !== car) || (teo && !teo.gone && U.dist2(f.x, f.z, teo.pos.x, teo.pos.z) > 90 * 90);
+      if (leftHim) { fail('you left Teo standing at the airport.'); return; }
       if (inHisCar()) {
         if (teo && !teo.gone) {
           if (Math.abs(car.speed) > 3) {
@@ -277,43 +373,29 @@ GAME.prologue = (function () {
         return;
       }
       waited += dt;
-      // took something else, or wandered off: he gets a cab
-      var far = teo && !teo.gone ? Math.sqrt(U.dist2(f.x, f.z, teo.pos.x, teo.pos.z)) > 90 : true;
-      if (waited > 75 || far || (p.inCar && p.car !== car)) {
-        lose();
-        if (GAME.track) GAME.track('prologue-cab');
-        say('Fine — I\'ll get a cab. The Neon Tide, south end of the strip. Don\'t be long.', 7);
-        phase = 'go'; routeT = 0; startLeg();
-        obj('Get to the Neon Tide — Teo\'s meeting you there');
-      }
+      // (the keys are in it: he waits, and says so)
+      if (waited > 20 && !said.keys) { said.keys = true; say('Keys are in it, ' + me() + '. Any time you\'re ready.', 5); }
       return;
     }
 
-    if (phase === 'go' || phase === 'wait') {
-      // his car wrecked with him in it: he is out of it, and done with you
-      // driving him anywhere
-      if (aboard && car && car.dead) {
-        aboard = false;
-        say('My car! Look at it! Forget it — I\'ll get a cab. The Neon Tide. Try not to wreck anything on the way.', 7);
-        obj('Get to the Neon Tide — Teo\'s meeting you there');
-        routeT = 0; startLeg();
+    if (phase === 'go') {
+      // his car wrecked, or him left sitting in it: over
+      if (wrecked()) { fail('you wrecked Teo\'s car.'); return; }
+      if (!inHisCar()) {
+        if (p.inCar) { fail('you left Teo sitting in his car.'); return; }
+        outT += dt;
+        if (!said.out) { said.out = true; say('Where are you going? Get back in the car.', 4); }
+        if (outT > 20 || U.dist2(f.x, f.z, car.pos.x, car.pos.z) > 30 * 30) { fail('you left Teo sitting in his car.'); return; }
+      } else {
+        outT = 0; said.out = false;
+        watch(dt); talk(f, dd);
       }
-      if (aboard && !inHisCar()) aboard = car && !car.dead && U.dist2(f.x, f.z, car.pos.x, car.pos.z) < 30 * 30 && !p.inCar;
-      if (aboard && inHisCar()) { watch(dt); talk(f, dd); }
-      if (phase === 'go') {
-        stepRoute(dt);
-        if (legT < 0) startLeg();
-        legT -= dt;
-        GAME.hud.missionTimer(legT, true);
-        if (legT < 12 && !legWarned) {
-          legWarned = true;
-          say(aboard ? 'Clock\'s ticking, rookie. I said I wanted to see you drive.' : 'Where are you? I\'m not standing outside this club all night.', 5);
-        }
-        if (legT <= 0) {
-          fail(aboard ? 'too slow — Teo got out and called a cab. That\'s no way to start.' : 'Teo got tired of waiting outside the club.');
-          return;
-        }
-      }
+      stepRoute(dt);
+      if (legT < 0) startLeg();
+      legT -= dt;
+      GAME.hud.missionTimer(legT, true);
+      if (legT < 12 && !legWarned) { legWarned = true; say('Clock\'s ticking, rookie. I said I wanted to see you drive.', 5); }
+      if (legT <= 0) { fail('too slow. Teo wanted a driver, not a sightseer.'); return; }
       // the long way, a stop at a time
       if (aboard && leg < STOPS.length) {
         var sp = stop(leg);
@@ -328,9 +410,8 @@ GAME.prologue = (function () {
         }
         return;
       }
-      // at the door, stopped, and clean
-      var slow = !p.inCar || Math.abs(p.car.speed) < 4;
-      if (dd < 15 && slow) {
+      // at the door in his car, stopped, and clean
+      if (dd < 15 && inHisCar() && Math.abs(car.speed) < 4) {
         if (GAME.police.wanted > 0) {
           nagT -= dt;
           if (nagT <= 0) { nagT = 6; GAME.hud.message('Lose the cops first — Teo isn\'t walking you in to the Señora with the law on your tail.', 4); }
@@ -379,21 +460,13 @@ GAME.prologue = (function () {
     phase = 'again'; againT = 3; said.fade = false; aboard = false;
     if (teo && !teo.gone && !teo.dead) { GAME.peds.removePed(teo); teo = null; }
     GAME.hud.missionEnd();
-    GAME.audio.sting('wasted');
+    if (P().state === 'alive') GAME.audio.sting('wasted');
     GAME.hud.message('THE LAST SEAT FAILED — ' + reason.charAt(0).toUpperCase() + reason.slice(1), 4);
     if (GAME.track) GAME.track('prologue-failed');
   }
-  // he gets out of it (and out of the street): there is a cab in his future
-  function lose() {
-    if (teo && !teo.gone) GAME.peds.removePed(teo);
-    teo = null;
-  }
-
   // ---------- the club, and the Señora ----------
   function meetScene() {
-    var first = aboard
-      ? [['teo', 'Celeste — this is ' + me(true) + ', the kid from the plane. Needs work. ' + verdict()]]
-      : [['teo', 'There you are. Took a cab — what kept you?'], ['teo', 'Celeste — this is ' + me(true) + ', the kid from the plane. Needs work. Drives like the devil.']];
+    var first = [['teo', 'Celeste — this is ' + me(true) + ', the kid from the plane. Needs work. ' + verdict()]];
     // (the three of them, out front of the club: one shot, nobody trading places)
     return { id: 'the-senora', shots: [
       { set: 'tide', cast: ['celeste', 'teo', 'you'], lines: first.concat([
@@ -420,8 +493,13 @@ GAME.prologue = (function () {
   }
   function finishUp() {
     // (he goes in to the bar with her, inside the scene: no Teo is left in the
-    // street to be run over, and turn up alive in the next one)
-    if (car && !car.gone) car.mission = false;   // his car is yours tonight
+    // street to be run over, and turn up alive in the next one.) You are out
+    // of the car on the pavement out front, and the car stays at the kerb:
+    // it is yours tonight. It was the car you came out of the scene sat in,
+    // and a ring on the map was all there was to say what came next.
+    if (P().inCar) GAME.exitCar();
+    var kept = car && !car.gone && !car.dead ? car : null;
+    if (kept) kept.mission = false;
     car = null;
     GAME.prefs = GAME.prefs || {};
     GAME.prefs.storyIntro = true;
@@ -430,8 +508,9 @@ GAME.prologue = (function () {
     GAME.audio.sting('win');
     GAME.save();
     if (GAME.track) GAME.track('prologue-done');
-    // Lola, on the new pager, and straight to the first job (guide.js)
-    if (GAME.guide && GAME.guide.offer && GAME.guide.offer()) return;
+    // Lola, on the new pager in a few seconds: who she is, and the first job
+    // (guide.js), with his car to do it in
+    if (GAME.guide && GAME.guide.offer && GAME.guide.offer({ car: kept, delay: 10 })) return;
   }
 
   // ---------- the ring, and the way there ----------
@@ -442,7 +521,7 @@ GAME.prologue = (function () {
         new THREE.MeshBasicMaterial({ color: 0xffc21a, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false }));
       GAME.scene.add(ring);
     }
-    ring.visible = phase === 'go' || phase === 'wait';
+    ring.visible = phase === 'go';
     ring.position.set(d.x, GAME.city.groundY(d.x, d.z) + 3, d.z);
     ring.material.opacity = 0.25 + 0.12 * Math.sin(GAME.time * 3);
   }
@@ -464,39 +543,38 @@ GAME.prologue = (function () {
     if (phase && phase !== 'meet') GAME.hud.missionEnd();
     phase = null; route = null;
   }
-  // X twice: he lets you go, and the club's ring waits for you
-  function abandon() {
-    if (phase !== 'getin' && phase !== 'go') return false;
-    lose();
-    aboard = false;
-    if (car && !car.gone) car.mission = false;   // (his car stays where it is, anybody's)
-    phase = 'wait'; route = null; legT = -1; GAME.hud.missionTimer(null);
-    if (GAME.track) GAME.track('prologue-walked-away');
-    GAME.hud.missionEnd();
-    say('Suit yourself, rookie. The Neon Tide, south end of the strip — any time. The ring\'s on your map.', 7);
+  // A new game, from the title: black at once, so not a frame of the town
+  // shows before the plane (main.js), and the first tick opens on it.
+  function cue() {
+    if (!pending()) return false;
+    cued = true;
+    GAME.hud.fadeSet(1, 0);
     return true;
   }
 
   return {
     update: update,
-    abandon: abandon,
+    cue: cue,
+    // (there is no walking away from it: X twice and the pause screen's
+    // ABANDON have nothing to say about it — missions.js, hud.js)
+    abandon: function () { return false; },
     get pending() { return pending(); },
-    // (walked away, it is not a job you are on: the street is yours)
     get busy() { return phase === 'getin' || phase === 'go' || phase === 'meet' || phase === 'again'; },
     get phase() { return phase; },
-    // (what the pause screen's ABANDON walks away from: hud.js)
-    get activeJob() { return phase === 'getin' || phase === 'go' ? { def: { job: false } } : null; },
+    get activeJob() { return null; },
     get aboard() { return aboard; },
     get teo() { return teo; },
     get legTime() { return legT; },
     get car() { return car; },
     route: function () { return phase === 'go' ? route : null; },
-    target: function () { if (phase !== 'go' && phase !== 'wait') return null; var d = next(); return [d.x, d.z]; },
+    target: function () { if (phase !== 'go') return null; var d = next(); return [d.x, d.z]; },
     get leg() { return leg; },
     stops: function () { return STOPS.map(function (s, i) { return stop(i); }); },
     get verdict() { return verdict(); },
     // headless: the landing, sampled (seconds into the shot), and its shape
     landing: landingAt, LAND: LAND,
+    // headless: the flight in, sampled (seconds into the shot), and its line
+    cruise: cruiseAt, ROUTE: ROUTE,
     // headless: the scripts as they would play — the flight, or the meeting
     script: function (id) { return id === 'meet' ? meetScene() : flight(); },
     // headless: the whole of it put away

@@ -1805,7 +1805,12 @@ GAME.hud = (function () {
     },
     // the raw dimmer, for rituals that keep their own time (mission starts
     // count the blackout in game ticks, so pausing pauses it)
-    fadeSet: function (v) { el['fade-layer'].style.opacity = v; },
+    // (to black or back over so many seconds: 0 is at once, none is half a second)
+    fadeSet: function (v, secs) {
+      var f = el['fade-layer'];
+      f.style.transition = secs === 0 ? 'none' : 'opacity ' + (secs || 0.5) + 's';
+      f.style.opacity = v;
+    },
     titleReady: function () {
       var pe = el['press-enter'];
       pe.classList.remove('loading');

@@ -15840,6 +15840,25 @@ function withTimeout(p, ms) {
         if (down === null && ls.y <= 1.25) down = ls.x;
       }
       r.landing = { overFence: +atFence.toFixed(1), downAt: Math.round(down - A.minX) };
+      // It circled the airport at 150 metres: high, the mainland only, and
+      // Isla Verde a smudge you found out about later. It comes in low from
+      // the east now, across Isla Verde and its shut bridges, clear of every
+      // roof and hill. And the landing is seen: no line over the approach,
+      // the line once the wheels are down, the shot held till it has slowed
+      // (a press cannot cut it short), a dip to black either side of it — and
+      // a new game opens on the plane cold, with no frame of the strip first.
+      var fly = { isla: false, maxY: 0, minClear: 1e9 }, I0 = GAME.city.isla.bounds;
+      for (var ft = 0; ft <= 50; ft += 0.5) {
+        var fc = GAME.prologue.cruise(ft), top = 0;
+        if (Math.pow((fc.x - I0.cx) / I0.rx, 2) + Math.pow((fc.z - I0.cz) / I0.rz, 2) < 1) fly.isla = true;
+        for (var fdx = -15; fdx <= 15; fdx += 5) for (var fdz = -15; fdz <= 15; fdz += 5) top = Math.max(top, GAME.city.surfaceY(fc.x + fdx, fc.z + fdz, 2000));
+        fly.maxY = Math.max(fly.maxY, fc.y); fly.minClear = Math.min(fly.minClear, fc.y - top);
+      }
+      fly.maxY = Math.round(fly.maxY); fly.minClear = Math.round(fly.minClear);
+      fly.startX = Math.round(GAME.prologue.cruise(0).x);
+      var fs = GAME.prologue.script('flight'), fl1 = fs.shots[1];
+      fly.shot = { cold: !!fs.cold, out0: !!fs.shots[0].fadeOut, delay: fl1.delay, minT: fl1.minT, app: Lp.app, out1: !!fl1.fadeOut };
+      r.fly = fly;
       // Teo said "Teo." and you never said a word about who you were: the
       // whole town was built around a man with no name. On the plane you
       // trade names, in full; at the club Teo hands you to the Señora by
@@ -15898,24 +15917,63 @@ function withTimeout(p, ms) {
       if (car) { car.pos.set(door.x - 9, GAME.city.groundY(door.x - 9, door.z), door.z); car.speed = 0; }
       ff(2);
       r.met = { next: Sy.next(), done: !GAME.prologue.pending, intro: !!GAME.prefs.storyIntro };
-      // and his car wrecked with him in it: he is out, and takes a cab
-      delete GAME.prefs.story; delete GAME.prefs.storyIntro; GAME.bests = {}; ff(1);
-      var car2 = GAME.prologue.car;
-      // (stood a little off it first: this is about him, not about you going up with it)
+      // There is no cab, and no walking away from it: his car wrecked (with
+      // him in it) or left — on foot, or for another car — and it is over
+      // and starts again at the airport. (A wreck had him out and off in a
+      // cab, and X twice left the drive for any time you liked.)
       var said2 = [], pg2 = GAME.hud.pager;
       GAME.hud.pager = function (f, t) { said2.push(f + ': ' + t); return pg2.apply(GAME.hud, arguments); };
-      if (car2) { GAME.test.enterNearestCar(car2); ff(3); GAME.exitCar(); ff(0.5); GAME.test.teleport(car2.pos.x + 12, car2.pos.z); ff(0.2); GAME.vehicles.damageCar(car2, 1e5, 'test'); ff(1); }
+      var again = function () { ff(4); return GAME.prologue.phase === 'getin' && !!GAME.prologue.car && !GAME.prologue.car.dead; };
+      var failed = function (re) { return (window.__msgs || []).slice(-8).some(function (m) { return /LAST SEAT FAILED/.test(m) && re.test(m); }); };
+      delete GAME.prefs.story; delete GAME.prefs.storyIntro; GAME.bests = {}; ff(1);
+      var car2 = GAME.prologue.car;
+      if (car2) { GAME.test.enterNearestCar(car2); ff(3); }
+      r.rules = { aboard: GAME.prologue.aboard };
+      GAME.test.pressKey('KeyX', true); ff(1 / 60); GAME.test.pressKey('KeyX', false); ff(0.2);
+      GAME.test.pressKey('KeyX', true); ff(1 / 60); GAME.test.pressKey('KeyX', false); ff(0.5);
+      r.rules.x = GAME.prologue.phase === 'go' && GAME.prologue.aboard && !GAME.prologue.activeJob;
+      // (stepped out a few metres first: this is about his car, not about
+      // you going up with it)
+      if (car2) { GAME.exitCar(); ff(0.3); GAME.test.teleport(car2.pos.x + 9, car2.pos.z); ff(0.2); GAME.vehicles.damageCar(car2, 1e5, 'test'); ff(1); }
+      r.rules.wreck = { phase: GAME.prologue.phase, msg: failed(/wreck/i), state: P.state };
+      r.rules.wreck.back = again();
+      var car3 = GAME.prologue.car;
+      if (car3) { GAME.test.enterNearestCar(car3); ff(3); GAME.exitCar(); ff(0.5); GAME.test.teleport(car3.pos.x + 40, car3.pos.z); ff(0.5); }
+      r.rules.left = { phase: GAME.prologue.phase, msg: failed(/left Teo sitting/i) };
+      r.rules.left.back = again();
+      var other = GAME.test.spawnCar('sedan', -7, 0); spawned.push(other); ff(0.1);
+      if (other) { GAME.test.enterNearestCar(other); ff(1); }
+      r.rules.other = { phase: GAME.prologue.phase, msg: failed(/left Teo standing/i) };
+      if (P.inCar) GAME.exitCar();
+      r.rules.other.back = again();
       GAME.hud.pager = pg2;
-      r.wreck0 = P.state;
-      r.wreckSaid = said2.some(function (t) { return /^TEO: My car/.test(t); });
-      r.wreck = { aboard: GAME.prologue.aboard, phase: GAME.prologue.phase, dead: !!(car2 && car2.dead) };
-      // And after the Señora, the first job is not a choice: no "show me
-      // around / find my own way", Lola puts you on BEACH RUN, walking off is
-      // not leaving it, and shifts and favours wait until it is done.
+      r.rules.cab = said2.some(function (t) { return /cab/i.test(t); });
+      // After the Señora you were left sat in his car, and her page came the
+      // moment the scene ended — one line, over a ring on the map. You are on
+      // your feet out front now, his car at the kerb and yours, and a few
+      // seconds later Lola pages: who she is, then the job, and the arrow is
+      // over his car. The first job is not a choice ("show me around / find
+      // my own way" is gone), walking off is not leaving it, and shifts and
+      // favours wait until it is done.
       var guide0 = GAME.prefs.guide;
       delete GAME.prefs.guide;
+      var said3 = [], pg3 = GAME.hud.pager;
+      GAME.hud.pager = function (f, t) { said3.push(f + ': ' + t); return pg3.apply(GAME.hud, arguments); };
+      var lola3 = function () { return said3.filter(function (t) { return /^LOLA/.test(t); }); };
+      var car4 = GAME.prologue.car;
+      if (car4) { GAME.test.enterNearestCar(car4); ff(3); }
+      GAME.prologue.stops().forEach(function (sp) { if (car4) { car4.pos.set(sp.x, GAME.city.groundY(sp.x, sp.z), sp.z); car4.speed = 0; } ff(0.6); });
       var dr2 = GAME.prologue.door();
-      GAME.test.teleport(dr2.x - 6, dr2.z); ff(1.5);
+      if (car4) { car4.pos.set(dr2.x - 9, GAME.city.groundY(dr2.x - 9, dr2.z), dr2.z); car4.speed = 0; }
+      ff(2);
+      r.handoff = { next: Sy.next(), onFoot: !P.inCar, kerb: !!car4 && !car4.dead && GAME.world.cars.indexOf(car4) >= 0,
+        calling: +GAME.guide.calling.toFixed(1), early: lola3().length };
+      ff(9);
+      r.handoff.pages = lola3().map(function (t) { return t.slice(0, 50); });
+      r.handoff.hi = /Hi, \S+ — welcome/.test(lola3()[0] || '') && /I'm Lola/.test(lola3()[0] || '');
+      r.handoff.job = /BEACH RUN/.test(lola3()[1] || '') && /Teo's car/.test(lola3()[1] || '');
+      r.handoff.step = GAME.guide.step; r.handoff.arrow = !!car4 && GAME.guide.car === car4;
+      GAME.hud.pager = pg3;
       r.firstJob = { next: Sy.next(), card: GAME.lola.isOpen, step: GAME.guide.step, guide: GAME.prefs.guide, strangers: GAME.strangers.total };
       var away = GAME.city.nearestRoadPoint(dr2.x - 380, dr2.z - 420);   // (downtown, well off the way: on dry land)
       GAME.test.teleport(away.x, away.z); ff(3);
@@ -16015,6 +16073,10 @@ function withTimeout(p, ms) {
     st.fresh && st.fresh.next === 'arrival' && !st.fresh.legacy && st.fresh.shut && st.plane.phase === 'getin' && st.plane.car && st.plane.atAirport && st.plane.noRings, JSON.stringify([st.fresh, st.plane]));
   check('story: on the plane you and Teo trade names in full, and at the club he gives yours to the Señora and she gives hers',
     st.names && /\S+ \S+/.test(st.names.full) && st.names.label !== 'YOU' && st.names.teo && st.names.you && st.names.back && st.names.vouch && st.names.her, JSON.stringify(st.names));
+  check('story: the plane in comes low from the east over Isla Verde, clear of every roof and hill',
+    st.fly && st.fly.isla && st.fly.maxY < 90 && st.fly.minClear > 15 && st.fly.startX > 1470, JSON.stringify(st.fly));
+  check('story: the landing is seen — the line after touchdown, held till it slows, dips to black either side, and the scene opens cold',
+    st.fly && st.fly.shot.cold && st.fly.shot.out0 && st.fly.shot.out1 && st.fly.shot.delay > st.fly.shot.app && st.fly.shot.minT > st.fly.shot.app + 4, JSON.stringify(st.fly && st.fly.shot));
   check('story: the plane in crosses the airport fence high, and lands a hundred metres down the runway',
     st.landing && st.landing.overFence > 8 && st.landing.downAt >= 100, JSON.stringify(st.landing));
   check('story: Teo killed before he is in the car — THE LAST SEAT fails, and starts again at the airport with him in one piece',
@@ -16028,8 +16090,15 @@ function withTimeout(p, ms) {
   check('story: after the Señora the first job is not a choice — Lola puts you on BEACH RUN and keeps you on it; shifts and favours wait',
     st.firstJob && st.firstJob.next === 'courier2' && !st.firstJob.card && !!st.firstJob.step && st.firstJob.guide === 'on' && st.firstJob.strangers === 0 && st.firstJob.held && st.firstJob.noShift,
     JSON.stringify(st.firstJob));
-  check('story: his car wrecked with him in it, Teo is out of it and takes a cab',
-    st.wreck && st.wreck.dead && !st.wreck.aboard && st.wreck.phase === 'go' && st.wreck0 === 'alive' && st.wreckSaid, JSON.stringify([st.wreck, st.wreck0, st.wreckSaid]));
+  check('story: THE LAST SEAT cannot be walked away from — X twice does nothing, and the pause screen has no ABANDON for it',
+    st.rules && st.rules.aboard && st.rules.x, JSON.stringify(st.rules));
+  check('story: wreck Teo\'s car, leave him sat in it, or take another car — it fails and starts again at the airport, and nobody takes a cab',
+    st.rules && st.rules.wreck.phase === 'again' && st.rules.wreck.msg && st.rules.wreck.state === 'alive' && st.rules.wreck.back &&
+    st.rules.left.phase === 'again' && st.rules.left.msg && st.rules.left.back && st.rules.other.phase === 'again' && st.rules.other.msg && st.rules.other.back && !st.rules.cab,
+    JSON.stringify(st.rules));
+  check('story: after the Señora you are on foot by his car, and Lola pages ten seconds on — hello first, then BEACH RUN, the arrow over his car',
+    st.handoff && st.handoff.next === 'courier2' && st.handoff.onFoot && st.handoff.kerb && st.handoff.calling > 5 && st.handoff.early === 0 &&
+    st.handoff.hi && st.handoff.job && st.handoff.step === 'ride' && st.handoff.arrow, JSON.stringify(st.handoff));
   check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));
   check('story: four jobs and every stunt jump do not open the bridges; FRIENDS IN HIGH PLACES does', st.jumpsShut && st.storyOpens, JSON.stringify(st));
   check('story: with the bridges open, HIGH TIDE is not the island\'s first job, and the big score waits its turn',

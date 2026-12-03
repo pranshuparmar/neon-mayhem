@@ -26,6 +26,9 @@ GAME.guide = (function () {
   // kilometre from the barber, and a failed run far from its ring, and only
   // heading further away than that is walking off
   var startD = 0;
+  // the first job's page, a few seconds after the Señora (prologue.js), and
+  // Teo's car, left at the kerb for you to do it in
+  var callT = -1, teoCar = null;
   function walkedOff(at, slack) {
     if (!at) return false;
     var f = where(), d = Math.sqrt(U.dist2(f.x, f.z, at.x, at.z));
@@ -126,8 +129,17 @@ GAME.guide = (function () {
   function go(s) { step = s; stepT = 0; }
   function toRide() {
     go('ride');
-    car = null;
+    car = usable(teoCar) ? teoCar : null;
   }
+  function usable(c) { return !!c && landCar(c) && GAME.world.cars.indexOf(c) >= 0 && c.occupied !== 'ai'; }
+  // what the arrow is over: Teo's car, a bike, or whatever she found
+  function rideText() {
+    var c = car;
+    if (c && c === teoCar) return 'Get in Teo\'s car under the arrow — ' + getIn();
+    if (c && !c.spec.bike) return 'Get in the car under the arrow — ' + getIn();
+    return 'Get on the bike under the arrow — ' + getIn();
+  }
+  function title() { return story() ? 'BEACH RUN' : 'FIRST DAY'; }
   function toRing() {
     go('ring');
     hideArrow();
@@ -224,7 +236,7 @@ GAME.guide = (function () {
     if (barberAt) unroute(barberAt.x, barberAt.z);
     clearHud();
     dropArrow();
-    step = null; car = null; shopLook = null;
+    step = null; car = null; teoCar = null; shopLook = null;
     prefs().guide = state;
     save();
   }
@@ -238,16 +250,30 @@ GAME.guide = (function () {
   // pages and you are on your way to the first job — BEACH RUN is not a
   // choice, and until it is done she keeps you on it. The barber and
   // THREADS after it are hers to suggest and yours to skip.)
-  function firstJob() {
+  // (Out front of the Neon Tide you are on your feet, and a few seconds
+  // later the pager goes: hello first — you have never met her — and then
+  // the job. It came the moment the scene ended, one line over a ring on the
+  // map, and that was easy to miss.)
+  function firstJob(o) {
     var pr = prefs();
-    if (pr.guide || !fresh()) return false;
+    if (pr.guide || !fresh() || callT >= 0) return false;
+    if (GAME.story.hush) GAME.story.hush('courier2');   // (this is the story's call for it)
+    teoCar = o && o.car || null;
+    callT = o && o.delay > 0 ? o.delay : 0;
+    if (callT <= 0) call();
+    return true;
+  }
+  function call() {
+    callT = -1;
+    var pr = prefs();
     pr.guide = 'offered';
     save();
     if (GAME.track) GAME.track('guide-offered');
-    say((GAME.cast ? GAME.cast.first('you') : 'Danny') + '? Lola, on your new pager. I run the Señora\'s phones. You start today: six bars on the sand need their supplies before the lunch crowd. The ring\'s on your map.', 9);
-    if (GAME.story.hush) GAME.story.hush('courier2');   // (that was the story's call for it)
+    var me = GAME.cast ? GAME.cast.first('you') : 'Danny';
+    say('Hi, ' + me + ' — welcome to the family. I\'m Lola. I run the Señora\'s phones from a switchboard on the harbour road: anything she wants from you comes through me, on this pager.', 9);
+    say('And she wants you working today. Six bars on the beach need their supplies before the lunch crowd — BEACH RUN. ' +
+      (usable(teoCar) ? 'Take Teo\'s car. ' : '') + 'The ring\'s on your map. Don\'t keep her waiting.', 9);
     begin(true);
-    return true;
   }
   // before the first job is passed, in the story, there is no walking off it
   function held() { return story() && GAME.story && !GAME.story.passed(COURIER); }
@@ -257,9 +283,9 @@ GAME.guide = (function () {
     nagT = GAME.time + 25;
     say(line, 7);
   }
-  function offer() {
+  function offer(o) {
     var pr = prefs();
-    if (story()) return firstJob();
+    if (story()) return firstJob(o);
     if (pr.guide || !fresh() || !GAME.lola || !GAME.lola.offer) return false;
     function card(after) {
       return GAME.lola.offer({
@@ -303,7 +329,8 @@ GAME.guide = (function () {
       if (!quiet) say('Good, you\'ve got wheels. I have a delivery for you — the ring\'s on your map. Follow the line, pull in and stop.', 7);
     } else {
       toRide();
-      say((quiet ? 'First, wheels. ' : 'Good. First, wheels. ') + 'See the arrow? That bike\'s yours for the day — ' + getIn() + ' to get on.', 7);
+      // (Teo's car: her page has said so already)
+      if (!car) say((quiet ? 'First, wheels. ' : 'Good. First, wheels. ') + 'See the arrow? That bike\'s yours for the day — ' + getIn() + ' to get on.', 7);
     }
     var tease = !quiet && islandTease('And that island across the water? ');
     if (tease) say(tease, 7);
@@ -338,6 +365,14 @@ GAME.guide = (function () {
 
   // ---------- every tick ----------
   function update(dt) {
+    // the first job's page, waiting its few seconds (not over anything else)
+    if (callT >= 0) {
+      if (GAME.player.state === 'alive' && !GAME.sceneOpen && !(GAME.missions && GAME.missions.active)) {
+        callT -= dt;
+        if (callT <= 0) call();
+      }
+      return;
+    }
     if (!step) return;
     var P = GAME.player, M = GAME.missions, a = M && M.active;
     stepT += dt;
@@ -351,10 +386,12 @@ GAME.guide = (function () {
         return;
       }
       if (P.inCar && !saidWrongRide) { saidWrongRide = true; say('Something with wheels, kid — this job\'s on the road.', 5); }
-      if (!car || car.dead || GAME.world.cars.indexOf(car) < 0 || car.occupied === 'ai' ||
+      // (Teo's car while it is there to be had; otherwise a bike)
+      if (usable(teoCar) && U.dist2(teoCar.pos.x, teoCar.pos.z, f.x, f.z) < 140 * 140) car = teoCar;
+      else if (!car || car === teoCar || car.dead || GAME.world.cars.indexOf(car) < 0 || car.occupied === 'ai' ||
         U.dist2(car.pos.x, car.pos.z, f.x, f.z) > 140 * 140) car = pickCar();
       if (car && !P.interior) showArrow(car); else hideArrow();
-      objective('FIRST DAY', 'Get on the bike under the arrow — ' + getIn());
+      objective(title(), rideText());
       if (a && !held()) leave('Already on something? Good.');
       return;
     }
@@ -371,7 +408,7 @@ GAME.guide = (function () {
         if (stepT > 1.5) { toRide(); }
         return;
       }
-      objective('FIRST DAY', 'Drive into the delivery ring on your map and stop');
+      objective(title(), 'Drive into the delivery ring on your map and stop');
       if (GAME.police.wanted > 0 && !saidHeat) { saidHeat = true; say('Lose the stars first — nobody starts a job with the heat on you.', 6); }
       if (ringAt && GAME.nav && !GAME.nav.dest && U.dist2(f.x, f.z, ringAt.x, ringAt.z) > 30 * 30) route(ringAt.x, ringAt.z);
       if (walkedOff(ringAt, 550)) {
@@ -436,12 +473,12 @@ GAME.guide = (function () {
     update: update,
     // her menu offers it until it has been seen through once
     canStart: function () {
-      return !step && prefs().guide !== 'done' && !!GAME.started && !(GAME.missions && GAME.missions.active);
+      return !step && callT < 0 && prefs().guide !== 'done' && !!GAME.started && !(GAME.missions && GAME.missions.active);
     },
     // what she would tell you to do right now (her WHAT NEXT answer)
     now: function () {
       return {
-        ride: 'Get on the bike under the arrow — ' + getIn() + '.',
+        ride: rideText() + '.',
         ring: 'Drive into the delivery ring on your map and stop in it.',
         job: 'Get the deliveries done — follow the line on your radar.',
         paid: 'Nice work. Hang on a second.',
@@ -451,6 +488,8 @@ GAME.guide = (function () {
       }[step] || '';
     },
     get step() { return step; },
+    // (headless) the first job's page still to come, in so many seconds
+    get calling() { return callT >= 0 ? callT : -1; },
     // headless
     get car() { return car; }
   };

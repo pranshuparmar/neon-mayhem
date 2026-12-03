@@ -24,8 +24,9 @@
 //      story, the bridges and the streets as they were, and the rest of it
 //      played from there, with a job walked away from and retried and a
 //      death in the middle of another.
-//   3. ITS EDGES   — the plane in walked away from and come back to; a
-//      death on the way in; a save from before the chain, walked into it
+//   3. ITS EDGES   — the plane in: no walking away from it, and a death or
+//      another car on the way in starts it again at the airport; a save
+//      from before the chain, walked into it
 //      where its record leaves off; one that had already finished Rico.
 //   4. CLEAN       — no page errors and no console.error anywhere above.
 var http = require('http');
@@ -336,7 +337,12 @@ var HEIST = async function () {
     var r = {}, E = window.E2E, P = GAME.player;
     r.title = { step: GAME.story.step, next: GAME.story.next(), cash: P.cash };
     GAME.test.start();
-    E.ff(1.2);   // (in a moment: the black bars come in first)
+    // black from the click, and the first tick is the plane: no frame of the
+    // strip first (it stood you on the beach for a moment, then cut away)
+    r.cold = { black: document.getElementById('fade-layer').style.opacity === '1', open: !!GAME.sceneOpen };
+    E.ff(1 / 60);
+    r.cold.shot = !!GAME.scenes.line && GAME.scenes.line.shot === 0;
+    E.ff(1.2);
     r.flying = GAME.scenes.active && GAME.prologue.phase === 'getin';
     r.firstLine = GAME.scenes.line && GAME.scenes.line.who;
     // the talk on the plane goes by at its own pace: watch it, hurrying nothing
@@ -366,17 +372,29 @@ var HEIST = async function () {
     GAME.test.teleport(door.x - 8, door.z); E.ff(1);
     r.meeting = GAME.scenes.active;
     E.scenes();
-    r.met = { next: GAME.story.next(), offer: GAME.lolaOpen, guide: GAME.guide.step };
+    // on your feet out front, his car at the kerb, and Lola a few seconds on
+    var lola0 = E.log.pages.filter(function (p) { return /^LOLA:/.test(p); }).length;
+    r.met = { next: GAME.story.next(), offer: GAME.lolaOpen, guide: GAME.guide.step, onFoot: !P.inCar, calling: GAME.guide.calling };
+    E.ff(10.5);
+    r.met.pages = E.log.pages.filter(function (p) { return /^LOLA:/.test(p); }).slice(lola0);
+    r.met.after = GAME.guide.step;
+    r.met.arrow = !!GAME.guide.car && GAME.guide.car.type === 'sports';
+    // into his car, and she routes you to the ring
+    if (GAME.guide.car) { GAME.test.enterNearestCar(GAME.guide.car); E.ff(1.5); }
+    r.met.ring = GAME.guide.step;
     return r;
   });
   check('new game: the story starts at the flight in, with $40', a.title.next === 'arrival' && a.title.cash === 40, JSON.stringify(a.title));
+  check('new game: black from the click, and the first frame is the plane — no moment on the strip first', a.cold.black && !a.cold.open && a.cold.shot, JSON.stringify(a.cold));
   check('new game: the title opens on the plane — Teo talking, a scene of three shots', a.flying && a.firstLine === 'teo' && a.shots === 3, JSON.stringify(a));
   check('new game: down at the airport by his pink car, and no rings out yet', a.landed.phase === 'getin' && a.landed.car && a.landed.near && a.landed.rings === 0, JSON.stringify(a.landed));
   check('new game: Teo gets in, and has you take the long way — the harbour, downtown, the strip — talking it through',
     a.aboard && a.drove > 1500 && a.teo.some(function (p) { return /Puerto Viejo/.test(p); }) && a.teo.some(function (p) { return /Centro Alto/.test(p); }) &&
     a.teo.some(function (p) { return /Ocean Strip/.test(p); }), JSON.stringify({ drove: a.drove, teo: a.teo }));
-  check('new game: at the Neon Tide the Señora — and then Lola puts you straight onto your first job, no question asked',
-    a.meeting && a.met.next === 'courier2' && !a.met.offer && a.met.guide === 'ring', JSON.stringify(a.met));
+  check('new game: at the Neon Tide the Señora — then on your feet by his car, and ten seconds on Lola pages: hello, then BEACH RUN, no question asked',
+    a.meeting && a.met.next === 'courier2' && !a.met.offer && !a.met.guide && a.met.onFoot && a.met.calling > 8 &&
+    a.met.pages.length >= 2 && /Hi, Danny/.test(a.met.pages[0]) && /BEACH RUN/.test(a.met.pages[1]) &&
+    a.met.after === 'ride' && a.met.arrow && a.met.ring === 'ring', JSON.stringify(a.met));
   console.log('  info  the flight in, unhurried: ' + a.flightSecs + ' s');
 
   // --- Lola's first day: shown around ---
@@ -565,51 +583,53 @@ var HEIST = async function () {
   await ctx.close();
 
   // ============ 3. ITS EDGES ============
-  // --- the plane in, walked away from, and a death on the way in ---
+  // --- the plane in: no walking away from it, and a death on the way in ---
   ctx = await browser.newContext();
   page = await open(ctx);
   var edge = await page.evaluate(function () {
     var E = window.E2E, r = {}, P = GAME.player;
     GAME.test.start(); E.ff(0.6); E.scenes();
+    GAME.test.enterNearestCar(GAME.prologue.car); E.ff(4);
+    // X twice: nothing to walk away from (it left the club's ring and the
+    // town to you)
     GAME.test.pressKey('KeyX', true); E.ff(1 / 60); GAME.test.pressKey('KeyX', false); E.ff(0.3);
     GAME.test.pressKey('KeyX', true); E.ff(1 / 60); GAME.test.pressKey('KeyX', false); E.ff(0.3);
-    r.walked = GAME.prologue.phase === 'wait' && GAME.story.next() === 'arrival' && !!GAME.missions.getObjectivePoint();
-    r.free = !GAME.onJob();
-    // die before you get there: you are up at the hospital and the club still waits
+    r.stayed = GAME.prologue.phase === 'go' && GAME.prologue.aboard && GAME.onJob();
+    // die on the way: it is over, and once you are up it starts again at the
+    // airport (he took a cab and waited at the club)
     P.health = 0; GAME.playerWasted('e2e'); E.ff(1);
+    r.failed = GAME.prologue.phase === 'again';
     return r;
   });
   edge = Object.assign(edge, await page.evaluate(async function () {
-    var E = window.E2E, r = {};
+    var E = window.E2E, r = {}, P = GAME.player;
     await window.E2E_up();
-    var d = GAME.prologue.door();
-    GAME.test.teleport(d.x - 6, d.z); E.ff(1);
-    r.meeting = GAME.scenes.active;
-    E.scenes();
-    r.next = GAME.story.next();
-    r.tookCab = E.log.scenes.indexOf('the-senora') >= 0;
+    E.ff(4);
+    var ap = GAME.prologue.apron();
+    r.back = GAME.prologue.phase === 'getin' && Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z) < 10 && GAME.story.next() === 'arrival';
+    r.cab = E.log.pages.some(function (p) { return /cab/i.test(p); });
     return r;
   }));
-  check('edges: walking away from the plane in leaves the club\'s ring; a death on the way changes nothing; the Señora is still there',
-    edge.walked && edge.free && edge.meeting && edge.next === 'courier2' && edge.tookCab, JSON.stringify(edge));
+  check('edges: no walking away from the plane in, and a death on the way starts it again at the airport — no cab',
+    edge.stayed && edge.failed && edge.back && !edge.cab, JSON.stringify(edge));
   await ctx.close();
-  // --- another car: Teo takes a cab, and is at the club when you get there ---
+  // --- another car: you left Teo at the airport, and it starts again ---
   ctx = await browser.newContext();
   page = await open(ctx);
   var cab = await page.evaluate(function () {
     var E = window.E2E, r = {};
     GAME.test.start(); E.ff(0.6); E.scenes();
     var c = GAME.test.spawnCar('sedan', -6, 4); E.ff(0.1);
-    GAME.test.enterNearestCar(c); E.ff(1.5);
-    r.cab = E.log.pages.some(function (p) { return /cab/.test(p); }) && GAME.prologue.phase === 'go' && !GAME.prologue.aboard;
-    var d = GAME.prologue.door();
-    GAME.test.teleport(d.x - 8, d.z); E.ff(1);
-    r.meeting = GAME.scenes.active && GAME.scenes.line && /cab/.test(GAME.scenes.line.text + ' ' + JSON.stringify(E.log.scenes));
-    E.scenes();
+    GAME.test.enterNearestCar(c); E.ff(1);
+    r.failed = GAME.prologue.phase === 'again' && E.log.msgs.some(function (m) { return /LAST SEAT FAILED.*left Teo/i.test(m); });
+    E.ff(4);
+    r.back = GAME.prologue.phase === 'getin' && !!GAME.prologue.car && !GAME.player.inCar;
+    r.cab = E.log.pages.some(function (p) { return /cab/i.test(p); });
     r.next = GAME.story.next();
     return r;
   });
-  check('edges: driving off in another car, Teo takes a cab and is at the club to walk you in', cab.cab && cab.next === 'courier2', JSON.stringify(cab));
+  check('edges: driving off in another car leaves Teo at the airport — it starts again there, and nobody takes a cab',
+    cab.failed && cab.back && !cab.cab && cab.next === 'arrival', JSON.stringify(cab));
   // --- the page closed in the middle of a story job: it is waiting again ---
   var mid2 = await page.evaluate(function () {
     var E = window.E2E, M = GAME.missions, r = {};

@@ -44,7 +44,7 @@ Want the details? **[Read the full tour →](docs/FEATURES.md)**
 
 ## What's new
 
-- 📖 **A story, in order** — a new game opens on the plane in — you're Danny Byrne, $40 to your name — beside Teo Marín, who drives in with you and walks you in to meet the Señora, Celeste Navarro. Seventeen story jobs in three acts, one gold ring at a time, each played once; four new ones (THE NEON TIDE, FRIENDS IN HIGH PLACES, VILLA SALAZAR, THE RAT); the bridges open with the story and only with it; side work that opens as you go; Villa Salazar for your trouble; and every story job there to replay from Lola's menu.
+- 📖 **A story, in order** — a new game opens on the plane in, low over Isla Verde — you're Danny Byrne, $40 to your name — beside Teo Marín, who has you drive him in from the airport and walks you in to meet the Señora, Celeste Navarro. Seventeen story jobs in three acts, one gold ring at a time, each played once; four new ones (THE NEON TIDE, FRIENDS IN HIGH PLACES, VILLA SALAZAR, THE RAT); the bridges open with the story and only with it; side work that opens as you go; Villa Salazar for your trouble; and every story job there to replay from Lola's menu.
 - 🚐 **The security van** — SECURITY down its sides and an amber light on the roof: knock it about till the back doors give, or take it off the guard, shake the law, and drive it into Lola's lock-up.
 - 🏎 **MINI MAYHEM RACE** — toy buggies, two laps round the pitch at Memorial Stadium.
 - 🏗 **Import/export** — two lists of wanted cars for the crane on the docks, paid by condition, with a bonus for each full list.
@@ -62,7 +62,7 @@ Want the details? **[Read the full tour →](docs/FEATURES.md)**
 - 💰 **The big score** — late in the story, the Señora wants the Savings & Loan, where Rico keeps the money that pays his men: case it with your camera, fetch Benny "the Ear" from the marina, get a getaway car resprayed, then keep the floor while he works the vault.
 - 🗞️ **A city with its own business** — getaway chases, hold-ups, an armoured van and racers at the lights; a dozen strangers with a favour each, on both islands; and the morning paper when you make the news.
 - 🌊 **Life on the water** — swim, take a speedboat or your own jet ski from the northern pier, run the BAY REGATTA and CONTRABAND jobs, and meet the harbour patrol's launches when you're wanted at sea.
-- 🎓 **Lola's first day** — after the flight in, Lola puts you straight onto your first job: a delivery, then Lola at her switchboard, then a new look at the barber with the pay if you want it.
+- 🎓 **Lola's first day** — after the flight in and the Señora, Lola pages to introduce herself and puts you straight onto your first job: a delivery, then Lola at her switchboard, then a new look at the barber with the pay if you want it.
 - 🚓 **A city that answers** — drivers who flee or fire back, manhunts you can escape, rain and a live clock.
 - 🛗 **More to find** — a glass lift up the helipad tower, takedowns, ten Isla Verde jumps and thirty lost tapes.
 - 🔉 **A city you can hear** — traffic going by, people about, your own footsteps, the surf and the gulls, kept quiet.
