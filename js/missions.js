@@ -484,7 +484,15 @@ GAME.missions = (function () {
           ['celeste', 'No. So now we go to his.'],
           ['teo', 'Flat tyre on the causeway. Of all the nights. You all right?'],
           ['you', 'Rico has a price on my head now.'],
-          ['teo', 'Then you\'re somebody, rookie. Stay out of his streets in a hurry.']] }] } }],
+          ['teo', 'Then you\'re somebody, rookie. Stay out of his streets in a hurry.']] },
+        // and Lola, off her switchboard for once (the night call is next: story.js)
+        { set: 'tide', cast: ['teo', 'you', 'lola'], lines: [
+          ['lola', 'I don\'t come here.'],
+          ['you', 'You\'re here.'],
+          ['lola', 'Tonight I\'m off. I heard the shots on the police band.'],
+          ['teo', 'Lola doesn\'t come to the Tide. Lola doesn\'t come anywhere.'],
+          ['lola', 'Go home, Teo.'],
+          ['lola', 'And you — call me later. Late. My own line, not the switchboard.']] }] } }],
     // the old jobs, and what comes after them
     rampage1: [{ kind: 'crew', at: 'start', men: 3, boss: 'foreman', bossLook: { shirt: 0xd8c070, pants: 0x3a3a44, skin: 0xb98260, hair: 'mullet', hairCol: 0x2a1a10 }, bossHp: 110,
       time: 180, say: 'Salazar\'s foreman is still in the warehouse office.', lola: 'The foreman stayed. Make him wish he hadn\'t.',
@@ -492,7 +500,10 @@ GAME.missions = (function () {
     hit0: [{ kind: 'grab', at: 'here', color: 0x2a2a30, say: 'He dropped the collection bag.', obj: 'Take back the bag', got: 'The Señora\'s money — every envelope he picked up.' },
       { kind: 'deliver', time: 150, heavies: true, heavyT: 10, lola: 'That\'s the Señora\'s money. The lock-up, before Rico sends somebody for it.',
         obj: 'The bag to Lola\'s lock-up', late: 'Out of time — the money never made it.' }],
-    hit1: [{ kind: 'scene', script: { id: 'books', shots: [{ set: 'lockup', cast: ['celeste', 'you'], lines: [
+    hit1: [{ kind: 'scene', script: { id: 'books', shots: [{ set: 'lockup', cast: ['celeste', 'you', 'lola'], lines: [
+      ['lola', 'You\'re bleeding on my floor.'],
+      ['you', 'Some of it\'s his.'],
+      ['lola', 'Sit down before you fall down. The Señora can read while I patch you up.'],
       ['celeste', 'Rico\'s books. Every cop, every dockmaster…'],
       ['celeste', 'Well. Look who\'s here.'],
       ['you', 'Who?'],
@@ -546,6 +557,7 @@ GAME.missions = (function () {
           ['teo', 'You know what Rico does to people who owe him? He makes them useful.'],
           ['you', 'You told him about me. The plane.'],
           ['teo', 'He asked what you were. I said you were running. I liked you, kid. I still do.'],
+          ['teo', 'Lola\'s sweet on you. Has been since the beach bars. Celeste\'s got a rule about that.'],
           ['teo', 'He\'s going. High tide, six o\'clock, the marina. Tell Celeste—']] }] } },
       { kind: 'scene', script: { id: 'rat-after', shots: [
         { set: 'lockup', cast: ['lola', 'you', 'celeste'], lines: [
@@ -574,7 +586,10 @@ GAME.missions = (function () {
           ['celeste', 'Celeste. Partners call me Celeste.'],
           ['celeste', 'You never told me what you were running from.'],
           ['you', 'Doesn\'t matter. I stopped.'],
-          ['celeste', 'Both islands are ours, kid. Go and enjoy the view — you earned it.']] }] } }
+          ['celeste', 'Both islands are ours, kid. Go and enjoy the view — you earned it.'],
+          ['celeste', 'And go and see Lola.'],
+          ['you', 'Lola?'],
+          ['celeste', 'You think I don\'t listen to my own phones?']] }] } }
     ],
     // side work: the sting in the tail
     race1: [{ kind: 'heavies', time: 150, say: 'The harbour boys don\'t lose quietly — a black sedan is coming for you.', obj: 'Wreck the sore losers', late: 'They lost you — and they\'ll tell it differently.' }],

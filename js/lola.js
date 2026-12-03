@@ -148,6 +148,14 @@ GAME.lola = (function () {
     if (S && S.enabled && !S.complete) {
       // (no 'arrival' here: on the way in from the airport you have not met her)
       var nx = S.next();
+      // a night call: no ring, a time (story.js)
+      if (S.isCall && S.isCall(nx)) return { say: S.callHint() };
+      // the last of it: her, outside the lock-up, one till five (strangers.js)
+      if (nx === 'afterhours' && GAME.strangers && GAME.strangers.lolaSpot) {
+        var ls = GAME.strangers.lolaSpot();
+        return { say: 'Me. Outside the lock-up, one till five — I\'m off the switchboard. Bring a car. A nice one.',
+          acts: ls ? [mark(ls.x, ls.z, 'LOLA')] : [] };
+      }
       if (nx === 'heist') return { say: 'The Señora\'s big score: the Savings & Loan, and Rico\'s money in it. Pick THE BIG SCORE on my menu when you\'re ready.' };
       var sd = M && M.DEFS.filter(function (x) { return x.id === nx; })[0];
       if (sd && sd.start && reachable(sd.start.x, sd.start.z)) {
@@ -255,7 +263,7 @@ GAME.lola = (function () {
         'Where something is, who somebody is, how something works — you ask me. If you\'re polite.';
     }],
     ['👑 WHO IS THE SEÑORA?', function () {
-      var partner = GAME.story && GAME.story.enabled && GAME.story.complete;
+      var partner = GAME.story && GAME.story.enabled && GAME.story.passed('hit2');
       return 'Celeste Navarro. She got off a plane in \'79 with one suitcase, and now the Ocean Strip is hers — the bars, the clubs, the boardwalk, and the fast cars that run up and down it. ' +
         'She holds court upstairs at the Neon Tide. Her people wear pink and white. She doesn\'t page anybody; that\'s what I\'m for.' +
         (partner ? ' And she calls you her partner now. I\'ve never heard her call anybody that.' : ' If she ever calls you herself, run.');
@@ -360,11 +368,42 @@ GAME.lola = (function () {
   // forward to the call.
   function hello(late) {
     var S = GAME.story, me = GAME.cast ? GAME.cast.first('you') : 'Danny';
-    var act = S && S.enabled ? (S.complete ? 3 : S.actOf(S.next())) : 1;
+    // a new shirt or a new cut since she last saw you: she noticed
+    var lk = prefs().lolaLook;
+    if (lk && !GAME.firstDay()) {
+      prefs().lolaLook = null;
+      return 'New ' + (lk === 'hair' ? 'haircut' : lk === 'pants' ? 'trousers' : 'shirt') + '. Don\'t look at me like that — I notice everything. It\'s the job.';
+    }
+    var on = S && S.enabled;
+    // after the sunset (strangers.js: AFTER HOURS) and before it
+    if (on && S.complete) return late ? 'You again. Good — I couldn\'t sleep either.' : 'Hey, you. Same time tomorrow?';
+    if (on && S.next() === 'afterhours') return late ? 'You again. Good — I couldn\'t sleep.' : 'Hey, you. The town\'s quiet without you in it.';
+    var act = on ? S.actOf(S.next()) : 1;
     if (act <= 0) return late ? 'Up late, ' + me + '?' : 'Hey, ' + me + '.';
     if (act === 1) return late ? 'Can\'t sleep either?' : 'There you are.';
-    if (act === 2) return late ? 'Up late? Me too. I was hoping it was you.' : 'Hey, you. I was hoping it was you.';
-    return late ? 'You again. Good — I couldn\'t sleep.' : 'Hey, you. The town\'s quiet without you in it.';
+    return late ? 'Up late? Me too. I was hoping it was you.' : 'Hey, you. I was hoping it was you.';
+  }
+  // the barber or THREADS (shops.js): what she will notice next time
+  function noticed(what) { if (known()) { prefs().lolaLook = what; if (GAME.save) GAME.save(); } }
+  // Back on your feet from a hospital or a cell, once Rico has a price on
+  // you and before it is over: past the first time's tip, a word that is not
+  // a tip — no more than once a day on the town clock
+  var WORRY = {
+    wasted: ['Hospital. Again. I had to hear it on the police band.', 'They said you walked out of there on your own. Don\'t make me hear that again.',
+      'You scared me. Don\'t do that.', 'I called every hospital on the island before they told me which. Be careful. For me.'],
+    busted: ['A cell. I had to hear it from a desk sergeant.', 'They let you go. I\'d have come and got you myself.', 'Next time you\'re in a cell, call me first. Not the Señora. Me.']
+  };
+  function worry(kind) {
+    var S = GAME.story, pr = prefs(), list = WORRY[kind];
+    if (!list || !known() || !S || !S.enabled || !S.passed('tide') || S.passed('hit2')) return false;
+    if (!seen()[kind]) return false;   // (the first time is the tip)
+    var day = Math.floor((GAME.time || 0) / (GAME.DAY_SECONDS || 720));
+    if (pr.lolaWorry && pr.lolaWorry.day === day) return false;
+    var n = pr.lolaWorry ? pr.lolaWorry.n + 1 : 0;
+    pr.lolaWorry = { day: day, n: n };
+    if (GAME.hud && GAME.hud.pager) GAME.hud.pager('LOLA', list[n % list.length], 6);
+    if (GAME.save) GAME.save();
+    return true;
   }
   // (what she offers on the first day, by each line's mark)
   var FIRST_DAY = ['🧭', '🎓', '🚨', '🌴', '📊', '🎮', '👋'];
@@ -440,6 +479,18 @@ GAME.lola = (function () {
   function answer(v) { if (GAME.audio) GAME.audio.cashTick(); show(v); }
   // a choice is an answer: whatever it does, closing after it is not a no
   function pick() { var o = opts[sel]; if (o) { onClose = null; o.fn(); } }
+  // Calling her. When the story is waiting on a night call and it is dark,
+  // this is that call — her own line, not the switchboard (story.js) — and
+  // her menu does not come up; otherwise it is the switchboard, as ever.
+  function call() {
+    if (!known() || GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
+    if (GAME.player.state !== 'alive') return false;
+    if (GAME.story && GAME.story.ringing) {
+      if (GAME.paused) GAME.togglePause();
+      if (GAME.story.ring()) return true;
+    }
+    return open();
+  }
   function open() {
     if (!known() || GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
     if (GAME.player.state !== 'alive') return false;
@@ -496,6 +547,10 @@ GAME.lola = (function () {
     // headless: the world as she tells it, part by part
     world: function () { return WORLD.map(function (w) { return { label: w[0], say: w[1]() }; }); },
     open: open,
+    // calling her: the night call when that is what the story waits on, or her menu
+    call: call,
+    noticed: noticed,
+    worry: worry,
     offer: offer,
     close: close,
     key: key,

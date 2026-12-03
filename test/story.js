@@ -17,8 +17,10 @@
 // its acts, its scenes, its cards and its pager. What it holds the game to:
 //   1. A NEW GAME  — the plane in, Teo's car, the drive with him talking,
 //      the Señora, Lola's offer and her first day; then every story job in
-//      order, the big score's four parts, HIGH TIDE and the epilogue, the
-//      villa that comes with it, LEFTOVERS, and a replay. One ring out at a
+//      order, Lola's three night calls (dark, her own line, the third ringing
+//      out), the big score's four parts, HIGH TIDE and the epilogue, the
+//      villa that comes with it, AFTER HOURS — Lola, the lighthouse, the
+//      sunset — the credits, LEFTOVERS, and a replay. One ring out at a
 //      time, each job passed once, the next one called, nothing failed.
 //   2. A RELOAD    — saved part way through Act III and loaded again: the
 //      story, the bridges and the streets as they were, and the rest of it
@@ -129,6 +131,77 @@ var IN_PAGE = function () {
     waitFor(function () { return !M.active || M.active.state === 'run'; }, 8);
     return !!M.active;
   }
+  // A night call: the story waits on dark and on you calling her own line.
+  // Her page about tonight once the last card is away; then nightfall, the
+  // word to call, and the call (the third rings out twice, and a little
+  // later she pages back: then it is the call). And the next morning.
+  function call(id) {
+    var r = { id: id }, p0, m0, s0 = log.scenes.length;
+    tidy(); GAME.police.clearWanted(); out();
+    ff(3);
+    p0 = log.pages.length; m0 = log.msgs.length;
+    var h = GAME.dayPhase * 24;
+    if (h >= 4 && h < 19) GAME.dayPhase = 21.5 / 24;
+    ff(1.5);
+    r.word = log.pages.slice(p0).concat(log.msgs.slice(m0)).some(function (s) { return /It's dark\. Call (me|Lola)/.test(s); }) ||
+      log.pages.slice(-4).some(function (s) { return /tonight|Tonight/.test(s); });
+    r.ringing = Sy.ringing;
+    GAME.lola.call(); ff(0.3);
+    r.menu = !!GAME.lolaOpen;
+    if (id === 'call3') {
+      r.out = log.msgs[log.msgs.length - 1];
+      GAME.lola.call(); ff(0.3);
+      r.out2 = log.msgs[log.msgs.length - 1];
+      waitFor(function () { return Sy.rangOut.back; }, 40);
+      r.back = log.pages[log.pages.length - 1];
+      GAME.lola.call(); ff(0.3);
+    }
+    scenes(); tidy();
+    r.scenes = log.scenes.slice(s0);
+    r.passed = Sy.passed(id); r.next = Sy.next();
+    GAME.dayPhase = 9 / 24; ff(0.5);
+    return r;
+  }
+  // AFTER HOURS: Lola outside the lock-up one till five; a car, her pitch,
+  // GET IN, the lighthouse before the sun goes down, the scene — and the
+  // credits, run along with SPACE until they are done
+  function afterHours() {
+    var SG = GAME.strangers, r = {}, s0 = log.scenes.length;
+    tidy(); GAME.police.clearWanted(); out();
+    GAME.dayPhase = 14 / 24;
+    var ls = SG.lolaSpot();
+    GAME.test.teleport(ls.x + 30, ls.z); ff(1);
+    var q = SG.people().filter(function (p) { return p.def.id === 'lola'; })[0];
+    r.out = !!(q && q.ped);
+    var car = GAME.test.spawnCar('sports', 3, 0); ff(0.1);
+    GAME.test.enterNearestCar(car); ff(1.3);
+    // (pulled up on her side of the road, the way you would)
+    var rp = C.nearestRoadPoint(ls.x, ls.z);
+    car.pos.x = ls.x + (rp.x - ls.x) * 0.6; car.pos.z = ls.z + (rp.z - ls.z) * 0.6; car.speed = 0; ff(0.5);
+    r.pitch = GAME.scenes.active;
+    scenes();
+    r.card = GAME.lolaOpen ? GAME.lola.options() : null;
+    if (GAME.lolaOpen) GAME.lola.choose(/GET IN/);
+    waitFor(function () { car.speed = 0; car.vx = car.vz = 0; return !!SG.job && SG.job.phase === 'drive'; }, 12);
+    r.drive = SG.job ? SG.job.phase : null;
+    var to = SG.job && SG.job.to;
+    if (to) { car.pos.x = to.x + 4; car.pos.z = to.z; car.speed = 0; }
+    waitFor(function () { return GAME.scenes.active; }, 3);
+    r.sundown = +(GAME.dayPhase * 24).toFixed(1);
+    scenes();
+    r.credits = GAME.credits.active;
+    r.text = GAME.credits.text();
+    r.links = GAME.credits.links();
+    GAME.credits.key('Space');
+    waitFor(function () { return !GAME.credits.active; }, 40);
+    r.over = !GAME.credits.active && !GAME.sceneOpen;
+    waitFor(function () { return log.pages.some(function (p) { return /Thank you for the lighthouse/.test(p); }); }, 6);
+    r.page = log.pages.some(function (p) { return /Thank you for the lighthouse/.test(p); });
+    r.scenes = log.scenes.slice(s0);
+    r.complete = Sy.complete; r.next = Sy.next();
+    tidy();
+    return r;
+  }
   function heavies(a) {
     var hv = a.heavies;
     if (!hv) return true;
@@ -209,7 +282,8 @@ var IN_PAGE = function () {
   function rings() {
     return M.getBlips().filter(function (b) { return b.name; }).map(function (b) { return b.name + (b.kind === 'story' ? '*' : ''); });
   }
-  return { log: log, ff: ff, def: def, tidy: tidy, scenes: scenes, waitFor: waitFor, out: out, ride: ride, toRing: toRing, play: play, rings: rings, heavies: heavies };
+  return { log: log, ff: ff, def: def, tidy: tidy, scenes: scenes, waitFor: waitFor, out: out, ride: ride, toRing: toRing, play: play, rings: rings, heavies: heavies,
+    call: call, afterHours: afterHours };
 };
 
 // back on your feet after the wasted screen: it waits six seconds of game,
@@ -323,6 +397,14 @@ var HEIST = async function () {
     dump.push({ id: id, parts: r.parts, obj: r.obj, scenes: r.scenes });
     var ok = !r.error && r.passed && !r.fails.length;
     check('story: ' + id + ' — played through (' + r.parts.join(' → ') + ')', ok, JSON.stringify(r).slice(0, 900));
+    return r;
+  }
+  // a night call, and what it should have been
+  async function call(page, id) {
+    var r = await page.evaluate(function (id) { return window.E2E.call(id); }, id);
+    var ok = r.word && r.ringing === id && !r.menu && r.scenes.indexOf('night-' + id) >= 0 && r.passed &&
+      (id !== 'call3' || (/rings and rings/.test(r.out || '') && /Still nothing/.test(r.out2 || '') && /Call me back/.test(r.back || '')));
+    check('story: ' + id + ' — dark, her own line' + (id === 'call3' ? ', rung out twice, her page back,' : '') + ' and the call', ok, JSON.stringify(r).slice(0, 900));
     return r;
   }
   // the story's own order, but for the flight in and the big score
@@ -505,6 +587,7 @@ var HEIST = async function () {
 
   // --- Act I and Act II ---
   for (var i = 1; i < ACT_I.length; i++) await play(page, ACT_I[i]);
+  await call(page, 'call1');
   var mid = await page.evaluate(function () {
     return { rings: window.E2E.rings(), hostile: GAME.gangs.hostile(), open: GAME.isla.isOpen() };
   });
@@ -513,6 +596,7 @@ var HEIST = async function () {
   check('act I done: the side work it opened is out — DOWNTOWN DASH, UPTOWN HAVOC, HOT PLATES',
     ['DOWNTOWN DASH', 'UPTOWN HAVOC', 'HOT PLATES'].every(function (n) { return mid.rings.indexOf(n) >= 0; }), JSON.stringify(mid.rings));
   for (i = 0; i < ACT_II.length; i++) await play(page, ACT_II[i]);
+  await call(page, 'call2');
   var act2 = await page.evaluate(function () {
     return { rings: window.E2E.rings(), open: GAME.isla.isOpen(), harbour: GAME.gangs.turfAt ? GAME.gangs.turfAt(-300, 250) : null };
   });
@@ -581,7 +665,15 @@ var HEIST = async function () {
     hz.offered && hz.menu && hz.pitch && hz.cased === 1 && hz.ear === 2 && hz.wheels === 3 && hz.done === 4 && hz.paid === 25000 && hz2.next === 'rat' && hz2.benny, JSON.stringify([hz, hz2]));
   // --- the rat, and the last of it ---
   await play(page, 'rat');
+  await call(page, 'call3');
   var tide = await play(page, 'hit2');
+  var ah = await page.evaluate(function () { return window.E2E.afterHours(); });
+  check('AFTER HOURS: Lola outside the lock-up, her pitch, GET IN, the drive, the lighthouse at sundown',
+    ah.out && ah.pitch && ah.card && ah.card.join() === '✓ GET IN,✗ NOT YET' && ah.drive === 'drive' && ah.sundown >= 18 && ah.sundown <= 19 && ah.scenes.indexOf('after-hours') >= 0,
+    JSON.stringify(Object.assign({}, ah, { text: undefined })));
+  check('AFTER HOURS: then the credits — the cast, who made it, what with, the links — run to the end, the town back, and Lola\'s last page',
+    ah.credits && /THE END/.test(ah.text) && /Pranshu Parmar/.test(ah.text) && /three\.js and Claude/.test(ah.text) && ah.links.length === 4 && ah.over && ah.page && ah.complete && ah.next === null,
+    JSON.stringify(Object.assign({}, ah, { text: (ah.text || '').slice(0, 120) })));
   var end = await page.evaluate(function () {
     var E = window.E2E, M = GAME.missions, S = GAME.shops, r = {};
     r.complete = GAME.story.complete;
@@ -635,7 +727,8 @@ var HEIST = async function () {
   (await page.evaluate(function () { return window.E2E.log.tracks.slice(); })).forEach(function (t) { if (tracks.indexOf(t) < 0) tracks.push(t); });
   var chain = await page.evaluate(function () { return GAME.story.CHAIN.slice(); });
   var want = ['started-desktop', 'prologue-begun', 'prologue-done', 'scene-last-seat', 'scene-the-senora', 'guide-offered', 'isla-unlocked',
-    'heist-done', 'villa-salazar', 'story-replay', 'mission-completed-story', 'interior-home_salazar', 'scene-epilogue'];
+    'heist-done', 'villa-salazar', 'story-replay', 'mission-completed-story', 'interior-home_salazar', 'scene-epilogue',
+    'scene-after-hours', 'stranger-done-lola', 'credits-rolled', 'credits-done'];
   chain.forEach(function (id) {
     want.push('story-' + id);
     if (id !== 'arrival' && id !== 'heist') want.push('story-started-' + id);
@@ -747,11 +840,11 @@ var HEIST = async function () {
   var done = await page.evaluate(function () {
     var E = window.E2E, r = {};
     GAME.test.start(); E.ff(1);
-    r.complete = GAME.story.complete; r.rings = E.rings(); r.replays = GAME.missions.replays().map(function (d) { return d.id; });
+    r.complete = GAME.story.complete; r.next = GAME.story.next(); r.rings = E.rings(); r.replays = GAME.missions.replays().map(function (d) { return d.id; });
     return r;
   });
-  check('edges: a save that had already finished Rico has finished the story — LEFTOVERS out, the new jobs on REPLAY',
-    done.complete && done.rings.indexOf('LEFTOVERS') >= 0 && done.rings.every(function (n) { return !/\*$/.test(n); }) && ['tide', 'vega', 'villa', 'rat'].every(function (id) { return done.replays.indexOf(id) >= 0; }), JSON.stringify(done));
+  check('edges: a save that had already finished Rico has Lola\'s lighthouse still to come (LEFTOVERS after it), the new jobs on REPLAY',
+    !done.complete && done.next === 'afterhours' && done.rings.indexOf('LEFTOVERS') < 0 && done.rings.every(function (n) { return !/\*$/.test(n); }) && ['tide', 'vega', 'villa', 'rat'].every(function (id) { return done.replays.indexOf(id) >= 0; }), JSON.stringify(done));
   await ctx.close();
 
   // ============ 4. CLEAN ============

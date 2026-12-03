@@ -240,7 +240,7 @@ GAME.touch = (function () {
       '<circle cx="11" cy="5" r="1.2" fill="#fff7c8"/></svg>';
     // and Lola beside that, while her tips are on: the pause screen was the
     // only way a touchscreen could reach her (lola.js)
-    btns.lola = mkBtn('📟', 0, 0, 46, { press: function () { if (GAME.lola) GAME.lola.open(); } });
+    btns.lola = mkBtn('📟', 0, 0, 46, { press: function () { if (GAME.lola) GAME.lola.call(); } });
     btns.lola.style.right = ''; btns.lola.style.bottom = '';
     btns.lola.style.left = '314px'; btns.lola.style.top = '12px';
     btns.lola.style.fontSize = '18px';

@@ -344,7 +344,7 @@ function respawnAfterScreen() {
     GAME.world.cars.forEach(function (wc) { wc.byPlayer = false; });
     P.state = 'alive';
     // the first time back on your feet, what it cost and how to do better
-    if (GAME.lola) GAME.lola.first(kind === 'busted' ? 'busted' : 'wasted');
+    if (GAME.lola && !GAME.lola.first(kind === 'busted' ? 'busted' : 'wasted') && GAME.lola.worry) GAME.lola.worry(kind === 'busted' ? 'busted' : 'wasted');
   });
 }
 

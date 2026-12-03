@@ -137,7 +137,7 @@
       // and so does Lola, while you are talking to her
       if (GAME.lolaOpen) { GAME.lola.key(code); return; }
       // and a scene, all but the sound and the screen's own switches
-      if (GAME.sceneOpen && (GAME.scenes.key(code) || (code !== 'KeyM' && code !== 'KeyT'))) return;
+      if (GAME.sceneOpen && ((GAME.credits && GAME.credits.active ? GAME.credits.key(code) : GAME.scenes.key(code)) || (code !== 'KeyM' && code !== 'KeyT'))) return;
       // and so does the photo album, over the pause screen
       if (GAME.photo.key(code)) return;
       // and an open shop its list and its confirmation card (Esc below)
@@ -156,7 +156,7 @@
         else GAME.togglePause();
       }
       if (code === 'KeyP') GAME.hud.toggleMap();
-      if (code === 'KeyL' && !GAME.paused && !GAME.mapOpen && !GAME.shopOpen && !GAME.shareOpen) GAME.lola.open();
+      if (code === 'KeyL' && !GAME.paused && !GAME.mapOpen && !GAME.shopOpen && !GAME.shareOpen) GAME.lola.call();
       if (code === 'KeyC' && GAME.mapOpen) GAME.hud.mapClear();
       if ((code === 'Equal' || code === 'NumpadAdd') && GAME.mapOpen) GAME.hud.mapZoom(1.5);
       if ((code === 'Minus' || code === 'NumpadSubtract') && GAME.mapOpen) GAME.hud.mapZoom(1 / 1.5);
@@ -554,7 +554,7 @@
   // by hand — and only to a living driver, or closing the map over your own
   // corpse would undo the silence death just asked for.
   GAME.syncOverlayMusic = function () {
-    var over = !GAME.started || GAME.paused || GAME.mapOpen || !!GAME.shareOpen || !!GAME.shopOpen || !!GAME.lolaOpen;
+    var over = !GAME.started || GAME.paused || GAME.mapOpen || !!GAME.shareOpen || !!GAME.shopOpen || !!GAME.lolaOpen || !!(GAME.credits && GAME.credits.active);
     if (over) GAME.hud.lockHint(false);   // an overlay is a mouse screen: no "click to look" under it
     if (!GAME.audio.ctx) return;
     // a scene stops the tick too, but it is not a menu: the loops go quiet
@@ -647,7 +647,9 @@
     // harbour in the rain (export.js) had the drops hung in the air and the
     // swell set like glass for as long as the crane took.
     if (GAME.sceneOpen) {
-      GAME.scenes.update(dt);
+      // (and so do the credits, at the end of the story: credits.js)
+      if (GAME.credits && GAME.credits.active) GAME.credits.update(dt);
+      else GAME.scenes.update(dt);
       sceneSecs += dt;
       GAME.weather.drops(dt);
       GAME.city.scenery(dt, GAME.time + sceneSecs);

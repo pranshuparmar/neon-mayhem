@@ -398,6 +398,7 @@ GAME.shops = (function () {
     if (shirt) o.shirt = piece; else o.pants = piece;
     if (!had) (shirt ? c.shirts : c.pants).push(piece);   // it hangs in your wardrobe from now on
     applyOutfit(); GAME.save();
+    if (GAME.lola && GAME.lola.noticed) GAME.lola.noticed(shirt ? 'shirt' : 'pants');
     note(fromWardrobe || had ? 'Changed.' : 'Looking sharp — it\'s in your wardrobe now.');
   }
   function buyBarber(id) {
@@ -406,6 +407,7 @@ GAME.shops = (function () {
     else if (id.indexOf('skin_') === 0) { o.skin = byId(SKINTONES, id.slice(5)).hex; o.skinPicked = true; }
     else o.hairColor = id.slice(6);
     applyOutfit(); GAME.save();
+    if (id.indexOf('skin_') !== 0 && GAME.lola && GAME.lola.noticed) GAME.lola.noticed('hair');
     note(id.indexOf('skin_') === 0 ? 'New tone, same you.'
       : o.hairStyle === 'buzz' ? 'Clean down to the skin.' : 'Fresh off the chair.');
   }

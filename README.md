@@ -16,7 +16,7 @@ A free, fan-made tribute inspired by Grand Theft Auto: Vice City (2002). Everyth
 - 🚗 **Drive anything** — sports cars, bikes, a limo, an ice-cream truck, a monster truck, a tank. Drift, crash, catch fire.
 - 🚁 **Fly and sail** — a helicopter, a plane that loops and rolls, parachutes, speedboats and a jet ski. Or swim off the beach.
 - 🚓 **Outrun the law** — six stars of heat: roadblocks, spike strips, harbour launches, a helicopter, and at six, the army. Break their line of sight to lose them.
-- 📖 **Live the story** — off the plane with forty dollars, into the Señora's war with Rico Salazar: seventeen jobs in three acts, one gold ring at a time.
+- 📖 **Live the story** — off the plane with forty dollars, into the Señora's war with Rico Salazar: seventeen jobs in three acts, one gold ring at a time — and Lola, three night calls and a lighthouse at sundown.
 - 💼 **Take the work** — street races, couriers, rampages, takedowns, taxi and ambulance shifts, and favours for strangers, opening up as the story goes.
 - 🏝️ **Two islands** — the neon mainland, and Isla Verde across the channel once the story opens the bridges.
 - 🏠 **Walk in** — every shop, a casino with horse racing, a glass car showroom, and homes you can buy.
@@ -56,6 +56,7 @@ Want the details? **[Read the full tour →](docs/FEATURES.md)**
 - 💵 **Store robberies** — a gun on the clerk empties the till while you keep it there, and the law is waiting outside.
 - 🔪 **The arsenal** — bat, knife, katana, chainsaw, grenades, Molotovs, a scoped sniper rifle and a rocket launcher, and a weapon wheel to pick them from.
 - 🟣 **Gangs and turf** — Rico's crew in plum and black against the Señora's people in pink, each on their own streets, drawing on sight once Rico has a price on you, and turf that changes hands as the story goes.
+- 💗 **Lola's story** — three night calls to her own line (no ring: wait for dark and call her — the third time it rings out), then AFTER HOURS: her outside the lock-up one till five, a drive to the lighthouse on Isla Verde before the sun goes down, the thing Danny has never told anyone (you don't hear it either), and hands held into the sunset. Then the credits roll over the town, and Costa Rosa is yours.
 - 🎭 **Story jobs in acts** — a won race brings sore losers or the law, a rampage the crew behind it, the collector's bag goes back to the lock-up, and HIGH TIDE ends with Rico's stand on the marina.
 - 🎬 **Talking heads** — story jobs open on a cut to whoever is giving them — Lola at her lock-up, the Señora at the Neon Tide, Teo: letterbox, face to face, subtitles with a face drawn in code and a babble voice for everyone. Rico gets his own cuts, at his villa and on the marina.
 - 🏪 **Businesses that pay** — buy the barber, THREADS, a hardware store, the bar in the Lucky Gull, or VERDE CABS on Isla Verde (an open garage with a Tiger Cab for its owner, earning more with every fare you drive); the till fills every day for you to come and empty — and a hold-up there runs with it.

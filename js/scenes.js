@@ -26,7 +26,12 @@
 // of the shot before its first line, the subtitle down, so what is on
 // screen is all there is to look at (the plane touching down). `fadeOut`:
 // the shot ends in a dip to black and the next comes up out of it, for a
-// cut that means time has gone by. And a script with `cold: true` opens on
+// cut that means time has gone by. `side: { fx, fz }`: the two of them stand
+// shoulder to shoulder looking that way, rather than face to face, and with
+// `hands` their inner hands meet (strangers.js: the lighthouse at sundown).
+// `props()`: meshes put up for the shot and taken down after it (a low sun).
+// And `act` is handed a third thing: who(id), the figure standing in for them.
+// And a script with `cold: true` opens on
 // its first shot straight away, without the bars coming in over the game
 // (prologue.js: a new game is on the plane from its first frame).
 GAME.scenes = (function () {
@@ -198,7 +203,7 @@ GAME.scenes = (function () {
     if (s.cold) {
       cutTo(0);
       var sh0 = s.shots[0];
-      if (sh0.act) sh0.act(0, 0);
+      if (sh0.act) sh0.act(0, 0, figOf);
       shoot();
     }
     return true;
@@ -216,23 +221,30 @@ GAME.scenes = (function () {
       // three people in it is one shot, and nobody swaps places with anybody
       // on the cut (the Señora and Teo took turns on the same mark).
       var nCast = (sh.cast || []).length, three = nCast > 2, gap = three ? 1.15 : 0.8;
+      var sd = sh.side;
       (sh.cast || []).forEach(function (id, i) {
         var m = figure(id);
         if (!m) return;
         var side = three ? i - 1 : i ? 1 : -1, x = at.x + rx * gap * side, z = at.z + rz * gap * side;
+        // (shoulder to shoulder, both looking out the same way: the first
+        // on the side the figures' own +x points away from)
+        if (sd) { var ql = Math.hypot(sd.fx, sd.fz) || 1, qx = sd.fz / ql, qz = -sd.fx / ql; x = at.x + qx * 0.46 * side; z = at.z + qz * 0.46 * side; }
         var y = GAME.city.groundY(x, z);
         m.position.set(x, y, z);
         // facing the other one, cheated a little toward the camera
         var fx = -rx * side + at.nx * 0.85, fz = -rz * side + at.nz * 0.85;
+        if (sd) { fx = sd.fx; fz = sd.fz; }
         m.rotation.set(0, Math.atan2(fx, fz), 0);
         var J = m.userData.joints;
         J.armL.rotation.set(0, 0, 0); J.armR.rotation.set(0, 0, 0); J.legL.rotation.set(0, 0, 0); J.legR.rotation.set(0, 0, 0);
         m.visible = true;
         GAME.scene.add(m);
-        c.on.push({ id: id, m: m, x: x, y: y, z: z });
+        c.on.push({ id: id, m: m, x: x, y: y, z: z, side: side });
       });
       if (c.on.some(function (o) { return o.id === 'you'; })) P().mesh.visible = false;
     }
+    c.props = sh.props ? (sh.props() || []) : [];
+    c.props.forEach(function (pm) { GAME.scene.add(pm); });
     // (a shot can hold its first line back while something happens in it)
     c.wait = sh.delay || 0;
     if (c.wait > 0) {
@@ -253,9 +265,12 @@ GAME.scenes = (function () {
     var c = cur;
     for (var i = 0; i < c.on.length; i++) GAME.scene.remove(c.on[i].m);
     c.on = [];
+    (c.props || []).forEach(function (pm) { GAME.scene.remove(pm); });
+    c.props = [];
     P().mesh.visible = c.playerVis;
   }
   function who(id) { for (var i = 0; i < cur.on.length; i++) if (cur.on[i].id === id) return cur.on[i]; return null; }
+  function figOf(id) { var o = cur ? who(id) : null; return o ? o.m : null; }
 
   function nextLine() {
     var c = cur, sh = c.s.shots[c.shot];
@@ -340,7 +355,7 @@ GAME.scenes = (function () {
     if (c.shot < 0) { if (c.t >= OPEN) cutTo(0); return; }
     c.lineT += dt;
     var shN = c.s.shots[c.shot];
-    if (shN.act) shN.act(dt, c.t - c.shotT0);
+    if (shN.act) shN.act(dt, c.t - c.shotT0, figOf);
     // on the way out to black: the shot plays on under it, then the cut
     if (c.fadeT > 0) {
       c.fadeT -= dt;
@@ -393,9 +408,12 @@ GAME.scenes = (function () {
 
   // the one talking talks with their hands; everybody breathes
   function pose() {
-    var c = cur;
+    var c = cur, sh = c.shot >= 0 ? c.s.shots[c.shot] : null, hands = !!(sh && sh.hands);
     for (var i = 0; i < c.on.length; i++) {
-      var o = c.on[i], J = o.m.userData.joints, talking = o.id === c.who && c.typed < c.text.length;
+      var o = c.on[i], J = o.m.userData.joints, talking = !hands && o.id === c.who && c.typed < c.text.length;
+      // hand in hand: the inner arm out to the other's (the first's right,
+      // the second's left, by the figure's own sides)
+      if (hands) { var inner = o.side < 0 ? J.armR : J.armL; inner.rotation.z = (o.side < 0 ? 1 : -1) * 0.3; inner.rotation.x = -0.08; }
       var k = c.t * 3.1 + i * 1.7;
       J.armR.rotation.x += ((talking ? -0.35 - 0.3 * Math.abs(Math.sin(k)) : 0) - J.armR.rotation.x) * 0.15;
       J.armL.rotation.x += ((talking ? -0.12 - 0.12 * Math.abs(Math.sin(k * 0.7)) : 0) - J.armL.rotation.x) * 0.15;

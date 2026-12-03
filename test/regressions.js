@@ -9248,7 +9248,7 @@ function withTimeout(p, ms) {
       // --- where they stand: on the pavement, off every road, clear of the walls ---
       r.spots = K.people().map(function (q) {
         var rp = C.nearestRoadPoint(q.at.x, q.at.z), pr = GAME.resolveCircle(q.at.x, q.at.z, 0.5);
-        return { id: q.def.id, road: +Math.hypot(rp.x - q.at.x, rp.z - q.at.z).toFixed(1), clear: Math.abs(pr.x - q.at.x) + Math.abs(pr.z - q.at.z) < 0.05 };
+        return { id: q.def.id, story: !!q.def.story, road: +Math.hypot(rp.x - q.at.x, rp.z - q.at.z).toFixed(1), clear: Math.abs(pr.x - q.at.x) + Math.abs(pr.z - q.at.z) < 0.05 };
       });
       // --- come near one: there, marked, on the radar; walk up and he asks ---
       var ray = near('ray');
@@ -9482,8 +9482,9 @@ function withTimeout(p, ms) {
     }
     return r;
   });
+  // (and Lola's own spot outside the lock-up for AFTER HOURS, the story's: not one of the twelve)
   check('strangers: twelve of them, both islands, on the pavement, off every road and clear of the walls',
-    sg.spots.length === 12 && sg.spots.every(function (s) { return s.road >= 6.6 && s.clear; }), JSON.stringify(sg.spots));
+    sg.spots.filter(function (s) { return !s.story; }).length === 12 && sg.spots.every(function (s) { return s.road >= 6.6 && s.clear; }), JSON.stringify(sg.spots));
   check('strangers: come near and one is there, marked, and on the radar', sg.there.ped && sg.there.mark && sg.there.blip, JSON.stringify(sg.there));
   check('strangers: walk up and they ask, in their own name, yes or no',
     sg.asks.open && /RAY/.test(sg.asks.from) && sg.asks.opts.length === 2, JSON.stringify(sg.asks));
@@ -16185,7 +16186,7 @@ function withTimeout(p, ms) {
       Sy.step = 'hit0'; Sy.advance('hit0');
       r.old.skipsDone = Sy.next() === 'vega';
       GAME.bests = { hit2: 1 }; delete GAME.prefs.story;
-      r.old.ricoGone = Sy.complete && !out('hit2');
+      r.old.ricoGone = Sy.next() === 'afterhours' && !Sy.complete && !out('hit2');
       // --- THE NEON TIDE: a job of parts — the door held twice, the last car
       // stopped — and Rico's price on you after it
       delete GAME.prefs.story; GAME.bests = {}; Sy.step = 'tide';
@@ -16216,7 +16217,7 @@ function withTimeout(p, ms) {
       M.acts = false;
       Sy.step = 'hit2';
       play('hit2');
-      r.end = { complete: Sy.complete, gone: !out('hit2'), villa: GAME.shops.owns('salazar') };
+      r.end = { next: Sy.next(), gone: !out('hit2'), villa: GAME.shops.owns('salazar') };
       var d2 = def('hit2');
       if (P.inCar) GAME.exitCar();
       GAME.test.teleport(d2.start.x, d2.start.z); ff(0.3);
@@ -16302,14 +16303,257 @@ function withTimeout(p, ms) {
   check('story: side work opens with the story, and a story ring once passed is gone', st.side && st.side.shut && st.side.open, JSON.stringify(st.side));
   check('story: an old save walks into the chain where its record leaves off, and keeps its bridges',
     st.old && st.old.next === 'courier1' && st.old.legacy && st.old.open && st.old.skipsDone && st.old.ricoGone, JSON.stringify(st.old));
-  check('story: THE NEON TIDE — the door held twice, the last car stopped — and then Rico has a price on you',
-    st.tide && st.tide.parts.join() === 'crew,takedown' && st.tide.next === 'rampage1' && st.tide.hostile === true, JSON.stringify(st.tide));
+  check('story: THE NEON TIDE — the door held twice, the last car stopped — and then Rico has a price on you, and Lola\'s call',
+    st.tide && st.tide.parts.join() === 'crew,takedown' && st.tide.next === 'call1' && st.tide.hostile === true, JSON.stringify(st.tide));
   check('story: FRIENDS IN HIGH PLACES — the picture, the film home, and the bridges open',
     st.vega && st.vega.parts.join() === 'photo,deliver' && st.vega.next === 'villa' && st.vega.open, JSON.stringify(st.vega));
-  check('story: VILLA SALAZAR — the gardens, the safe, the book home', st.villa && st.villa.parts.join() === 'crew,grab,deliver' && st.villa.next === 'race3', JSON.stringify(st.villa));
-  check('story: THE RAT — three places watched, Rico\'s men at the third, and Teo', st.rat && st.rat.parts.join() === 'stake,heavies,takedown' && st.rat.next === 'hit2', JSON.stringify(st.rat));
-  check('story: HIGH TIDE is played once — passed, its ring is gone, and Villa Salazar is yours',
-    st.end && st.end.complete && st.end.gone && st.end.villa && st.end.again, JSON.stringify(st.end));
+  check('story: VILLA SALAZAR — the gardens, the safe, the book home', st.villa && st.villa.parts.join() === 'crew,grab,deliver' && st.villa.next === 'call2', JSON.stringify(st.villa));
+  check('story: THE RAT — three places watched, Rico\'s men at the third, and Teo', st.rat && st.rat.parts.join() === 'stake,heavies,takedown' && st.rat.next === 'call3', JSON.stringify(st.rat));
+  check('story: HIGH TIDE is played once — passed, its ring is gone, Villa Salazar is yours, and Lola\'s lighthouse is next',
+    st.end && st.end.next === 'afterhours' && st.end.gone && st.end.villa && st.end.again, JSON.stringify(st.end));
+
+  // ---------- 56: Lola's arc — the night calls, the lighthouse, the credits ----------
+  // Lola was a voice on a pager from the first page to the last, and the
+  // story ended on the marina. Three night calls are story steps now — no
+  // ring, it waits on dark and on you calling her own line (story.js), the
+  // third rings out and she pages back — and the last of the story is hers:
+  // AFTER HOURS, her outside the lock-up one till five, the lighthouse before
+  // the sun goes down, what Danny tells her said with no words on the
+  // screen, and hands held into the sunset (strangers.js). Then the credits
+  // (credits.js), and the town is yours.
+  var arc = await page.evaluate(function () {
+    var r = {}, P = GAME.player, Sy = GAME.story, L = GAME.lola, SG = GAME.strangers, I = GAME.isla, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = { prefs: JSON.stringify(GAME.prefs), bests: JSON.stringify(GAME.bests || {}), cash: P.cash, open: I.isOpen(), sc: GAME.scenes.enabled,
+      sg: SG.enabled, ph: GAME.dayPhase, tm: GAME.timeMode, pager: GAME.hud.pager, msg: GAME.hud.message, play: GAME.scenes.play };
+    var pages = [], msgs = [], plays = {}, spawned = [];
+    GAME.hud.pager = function (f, t) { pages.push(f + ': ' + t); return keep.pager.apply(GAME.hud, arguments); };
+    GAME.hud.message = function (t) { msgs.push(String(t)); return keep.msg.apply(GAME.hud, arguments); };
+    GAME.scenes.play = function (sc) { if (sc && sc.id) plays[sc.id] = sc; return keep.play.apply(GAME.scenes, arguments); };
+    var lastPage = function () { return pages[pages.length - 1] || ''; };
+    var at = function (h) { GAME.dayPhase = h / 24; };
+    var runScene = function () { for (var g = 0; g < 200 && GAME.scenes.active; g++) { GAME.scenes.advance(); ff(0.3); } };
+    try {
+      if (L.isOpen) L.close();
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.prefs.guide = 'done'; GAME.prefs.lolaMet = true;
+      GAME.bests = {}; delete GAME.prefs.story; delete GAME.prefs.lolaWorry; delete GAME.prefs.lolaLook;
+      GAME.prefs.storyIntro = true;
+      // (past the plane in before a frame goes by: at the chain's start the prologue would take it)
+      Sy.enabled = true; Sy.step = 'rampage0'; GAME.scenes.enabled = true; SG.enabled = false;
+      GAME.timeMode = 'auto';
+      I.setOpen(true);
+      GAME.test.teleport(-60, 40); ff(0.5);
+      // --- the chain: a call after the Tide, before the bridges, before high tide; the lighthouse last
+      var C = Sy.CHAIN;
+      r.chain = { after: [C[C.indexOf('tide') + 1], C[C.indexOf('villa') + 1], C[C.indexOf('rat') + 1]], last: C[C.length - 1] };
+      // an old save's step by the old chain, onto the new one (a step that was a call's next is the call)
+      r.restep = [0, 6, 10, 11, 15, 16, 17].map(function (n) { return Sy.testRestep(n); });
+      GAME.bests = { hit2: 1 }; delete GAME.prefs.story;
+      r.oldDone = { next: Sy.next(), complete: Sy.complete };
+      delete GAME.prefs.story; GAME.bests = {}; Sy.step = 'rampage0';
+      // --- in the daytime: her page says tonight, and L is her switchboard as ever
+      Sy.step = 'tide'; at(12); Sy.advance('tide'); ff(3.5);
+      r.day = { page: lastPage(), ringing: Sy.ringing, dark: Sy.dark, call: L.call(), menu: !!GAME.lolaOpen, scene: GAME.scenes.active };
+      if (GAME.lolaOpen) { L.choose(/WHAT SHOULD I DO/); r.day.says = L.says; L.close(); }
+      // --- once it is dark: a word to call, and calling her is the call
+      at(21); ff(0.4);
+      r.night = { nudge: lastPage(), ringing: Sy.ringing, call: L.call(), scene: GAME.scenes.active, menu: !!GAME.lolaOpen };
+      r.night.first = plays['night-call1'] ? plays['night-call1'].shots[0].lines[0][1] : '';
+      runScene(); ff(0.3);
+      r.night.next = Sy.next();
+      r.night.lines = plays['night-call1'] ? plays['night-call1'].shots[0].lines.length : 0;
+      // --- not with the law on you: her menu, and lose them first
+      Sy.step = 'call2'; at(22); ff(0.3);
+      GAME.police.setWanted(1); ff(0.1);
+      r.wanted = { ringing: Sy.ringing, hint: Sy.callHint() };
+      GAME.police.clearWanted(); ff(0.1);
+      // --- with the clock pinned it is any time; with the scenes off, her word on the pager
+      at(12); GAME.timeMode = 'day';
+      r.pinned = { dark: Sy.dark, ringing: Sy.ringing };
+      GAME.timeMode = 'auto'; at(22);
+      GAME.scenes.enabled = false;
+      r.off = { call: L.call(), scene: GAME.scenes.active, page: lastPage(), next: Sy.next() };
+      GAME.scenes.enabled = true;
+      // --- the third call: it rings out, twice; a little later she pages to say call back
+      Sy.step = 'rat'; at(22); Sy.advance('rat'); ff(3.5);
+      r.c3 = { page: lastPage(), call: L.call(), scene: GAME.scenes.active, menu: !!GAME.lolaOpen, msg: msgs[msgs.length - 1], rang: Sy.rangOut.rang };
+      L.call(); r.c3.msg2 = msgs[msgs.length - 1];
+      ff(26);
+      r.c3.back = Sy.rangOut.back; r.c3.backPage = lastPage();
+      r.c3.call2 = L.call(); r.c3.scene2 = GAME.scenes.active; r.c3.first = plays['night-call3'] ? plays['night-call3'].shots[0].lines[0][1] : '';
+      runScene(); ff(0.3);
+      r.c3.next = Sy.next();
+      // --- her remarks: a new shirt noticed, once; a worried page once Rico has a price on you, once a day
+      Sy.step = 'rampage1'; at(12);
+      L.noticed('shirt');
+      L.open(); r.look = { first: L.says }; L.close();
+      L.open(); r.look.again = L.says; L.close();
+      L.first('wasted'); ff(0.2);
+      delete GAME.prefs.lolaWorry;
+      r.worry = { first: L.worry('wasted'), page: lastPage(), twice: L.worry('wasted') };
+      delete GAME.prefs.lolaWorry; Sy.step = 'courier1'; r.worry.early = L.worry('wasted');
+      delete GAME.prefs.lolaWorry; Sy.step = 'afterhours'; r.worry.over = L.worry('wasted');
+      delete GAME.prefs.lolaWorry;
+      // --- on a fresh boot the strangers are set out before the lock-up is built
+      // (heist.js, a tick later): Lola, whose spot is off its door, joins them
+      // once it is there, rather than never
+      SG.enabled = true; SG.allHours = false;
+      var shed0 = GAME.heist.shed;
+      try {
+        GAME.heist.shed = function () { return null; };
+        SG.testForgetSpot(); SG.reset(); ff(1 / 30);
+        r.boot = { before: SG.people().some(function (q) { return q.def.id === 'lola'; }) };
+      } finally { GAME.heist.shed = shed0; }
+      ff(1 / 30);
+      r.boot.after = SG.people().some(function (q) { return q.def.id === 'lola'; });
+      r.boot.n = SG.people().length;
+      // --- AFTER HOURS: not out before the story is there; then one till five, outside the lock-up
+      Sy.step = 'hit2'; SG.reset();
+      var ls = SG.lolaSpot(), lola = function () { return SG.people().filter(function (q) { return q.def.id === 'lola'; })[0]; };
+      at(14); GAME.test.teleport(ls.x + 25, ls.z); ff(1);
+      r.before = { ped: !!(lola() && lola().ped) };
+      Sy.step = 'afterhours'; ff(1);
+      var q = lola();
+      r.ah = { ped: !!(q && q.ped), blip: SG.blips().some(function (b) { return b.color === '#ff6fb8'; }), listed: SG.hours().some(function (h) { return h.id === 'lola'; }), total: SG.total,
+        onHours: SG.onHours('lola'), leftovers: GAME.missions.getBlips().some(function (b) { return b.name === 'LEFTOVERS'; }) };
+      at(20); ff(1); r.ah.night = !!q.ped; r.ah.nightHours = SG.onHours('lola');
+      GAME.timeMode = 'night'; r.ah.pinned = SG.onHours('lola'); GAME.timeMode = 'auto';
+      at(14); ff(1); r.ah.back = !!q.ped;
+      // she asks face to face, and her card
+      var car = GAME.test.spawnCar('sports', 6, 0); spawned.push(car); ff(0.2); GAME.test.enterNearestCar(car); ff(0.5);
+      // (pulled up on her side of the road, the way you would)
+      var lrp = GAME.city.nearestRoadPoint(ls.x, ls.z);
+      var pull = function () { car.pos.x = ls.x + (lrp.x - ls.x) * 0.6; car.pos.z = ls.z + (lrp.z - ls.z) * 0.6; car.speed = 0; car.vx = car.vz = 0; ff(0.3); };
+      var board = function () { for (var i = 0; i < 300 && SG.job && SG.job.phase !== 'drive'; i++) { car.speed = 0; car.vx = car.vz = 0; ff(1 / 30); } };
+      pull();
+      r.ah.pitch = GAME.scenes.active;
+      runScene();
+      r.ah.card = GAME.lolaOpen ? L.options() : null;
+      L.choose(/GET IN/); ff(0.2);
+      board();
+      r.ah.job = SG.job ? { id: SG.job.def.id, phase: SG.job.phase, timer: Math.round(SG.job.timer) } : null;
+      // late: the sun goes down on the way, and she will be back tomorrow
+      if (SG.job) SG.job.timer = 0.3;
+      ff(1.2);
+      r.late = { job: !!SG.job, msg: msgs.filter(function (m) { return /^AFTER HOURS — /.test(m); }).pop() || '', next: Sy.next() };
+      if (P.inCar) GAME.exitCar(); ff(0.3);
+      GAME.test.teleport(ls.x + 500, ls.z); ff(1.5);
+      GAME.test.teleport(ls.x + 25, ls.z); ff(1.5);
+      r.late.back = !!(lola() && lola().ped);
+      // again, all the way: in the car, to the lighthouse
+      GAME.test.teleport(car.pos.x + 3, car.pos.z); ff(0.3);
+      GAME.test.enterNearestCar(car); ff(0.5);
+      pull(); runScene();
+      if (GAME.lolaOpen) L.choose(/GET IN/); ff(0.2);
+      board();
+      r.drive = { job: !!SG.job, phase: SG.job && SG.job.phase };
+      var to = SG.job && SG.job.to;
+      if (to) { car.pos.x = to.x + 4; car.pos.z = to.z; car.speed = 0; ff(0.6); }
+      r.fin = { scene: GAME.scenes.active, hour: +(GAME.dayPhase * 24).toFixed(2) };
+      var ahs = plays['after-hours'];
+      if (ahs) {
+        var tx = function (k) { return ahs.shots[k].lines.map(function (l) { return l[0] + ':' + l[1]; }); };
+        r.fin.shots = ahs.shots.length;
+        r.fin.tell = tx(0).pop();
+        r.fin.secret = tx(1);
+        r.fin.react = tx(2);
+        r.fin.hands = { hands: !!ahs.shots[3].hands, side: !!ahs.shots[3].side, props: typeof ahs.shots[3].props === 'function', cast: ahs.shots[3].cast.join(), line: tx(3).join() };
+      }
+      // the secret: his voice and his hands, and the screen says nothing
+      for (var g = 0; g < 400 && GAME.scenes.active; g++) {
+        var ln = GAME.scenes.line;
+        if (ln && ln.shot === 1 && !r.fin.said) r.fin.said = { text: ln.text, who: ln.who };
+        if (ln && ln.shot === 3 && !r.fin.held) r.fin.held = true;
+        ff(0.25);
+      }
+      // --- and then the credits
+      r.cr = { active: GAME.credits.active, frozen: GAME.sceneOpen, hud: document.body.classList.contains('credits-on'), complete: Sy.complete,
+        text: GAME.credits.text(), links: GAME.credits.links(), fast: GAME.credits.key('Space'), swallow: GAME.credits.key('KeyW') };
+      ff(5);
+      r.cr.p = GAME.credits.progress;
+      GAME.credits.skip(); ff(3.5);
+      r.free = { active: GAME.credits.active, frozen: GAME.sceneOpen, hud: document.body.classList.contains('credits-on'), seen: !!GAME.prefs.creditsSeen,
+        time: GAME.timeMode, next: Sy.next(), complete: Sy.complete, page: lastPage(), leftovers: GAME.missions.getBlips().some(function (b) { return b.name === 'LEFTOVERS'; }) };
+      L.open(); r.free.hello = L.says; L.close();
+      GAME.test.teleport(ls.x + 500, ls.z); ff(1);
+      at(14); GAME.test.teleport(ls.x + 25, ls.z); ff(1.5);
+      r.free.lola = !!(lola() && lola().ped);
+      // they end on their own, too
+      var ended = null;
+      r.own = { rolled: GAME.credits.roll(function (sk) { ended = sk; }) };
+      ff(80);
+      r.own.active = GAME.credits.active; r.own.ended = ended;
+    } catch (e) { r.error = String(e && e.stack || e); }
+    finally {
+      if (GAME.credits.active) GAME.credits.skip();
+      if (GAME.scenes.active) GAME.scenes.skip();
+      GAME.prologue.reset();
+      ff(0.3);
+      if (SG.job) SG.abandon();
+      if (L.isOpen) L.close();
+      if (P.inCar) GAME.exitCar();
+      spawned.forEach(function (c) { if (!c.gone) GAME.vehicles.removeCar(c); });
+      GAME.hud.pager = keep.pager; GAME.hud.message = keep.msg; GAME.scenes.play = keep.play;
+      Sy.enabled = false;
+      GAME.prefs = JSON.parse(keep.prefs); GAME.bests = JSON.parse(keep.bests); P.cash = keep.cash;
+      I.setOpen(keep.open);
+      GAME.scenes.enabled = keep.sc;
+      SG.reset(); SG.enabled = keep.sg; SG.allHours = true;
+      GAME.dayPhase = keep.ph; GAME.timeMode = keep.tm;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  if (arc.error) console.log('  (group 56: ' + arc.error + ')');
+  check('lola arc: three night calls are story steps — after the Tide, after the villa, after the rat — and the lighthouse is the last of it',
+    arc.chain && arc.chain.after.join() === 'call1,call2,call3' && arc.chain.last === 'afterhours', JSON.stringify(arc.chain));
+  check('lola arc: an old save keeps its place — a step that waited on a job now waits on the call before it, and a finished story has the lighthouse to come',
+    arc.restep && arc.restep.join() === 'arrival,call1,villa,call2,rat,call3,afterhours' && arc.oldDone.next === 'afterhours' && !arc.oldDone.complete,
+    JSON.stringify([arc.restep, arc.oldDone]));
+  check('lola arc: in the daytime her page says tonight, and L is the switchboard, with how long till dark',
+    arc.day && /Call me tonight/.test(arc.day.page) && !arc.day.ringing && !arc.day.dark && arc.day.menu && !arc.day.scene && /It gets dark about seven/.test(arc.day.says || ''),
+    JSON.stringify(arc.day));
+  check('lola arc: once it is dark she says so, and calling her is the call — a scene on the phone, and the story goes on',
+    arc.night && /It's dark\. Call me/.test(arc.night.nudge) && arc.night.ringing === 'call1' && arc.night.call && arc.night.scene && !arc.night.menu &&
+    arc.night.first === 'You called.' && arc.night.lines >= 8 && arc.night.next === 'rampage1', JSON.stringify(arc.night));
+  check('lola arc: not with the law on you — lose them first', arc.wanted && arc.wanted.ringing === null && /Lose the law first/.test(arc.wanted.hint), JSON.stringify(arc.wanted));
+  check('lola arc: with the clock pinned it is any time; with the scenes off the call is her word on the pager',
+    arc.pinned && arc.pinned.dark && arc.pinned.ringing === 'call2' && arc.off.call && !arc.off.scene && /lighthouse/.test(arc.off.page) && arc.off.next === 'race3',
+    JSON.stringify([arc.pinned, arc.off]));
+  check('lola arc: the third call rings out, twice, and she pages back to say call — then the call',
+    arc.c3 && /Rico sails at six/.test(arc.c3.page) && arc.c3.call && !arc.c3.scene && !arc.c3.menu && /rings and rings/.test(arc.c3.msg) && arc.c3.rang === 1 &&
+    /Still nothing/.test(arc.c3.msg2) && arc.c3.back && /Call me back/.test(arc.c3.backPage) && arc.c3.scene2 && /I didn't pick up/.test(arc.c3.first) && arc.c3.next === 'hit2',
+    JSON.stringify(arc.c3));
+  check('lola arc: she notices a new shirt, once', arc.look && /^New shirt\. .*I notice everything/.test(arc.look.first) && !/New shirt/.test(arc.look.again || ''), JSON.stringify(arc.look));
+  check('lola arc: back from the hospital once Rico has a price on you, a word from her — once a day, and not before the Tide or after the marina',
+    arc.worry && arc.worry.first && /^LOLA: /.test(arc.worry.page) && !arc.worry.twice && !arc.worry.early && !arc.worry.over, JSON.stringify(arc.worry));
+  check('lola arc: on a fresh boot Lola\'s spot waits for the lock-up to be built, and she joins the others when it is',
+    arc.boot && !arc.boot.before && arc.boot.after && arc.boot.n === 13, JSON.stringify(arc.boot));
+  check('lola arc: AFTER HOURS — not out before the story gets there; then Lola outside the lock-up one till five, a pink blip, not one of the strangers, and no LEFTOVERS ring at her door yet',
+    arc.before && !arc.before.ped && arc.ah.ped && arc.ah.blip && !arc.ah.listed && arc.ah.total === 12 && arc.ah.onHours && !arc.ah.night && !arc.ah.nightHours && arc.ah.pinned && arc.ah.back && !arc.ah.leftovers,
+    JSON.stringify([arc.before, arc.ah]));
+  check('lola arc: she asks face to face, the card says GET IN, and the clock runs to sundown',
+    arc.ah && arc.ah.pitch && arc.ah.card && arc.ah.card.join() === '✓ GET IN,✗ NOT YET' && arc.ah.job && arc.ah.job.id === 'lola' && arc.ah.job.phase === 'drive' && arc.ah.job.timer >= 140,
+    JSON.stringify(arc.ah));
+  check('lola arc: late, and the sun goes down — she will be outside again, one till five, and the story waits',
+    arc.late && !arc.late.job && /one till five/.test(arc.late.msg) && arc.late.next === 'afterhours' && arc.late.back, JSON.stringify(arc.late));
+  check('lola arc: at the lighthouse the sun is going down — she asks, he tells her, and the screen says only "…"',
+    arc.fin && arc.fin.scene && arc.fin.hour >= 18 && arc.fin.hour <= 18.8 && arc.fin.shots === 4 && arc.fin.tell === 'lola:Tell me.' &&
+    arc.fin.secret.join() === 'you:…' && arc.fin.said && arc.fin.said.text === '…', JSON.stringify(arc.fin));
+  check('lola arc: she is surprised, and she is with him whatever it is — and they hold hands into the sunset',
+    arc.fin && arc.fin.react && /Oh\./.test(arc.fin.react[0]) && /bit of a surprise/.test(arc.fin.react.join()) && /whatever the case is — I'm always with you/.test(arc.fin.react.join()) &&
+    arc.fin.hands.hands && arc.fin.hands.side && arc.fin.hands.props && arc.fin.held, JSON.stringify(arc.fin));
+  check('lola arc: then the credits — the world held, the HUD away, the story complete, the cast, who made it, what with, and the links',
+    arc.cr && arc.cr.active && arc.cr.frozen && arc.cr.hud && arc.cr.complete && /THE END/.test(arc.cr.text) && /Congratulations, and thank you for playing/.test(arc.cr.text) &&
+    /Pranshu Parmar/.test(arc.cr.text) && /BUILT WITHthree\.js and Claude/.test(arc.cr.text) && /THANK YOU FOR PLAYING/.test(arc.cr.text) && arc.cr.fast && arc.cr.swallow && arc.cr.p > 0 &&
+    arc.cr.links.join() === 'https://github.com/pranshuparmar,mailto:pranshu.parmar@gmail.com,https://github.com/pranshuparmar/neon-mayhem,https://pranshuparmar.github.io/neon-mayhem/',
+    JSON.stringify(arc.cr && { active: arc.cr.active, frozen: arc.cr.frozen, hud: arc.cr.hud, complete: arc.cr.complete, links: arc.cr.links, p: arc.cr.p }));
+  check('lola arc: after them the town is yours — the world back, the clock running, Lola\'s last page and LEFTOVERS with it, her hello, and no more Lola on the kerb',
+    arc.free && !arc.free.active && !arc.free.frozen && !arc.free.hud && arc.free.seen && arc.free.time === 'auto' && arc.free.next === null && arc.free.complete &&
+    /Thank you for the lighthouse/.test(arc.free.page) && arc.free.leftovers && /^(Hey, you\. Same time tomorrow\?|You again\.)/.test(arc.free.hello || '') && !arc.free.lola, JSON.stringify(arc.free));
+  check('lola arc: the credits end on their own', arc.own && arc.own.rolled && !arc.own.active && arc.own.ended === false, JSON.stringify(arc.own));
 
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
