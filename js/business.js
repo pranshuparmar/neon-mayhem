@@ -93,7 +93,7 @@ GAME.business = (function () {
       s.till[id] = Math.min(c, was + rate(id) * dt / dayLen());
       if (s.till[id] >= c && was < c && !s.told[id]) {
         s.told[id] = true;
-        GAME.hud.pager('LOLA', 'The till at ' + nameOf(id) + ' is full, kid. Money sat on a counter is money somebody else is looking at.', 7);
+        GAME.hud.pager('LOLA', 'The till at ' + nameOf(id) + ' is full. Money sat on a counter is money somebody else is looking at.', 7);
       }
     }
     // (kept, a few times a minute, rather than every tick)

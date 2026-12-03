@@ -531,6 +531,12 @@ function withTimeout(p, ms) {
     // three seconds in. Every group below measures the game as it was
     // before she offered; group 5q asks it for itself.
     GAME.prefs.guide = 'done';
+    // And the jobs as they were before the story was a chain (story.js): every
+    // ring out from the start, in any order, as often as you like, and the
+    // bridges opened by four of them or every jump. Every group below plays
+    // and measures the jobs that way; the story group turns the chain on for
+    // itself. (With it off, nobody is on a plane in either: prologue.js.)
+    GAME.story.enabled = false;
     // And the bay empty: the leisure fleet (sealife.js) puts boats out
     // wherever there is sea near you, and the groups on the water measure
     // races, swims and moorings as they were before anybody else was out
@@ -1697,6 +1703,7 @@ function withTimeout(p, ms) {
   }, null, { timeout: 90000 });
   var hybrid = await hpage.evaluate(function () {
     GAME.prefs.guide = 'done';   // her welcome answered, as on the main page
+    GAME.story.enabled = false;   // and the jobs as they were, no plane in
     if (GAME.strangers) GAME.strangers.enabled = false;   // and the strangers stood down, as there
     if (GAME.heist) GAME.heist.enabled = false;
     if (GAME.scenes) GAME.scenes.enabled = false;   // and the scenes off
@@ -2472,7 +2479,7 @@ function withTimeout(p, ms) {
     ux.fonts.every(function (f) { return /Arial|Segoe|Helvetica/.test(f); }), JSON.stringify(ux.fonts));
   check('ux: the controls hint is at least 13 px', ux.hintPx >= 13, ux.hintPx + ' px');
   check('ux: the title says LOADING until it can answer, then asks for a press',
-    /id="press-enter" class="loading"/.test(html) && ux.title.cls.indexOf('loading') < 0 && /PRESS ENTER|TAP TO START/.test(ux.title.text),
+    /id="press-enter" class="loading"/.test(html) && ux.title.cls.indexOf('loading') < 0 && /PRESS ENTER|TAP TO START|PRESS ANY KEY|TAP FOR SOUND/.test(ux.title.text),
     JSON.stringify(ux.title));
   check('ux: a click just beside a pause button does not resume', ux.stillPaused);
   check('ux: a click or a tap on the empty pause screen resumes, a scrolling drag does not',
@@ -3548,8 +3555,9 @@ function withTimeout(p, ms) {
     if (P.inCar) GAME.exitCar();
     // every vehicle job's ring within reach of a car in the lane
     r.far = GAME.missions.DEFS.filter(function (d) {
-      // (a job run on the water starts on the water)
-      if (!d.start || d.type === 'rampage' || d.boat) return false;
+      // (a job run on the water starts on the water, and a story job of its
+      // own is walked into at the door it happens behind: story.js)
+      if (!d.start || d.type === 'rampage' || d.type === 'story' || d.boat) return false;
       var rp = C.nearestRoadPoint(d.start.x, d.start.z);
       return Math.hypot(rp.x - d.start.x, rp.z - d.start.z) > 3.6;
     }).map(function (d) { return d.id; });
@@ -3674,7 +3682,8 @@ function withTimeout(p, ms) {
     while (sd.stage < 2 && knocks < 40) { V.damageCar(sd, 20, 'wall'); knocks++; }
     r.knocks = knocks;
     V.removeCar(sd);
-    r.targets = M.DEFS.filter(function (d) { return d.type === 'takedown'; }).map(function (d) {
+    // (the three that were tuned: LEFTOVERS, after the story, is a job of its own)
+    r.targets = M.DEFS.filter(function (d) { return d.type === 'takedown' && /^hit[012]$/.test(d.id); }).map(function (d) {
       return Math.round(V.TYPES[d.car].hp * d.armor);
     });
 
@@ -9216,6 +9225,7 @@ function withTimeout(p, ms) {
   // Six strangers, six favours.
   var sg = await page.evaluate(async function () {
     var r = {}, P = GAME.player, C = GAME.city, K = GAME.strangers, L = GAME.lola, M = GAME.missions;
+    K.allHours = true;   // (each keeps their own hours: met here at any)
     var ff = function (s) { GAME.test.fastForward(s); };
     var keepPrefs = JSON.stringify(GAME.prefs), keepCash = P.cash;
     var msgs = [], ms0 = GAME.hud.message;
@@ -9238,7 +9248,7 @@ function withTimeout(p, ms) {
       // --- where they stand: on the pavement, off every road, clear of the walls ---
       r.spots = K.people().map(function (q) {
         var rp = C.nearestRoadPoint(q.at.x, q.at.z), pr = GAME.resolveCircle(q.at.x, q.at.z, 0.5);
-        return { id: q.def.id, road: +Math.hypot(rp.x - q.at.x, rp.z - q.at.z).toFixed(1), clear: Math.abs(pr.x - q.at.x) + Math.abs(pr.z - q.at.z) < 0.05 };
+        return { id: q.def.id, story: !!q.def.story, road: +Math.hypot(rp.x - q.at.x, rp.z - q.at.z).toFixed(1), clear: Math.abs(pr.x - q.at.x) + Math.abs(pr.z - q.at.z) < 0.05 };
       });
       // --- come near one: there, marked, on the radar; walk up and he asks ---
       var ray = near('ray');
@@ -9472,8 +9482,9 @@ function withTimeout(p, ms) {
     }
     return r;
   });
+  // (and Lola's own spot outside the lock-up for AFTER HOURS, the story's: not one of the twelve)
   check('strangers: twelve of them, both islands, on the pavement, off every road and clear of the walls',
-    sg.spots.length === 12 && sg.spots.every(function (s) { return s.road >= 6.6 && s.clear; }), JSON.stringify(sg.spots));
+    sg.spots.filter(function (s) { return !s.story; }).length === 12 && sg.spots.every(function (s) { return s.road >= 6.6 && s.clear; }), JSON.stringify(sg.spots));
   check('strangers: come near and one is there, marked, and on the radar', sg.there.ped && sg.there.mark && sg.there.blip, JSON.stringify(sg.there));
   check('strangers: walk up and they ask, in their own name, yes or no',
     sg.asks.open && /RAY/.test(sg.asks.from) && sg.asks.opts.length === 2, JSON.stringify(sg.asks));
@@ -11635,6 +11646,7 @@ function withTimeout(p, ms) {
   });
   var stick = await tpage.evaluate(function () {
     GAME.prefs.guide = 'done';   // her welcome answered, as on the main page
+    GAME.story.enabled = false;   // and the jobs as they were, no plane in
     if (GAME.strangers) GAME.strangers.enabled = false;   // and the strangers stood down, as there
     if (GAME.heist) GAME.heist.enabled = false;
     if (GAME.scenes) GAME.scenes.enabled = false;   // and the scenes off
@@ -12483,8 +12495,8 @@ function withTimeout(p, ms) {
     if (M.active) M.failActive('test');
     if (GAME.share && GAME.share.hide) GAME.share.hide();
     var bests = GAME.bests || (GAME.bests = {});
-    var keep0 = bests.rampage0, keep2 = bests.rampage2;
-    delete bests.rampage0; delete bests.rampage2;
+    var keep0 = bests.rampage0, keep2 = bests.rampage1;
+    delete bests.rampage0; delete bests.rampage1;
     for (var w = 0; w < 40 && GAME.hud.pagerText; w++) GAME.test.fastForward(0.5);
     var def = M.DEFS.filter(function (d) { return d.id === 'rampage0'; })[0];
     function walkIn(d) {
@@ -12542,8 +12554,9 @@ function withTimeout(p, ms) {
     r.retryNoScene = S.played === played1 && !S.active;
     if (M.active) M.failActive('test');
     GAME.test.fastForward(0.3);
-    // Esc cuts it short, and the job still starts
-    var def2 = M.DEFS.filter(function (d) { return d.id === 'rampage2'; })[0];
+    // Esc cuts it short, and the job still starts (HARBOUR HAVOC: side work
+    // like UPTOWN HAVOC has a pager line and no scene now)
+    var def2 = M.DEFS.filter(function (d) { return d.id === 'rampage1'; })[0];
     GAME.test.teleport(def.start.x + 30, def.start.z);
     GAME.test.fastForward(0.5);
     walkIn(def2);
@@ -12552,12 +12565,12 @@ function withTimeout(p, ms) {
     GAME.onKeyDown('Escape');
     r.skipped = !S.active;
     GAME.test.fastForward(0.2);
-    r.skipStarts = !!(M.active && M.active.def.id === 'rampage2');
+    r.skipStarts = !!(M.active && M.active.def.id === 'rampage1');
     r.notPaused = !GAME.paused;
     if (M.active) M.failActive('test');
     GAME.test.fastForward(0.2);
     // a job you have passed goes straight in
-    bests.rampage2 = 1000;
+    bests.rampage1 = 1000;
     var played2 = S.played;
     GAME.test.teleport(def.start.x + 30, def.start.z);
     GAME.test.fastForward(0.5);
@@ -12567,7 +12580,7 @@ function withTimeout(p, ms) {
     GAME.test.fastForward(0.2);
     S.enabled = false;
     if (keep0 === undefined) delete bests.rampage0; else bests.rampage0 = keep0;
-    if (keep2 === undefined) delete bests.rampage2; else bests.rampage2 = keep2;
+    if (keep2 === undefined) delete bests.rampage1; else bests.rampage1 = keep2;
     if (GAME.share && GAME.share.hide) GAME.share.hide();
     GAME.test.teleport(def.start.x + 40, def.start.z);
     GAME.test.fastForward(0.5);
@@ -13789,6 +13802,7 @@ function withTimeout(p, ms) {
   // ---------- 30: nobody blinks out of the street ----------
   var nv = await page.evaluate(function () {
     var r = {}, P = GAME.player, SG = GAME.strangers, Sc = GAME.scenes, L = GAME.lola, M = GAME.missions, C = GAME.city;
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     var ff = function (t) { GAME.test.fastForward(t); };
     var sg0 = SG.enabled, done0 = JSON.stringify((GAME.prefs || {}).strangers || {}), cash0 = P.cash, spawned = [];
     var exp0 = JSON.stringify(GAME.prefs.exported || {});
@@ -13937,6 +13951,7 @@ function withTimeout(p, ms) {
   // ---------- 31: one job at a time ----------
   var oj = await page.evaluate(function () {
     var r = {}, P = GAME.player, SG = GAME.strangers, M = GAME.missions, ff = function (t) { GAME.test.fastForward(t); };
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     var sg0 = SG.enabled, done0 = JSON.stringify(GAME.prefs.strangers || {});
     function lit() {
       var rings = 0, marks = 0;
@@ -14099,6 +14114,7 @@ function withTimeout(p, ms) {
   // range — put a fresh copy straight back on it, beside the body.
   var dd = await page.evaluate(function () {
     var r = {}, SG = GAME.strangers, ff = function (t) { GAME.test.fastForward(t); };
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     var sg0 = SG.enabled, done0 = JSON.stringify(GAME.prefs.strangers || {});
     try {
       GAME.prefs.strangers = {};
@@ -14237,6 +14253,7 @@ function withTimeout(p, ms) {
   // ---------- 39: the strangers' looks, and getting in ----------
   var gi = await page.evaluate(function () {
     var r = {}, P = GAME.player, SG = GAME.strangers, ff = function (t) { GAME.test.fastForward(t); };
+    SG.allHours = true;   // (each keeps their own hours: met here at any)
     function hx(c) { return typeof c === 'string' ? parseInt(c.replace('#', ''), 16) : c; }
     var ids = SG.people().map(function (q) { return q.def.id; });
     r.looks = ids.filter(function (id) {
@@ -14351,6 +14368,63 @@ function withTimeout(p, ms) {
   check('strangers: a street lamp between Gina and the car door, she goes round it and gets in',
     gi.lamp && gi.lamp.gina && gi.lamp.inCar && gi.lamp.secs < 6, JSON.stringify(gi.lamp));
 
+  // ---------- 39b: the strangers keep their hours, and a favour done is the last of them ----------
+  // Every one of them stood on their spot round the clock, so the town read
+  // as a row of people waiting for you. Each has hours of their own now
+  // (Ray the salesman in the morning, Sal the stargazer at night), and walks
+  // off when they are up; a favour done is that one gone for good.
+  var hrs = await page.evaluate(function () {
+    var r = {}, SG = GAME.strangers, L = GAME.lola, ff = function (t) { GAME.test.fastForward(t); };
+    var sg0 = SG.enabled, done0 = JSON.stringify(GAME.prefs.strangers || {}), ph0 = GAME.dayPhase;
+    var at = function (h) { GAME.dayPhase = h / 24; };
+    var who = function (id) { return SG.people().filter(function (q) { return q.def.id === id; })[0]; };
+    var blip = function (q) { return SG.blips().some(function (b) { return Math.hypot(b.x - q.at.x, b.z - q.at.z) < 2; }); };
+    try {
+      if (L.isOpen) L.close();
+      GAME.prefs.strangers = {}; SG.reset(); SG.enabled = true; SG.allHours = false;
+      var ray = who('ray');
+      at(8); GAME.test.teleport(ray.at.x + 20, ray.at.z); ff(0.6);
+      var pd = ray.ped;
+      r.morning = { on: SG.onHours('ray'), ped: !!pd, blip: blip(ray) };
+      at(13); ff(0.6);
+      r.after = { on: SG.onHours('ray'), ped: !!ray.ped, blip: blip(ray), walked: !!pd && !pd.gone && !pd.dead };
+      GAME.test.teleport(ray.at.x + 2, ray.at.z); ff(0.6);
+      // (asked is Ray's own pitch up; anything else open is noted, not his)
+      r.after.asked = !!L.isOpen && L.says === ray.def.ask;
+      if (L.isOpen && !r.after.asked) r.after.other = (L.says || '').slice(0, 80);
+      if (L.isOpen) L.close();
+      GAME.test.teleport(ray.at.x + 400, ray.at.z); ff(0.6);
+      at(9); GAME.test.teleport(ray.at.x + 20, ray.at.z); ff(0.6);
+      r.nextDay = { ped: !!ray.ped };
+      // round midnight: Sal's hours run 8pm to 2am
+      r.sal = { late: (at(23.5), SG.onHours('sal')), small: (at(1), SG.onHours('sal')), day: (at(12), SG.onHours('sal')) };
+      // done is done: at his hours, on his spot, nobody
+      GAME.prefs.strangers.ray = true;
+      GAME.test.teleport(ray.at.x + 400, ray.at.z); ff(0.6);
+      at(8); GAME.test.teleport(ray.at.x + 20, ray.at.z); ff(0.6);
+      r.done = { ped: !!ray.ped, blip: blip(ray) };
+      // and Lola says who is left, and when
+      at(8);
+      L.open(); L.choose(/TELL ME ABOUT…/); L.choose(/STRANGERS/);
+      r.lola = L.says; L.close();
+      r.every = SG.people().every(function (q) { return q.def.hours && q.def.hours.length === 2; });
+    } finally {
+      if (L.isOpen) L.close();
+      GAME.prefs.strangers = JSON.parse(done0);
+      SG.reset(); SG.enabled = sg0; SG.allHours = true;
+      GAME.dayPhase = ph0;
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  check('strangers: each keeps their own hours — Ray is out at 8am, and as they end he walks off up the street, not out of the world',
+    hrs.every && hrs.morning.on && hrs.morning.ped && hrs.morning.blip && !hrs.after.on && !hrs.after.ped && !hrs.after.blip && hrs.after.walked && !hrs.after.asked && hrs.nextDay.ped,
+    JSON.stringify(hrs));
+  check('strangers: hours can run past midnight — Sal the stargazer is out at 11:30pm and 1am, not at noon', hrs.sal && hrs.sal.late && hrs.sal.small && !hrs.sal.day, JSON.stringify(hrs.sal));
+  check('strangers: a favour done is the last of them — at his hours, on his spot, nobody', hrs.done && !hrs.done.ped && !hrs.done.blip, JSON.stringify(hrs.done));
+  check('strangers: Lola says who is left to help and when they are about, and not who is done',
+    /Still to help:/.test(hrs.lola || '') && /Dani, 6pm–11pm/.test(hrs.lola) && /Mrs\. Albescu, 7am–noon/.test(hrs.lola) && !/Ray,/.test(hrs.lola), hrs.lola);
+
   // ---------- 40: the ferris wheel, and the camera on rides ----------
   var fw2 = await page.evaluate(function () {
     var r = {}, I = GAME.interiors, P = GAME.player, ff = function (t) { GAME.test.fastForward(t); };
@@ -14458,7 +14532,7 @@ function withTimeout(p, ms) {
   check('briefing: who she is, 1986, Isla Verde, Rico and his colours, the law — and to ask again',
     wb.told && wb.told.lola && wb.told.year && !wb.told.hoods && wb.told.island && wb.told.gangs && wb.told.law && wb.told.askAgain, JSON.stringify(wb.told));
   check('briefing: TELL ME ABOUT COSTA ROSA has it all to read, part by part, and it follows the story',
-    wb.menu && wb.parts === 6 && wb.gangs && wb.back && wb.after, JSON.stringify(wb));
+    wb.menu && wb.parts === 7 && wb.gangs && wb.back && wb.after, JSON.stringify(wb));
 
   // ---------- 42: the rest of the cheats, and two more skies ----------
   // Nineteen more codes for the CHEATS box. Most of them switch a way the
@@ -14579,11 +14653,14 @@ function withTimeout(p, ms) {
       var sea = V.spawnCar('sedan', sx, 0, 0, {}); made.push(sea);
       GAME.seatInCar(sea); sea.heading = 0; sea.speed = 12;
       key('KeyW');
-      var z0 = sea.pos.z, low = 99;
-      for (var k = 0; k < 180; k++) { ff(1 / 60); low = Math.min(low, sea.pos.y); }
+      // (riding the swell: measured against the sea under it, not a fixed
+      // height — the swell's deepest trough puts a car on top of it at
+      // -0.61, and a run that met one failed a flat -0.6)
+      var z0 = sea.pos.z, low = 99, ride = 99;
+      for (var k = 0; k < 180; k++) { ff(1 / 60); low = Math.min(low, sea.pos.y); ride = Math.min(ride, sea.pos.y - Cy.seaY(sea.pos.x, sea.pos.z)); }
       key('KeyW', false);
-      r.onSea = !sea.sinking && Cy.isOpenWater(sea.pos.x, sea.pos.z) && sea.pos.z - z0 > 25 && low > -0.6;
-      r.seaRun = { moved: Math.round(sea.pos.z - z0), low: +low.toFixed(2), sinking: sea.sinking };
+      r.onSea = !sea.sinking && Cy.isOpenWater(sea.pos.x, sea.pos.z) && sea.pos.z - z0 > 25 && ride > -0.1;
+      r.seaRun = { moved: Math.round(sea.pos.z - z0), low: +low.toFixed(2), ride: +ride.toFixed(2), sinking: sea.sinking };
       out();
       // switched off, a car on the water goes under as it always did
       C.enter('SEAWAYS');
@@ -15740,6 +15817,1091 @@ function withTimeout(p, ms) {
   });
   check('getaway: it does not pull over for the cruiser on its tail — it runs, and the cruiser stays behind it',
     gy.on && !gy.yielded && gy.top > 15 && !gy.copAhead && gy.chasing, JSON.stringify(gy));
+
+  // ---------- 54b: the plane stands on a nose wheel and two mains ----------
+  // It stood on two legs under the nose and one at the tail, with no wheels,
+  // half a metre off the tarmac: on its gear the wrong way round.
+  var gear = await page.evaluate(function () {
+    var c = GAME.vehicles.spawnCar('airplane', -60, 300, 0, {});
+    var pos = c.mesh.userData.bodyMesh.geometry.attributes.position, low = [];
+    for (var i = 0; i < pos.count; i++) if (pos.getY(i) < -0.45) low.push({ x: pos.getX(i), z: pos.getZ(i) });
+    GAME.vehicles.removeCar(c);
+    var nose = low.filter(function (v) { return v.z > 2; }), mains = low.filter(function (v) { return v.z <= 2; });
+    return {
+      ground: low.length > 0 && Math.min.apply(null, low.map(function (v) { return v.z; })) > -2,   // nothing at the tail
+      nose: nose.length > 0 && nose.every(function (v) { return Math.abs(v.x) < 0.3; }),
+      left: mains.some(function (v) { return v.x < -1; }), right: mains.some(function (v) { return v.x > 1; }),
+      mainsAft: mains.every(function (v) { return Math.abs(v.x) > 1 && v.z < 0; })
+    };
+  });
+  check('the plane stands on its gear the right way round — one wheel under the nose, two behind the wing, on the ground, none at the tail',
+    gear.ground && gear.nose && gear.left && gear.right && gear.mainsAft, JSON.stringify(gear));
+
+  // ---------- 55: the story is a chain ----------
+  // Every ring was out from the first minute, in any order, as often as you
+  // liked: four of anything (or every stunt jump) opened the bridges, and
+  // HIGH TIDE — Rico's last stand — could be the first real job you took,
+  // and the tenth time he died. The story is a chain now (story.js): a new
+  // game opens on the plane in with Teo (prologue.js), one gold ring is out
+  // at a time, each is played once, the bridges open with it and only with
+  // it, and the side work opens as it goes. Every group above plays the jobs
+  // as they were; this one turns the chain on.
+  var st = await page.evaluate(function () {
+    var r = {}, P = GAME.player, M = GAME.missions, Sy = GAME.story, I = GAME.isla, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = window.__storyKeep = { prefs: JSON.stringify(GAME.prefs), bests: JSON.stringify(GAME.bests || {}), cash: P.cash, open: I.isOpen(),
+      sc: GAME.scenes.enabled, acts: M.acts, heist: GAME.heist.enabled, guide: GAME.prefs.guide };
+    var spawned = keep.spawned = [];
+    function named() { return M.getBlips().filter(function (b) { return b.name; }).map(function (b) { return b.name + (b.kind === 'story' ? '*' : ''); }); }
+    function out(id) { var d = M.DEFS.filter(function (x) { return x.id === id; })[0]; return named().some(function (n) { return n.replace('*', '') === d.name; }); }
+    function def(id) { return M.DEFS.filter(function (x) { return x.id === id; })[0]; }
+    // a story job played through, each part of it done the quick way
+    function play(id) {
+      var d = def(id), log = [], g = 0;
+      // (the last job's result card put away, as a player would: the camera
+      // will not take a picture over it)
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.test.teleport(d.start.x, d.start.z); ff(0.5);
+      // (a car beside you: test.spawnCar places it from where you stand)
+      if (!M.active && d.type === 'takedown') { var c0 = GAME.test.spawnCar('sedan', 3, 0); spawned.push(c0); ff(0.1); GAME.test.enterNearestCar(c0); ff(1.5); }
+      for (var w = 0; w < 120 && M.active && M.active.state !== 'run'; w++) ff(1 / 30);
+      while (M.active && g++ < 300) {
+        var a = M.active, s = a.stage;
+        P.health = 100;
+        if (!s) {
+          // (a takedown's own part, with the acts off)
+          if (a.phase === 'foot' && a.foot) { GAME.peds.kill(a.foot, 'test', true); ff(0.3); continue; }
+          if (a.perp && !a.perp.dead) { GAME.test.teleport(a.perp.pos.x + 12, a.perp.pos.z + 12); ff(0.1); a.perp.hp = 1; }
+          ff(0.3); continue;
+        }
+        if (log[log.length - 1] !== s.kind) log.push(s.kind);
+        if (s.kind === 'crew') {
+          if (!s.spawned) { GAME.test.teleport(s.at.x + 20, s.at.z); ff(0.3); continue; }
+          s.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m, 'test', true); });
+        } else if (s.kind === 'takedown') {
+          if (a.phase === 'foot' && a.foot) GAME.peds.kill(a.foot, 'test', true);
+          else if (a.perp && !a.perp.dead) { GAME.test.teleport(a.perp.pos.x + 12, a.perp.pos.z + 12); ff(0.1); a.perp.hp = 1; }
+        } else if (s.kind === 'heavies' || (s.kind === 'deliver' && a.heavies)) {
+          var hv = a.heavies;
+          if (hv && !hv.out) { hv.car.hp = 1; GAME.test.teleport(hv.car.pos.x + 10, hv.car.pos.z + 10); }
+          else if (hv) hv.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m, 'test', true); });
+          if (s.kind === 'deliver' && (!hv || hv.out)) GAME.test.teleport(s.to.x, s.to.z);
+        } else if (s.kind === 'deliver') GAME.test.teleport(s.to.x, s.to.z);
+        else if (s.kind === 'grab') GAME.test.teleport(s.item.x, s.item.z);
+        else if (s.kind === 'heat') GAME.police.clearWanted();
+        else if (s.kind === 'stake') { GAME.test.teleport(s.at.x + 5, s.at.z); ff((s.a.wait || 10) + 0.5); }
+        else if (s.kind === 'photo') {
+          var mx = (s.men[0].pos.x + s.men[1].pos.x) / 2, mz = (s.men[0].pos.z + s.men[1].pos.z) / 2;
+          GAME.test.teleport(mx - 30, mz); ff(0.2);
+          GAME.cam.yaw = Math.atan2(30, 0); P.heading = GAME.cam.yaw; ff(0.5);
+          if (GAME.share && GAME.share.hide) GAME.share.hide();
+          GAME.photo.snap();
+        }
+        ff(0.4);
+      }
+      return log;   // (the cuts between parts go by on the pager: the scenes are off)
+    }
+    window.__storyPlay = play;
+    // A brand new save: no bests, no story, and nothing else to show for
+    // time in town while the story reads it (jumps, homes, favours from the
+    // groups before count as an old save: story.js playedBefore). What the
+    // earlier groups left is put back once the story has made up its mind.
+    function newSave() {
+      var held = {}, PK = ['stunts', 'strangers', 'safehouses', 'garage', 'tapes', 'business'];
+      GAME.bests = {}; delete GAME.prefs.story; delete GAME.prefs.storyIntro;
+      PK.forEach(function (k) { held[k] = GAME.prefs[k]; delete GAME.prefs[k]; });
+      Sy.next();
+      PK.forEach(function (k) { if (held[k] !== undefined) GAME.prefs[k] = held[k]; });
+    }
+    try {
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.prefs.guide = 'done';
+      Sy.enabled = true;
+      // --- a brand new story starts on the plane in, beside Teo
+      newSave(); delete GAME.prefs.heist;
+      I.syncUnlock();
+      r.fresh = { next: Sy.next(), legacy: Sy.legacy, shut: !I.isOpen() };
+      ff(1);
+      var ap = GAME.prologue.apron(), car = GAME.prologue.car;
+      r.plane = { phase: GAME.prologue.phase, car: !!car && car.type === 'sports', atAirport: Math.hypot(P.pos.x - ap.x, P.pos.z - ap.z) < 8, noRings: named().length === 0 };
+      // The landing came in on a curve that had it under the airport fence
+      // and through it, wheels down at the runway's very end: it crosses the
+      // fence with height to spare now, and lands a hundred metres on.
+      var A = GAME.city.airport, Lp = GAME.prologue.LAND, atFence = null, down = null;
+      for (var lt = 0; lt <= Lp.app + Lp.roll; lt += 0.02) {
+        var ls = GAME.prologue.landing(lt);
+        if (atFence === null && ls.x >= A.fx0) atFence = ls.y;
+        if (down === null && ls.y <= 1.25) down = ls.x;
+      }
+      r.landing = { overFence: +atFence.toFixed(1), downAt: Math.round(down - A.minX) };
+      // It circled the airport at 150 metres: high, the mainland only, and
+      // Isla Verde a smudge you found out about later. It comes in low from
+      // the east now, across Isla Verde and its shut bridges, clear of every
+      // roof and hill. And the landing is seen: no line over the approach,
+      // the line once the wheels are down, the shot held till it has slowed
+      // (a press cannot cut it short), a dip to black either side of it — and
+      // a new game opens on the plane cold, with no frame of the strip first.
+      var fly = { isla: false, maxY: 0, minClear: 1e9 }, I0 = GAME.city.isla.bounds;
+      for (var ft = 0; ft <= 50; ft += 0.5) {
+        var fc = GAME.prologue.cruise(ft), top = 0;
+        if (Math.pow((fc.x - I0.cx) / I0.rx, 2) + Math.pow((fc.z - I0.cz) / I0.rz, 2) < 1) fly.isla = true;
+        for (var fdx = -15; fdx <= 15; fdx += 5) for (var fdz = -15; fdz <= 15; fdz += 5) top = Math.max(top, GAME.city.surfaceY(fc.x + fdx, fc.z + fdz, 2000));
+        fly.maxY = Math.max(fly.maxY, fc.y); fly.minClear = Math.min(fly.minClear, fc.y - top);
+      }
+      fly.maxY = Math.round(fly.maxY); fly.minClear = Math.round(fly.minClear);
+      fly.startX = Math.round(GAME.prologue.cruise(0).x);
+      var fs = GAME.prologue.script('flight'), fl1 = fs.shots[1];
+      fly.shot = { cold: !!fs.cold, out0: !!fs.shots[0].fadeOut, delay: fl1.delay, minT: fl1.minT, app: Lp.app, out1: !!fl1.fadeOut };
+      // Then it flew straight over the middle of town, past the downtown
+      // towers, and came straight in on the runway's line, no turn to say
+      // it was coming here. It keeps off the coast now, the town off the
+      // right wing, on past the airport; and the landing shot opens on a
+      // leg north off the sea west of it and a banked turn right onto the
+      // runway's line, seen from off the outside wing. And nobody spoke the
+      // moment the picture came up: three seconds of the plane first, and
+      // Teo opens with a hello.
+      fly.overTown = [];
+      for (var ot = 0; ot <= 60; ot += 0.5) {
+        var oc = GAME.prologue.cruise(ot);
+        if (oc.x > -500 && oc.x < 400 && oc.z < 500) fly.overTown.push([ot, Math.round(oc.x), Math.round(oc.z)]);
+      }
+      var tn = { bank: 0, overSea: true }, l0 = GAME.prologue.landing(0), lv = GAME.prologue.landing(Lp.level);
+      for (var tt = 0; tt < Lp.level; tt += 0.1) {
+        var tl = GAME.prologue.landing(tt);
+        tn.bank = Math.max(tn.bank, tl.roll);
+        if (tl.x > A.fx0) tn.overSea = false;
+      }
+      tn.from = +l0.h.toFixed(2); tn.to = +lv.h.toFixed(2); tn.lined = Math.abs(lv.z - A.cz) < 1;
+      var tv = fl1.view(Lp.level / 2), tp = GAME.prologue.landing(Lp.level / 2);
+      tn.camNear = Math.round(Math.hypot(tv.pos.x - tp.x, tv.pos.y - tp.y, tv.pos.z - tp.z));
+      fly.turn = tn;
+      fly.lead = fs.shots[0].delay; fly.hello = fs.shots[0].lines[0][1];
+      r.fly = fly;
+      // Teo said "Teo." and you never said a word about who you were: the
+      // whole town was built around a man with no name. On the plane you
+      // trade names, in full; at the club Teo hands you to the Señora by
+      // name, and she gives hers.
+      var said = function (sc) { var o = []; sc.shots.forEach(function (sh) { sh.lines.forEach(function (l) { o.push(l); }); }); return o; };
+      var fl = said(GAME.prologue.script('flight')), mt = said(GAME.prologue.script('meet'));
+      var full = GAME.cast.full('you'), first = GAME.cast.first('you');
+      r.names = { full: full, label: GAME.cast.name('you'),
+        teo: fl.some(function (l) { return l[0] === 'teo' && /Teo Marín/.test(l[1]); }),
+        you: fl.some(function (l) { return l[0] === 'you' && l[1].indexOf(full) >= 0; }),
+        back: fl.some(function (l) { return l[0] === 'teo' && l[1].indexOf(first) >= 0; }),
+        vouch: mt.some(function (l) { return l[0] === 'teo' && l[1].indexOf(full) >= 0; }),
+        her: mt.some(function (l) { return l[0] === 'celeste' && /Celeste Navarro/.test(l[1]); }) };
+      // Teo shot before he is in the car: he lay there, and was in the car
+      // alive and talking the moment you sat in it. Now it is over, and it
+      // starts again at the airport, Teo and all.
+      var teo0 = GAME.prologue.teo;
+      GAME.peds.kill(teo0, 'test', true); ff(0.5);
+      r.teoDead = { phase: GAME.prologue.phase, msg: (window.__msgs || []).filter(function (m) { return /LAST SEAT FAILED/.test(m); }).length > 0 };
+      ff(4);
+      var teo1 = GAME.prologue.teo;
+      r.teoDead.again = GAME.prologue.phase === 'getin' && !!teo1 && teo1 !== teo0 && !teo1.dead && !!GAME.prologue.car && !GAME.prologue.car.gone;
+      car = GAME.prologue.car;
+      // in his car, he gets in
+      if (car) { GAME.test.enterNearestCar(car); ff(3); }
+      // Every leg has a clock — you could take Teo and wander off with him
+      // for as long as you liked. Sat still past it, THE LAST SEAT fails and
+      // starts again at the airport.
+      var lt0 = GAME.prologue.legTime;
+      r.clock = { lt: Math.round(lt0), timed: lt0 > 30 && lt0 < 120 };
+      ff(lt0 + 0.5);
+      r.clock.phase = GAME.prologue.phase;
+      r.clock.msg = (window.__msgs || []).filter(function (m) { return /LAST SEAT FAILED.*slow/i.test(m); }).length > 0;
+      ff(4);
+      r.clock.back = GAME.prologue.phase === 'getin' && !!GAME.prologue.car;
+      car = GAME.prologue.car;
+      if (car) { GAME.test.enterNearestCar(car); ff(3); }
+      r.aboard = GAME.prologue.aboard;
+      // The club was three hundred metres from the airport gate — no drive at
+      // all for a man who wants to see you drive. He has you take the long
+      // way, and straight to the club is not it.
+      var door = GAME.prologue.door();
+      if (car) { car.pos.set(door.x - 9, GAME.city.groundY(door.x - 9, door.z), door.z); car.speed = 0; }
+      ff(2);
+      r.early = { phase: GAME.prologue.phase, next: Sy.next() };
+      var stops = GAME.prologue.stops(), way = [[ap.x, ap.z]], longWay = 0;
+      stops.forEach(function (sp) { way.push([sp.x, sp.z]); });
+      way.push([door.x, door.z]);
+      for (var wi = 1; wi < way.length; wi++) {
+        var wn = GAME.nav.roadPath(way[wi - 1][0], way[wi - 1][1], way[wi][0], way[wi][1]);
+        for (var wj = 1; wj < wn.length; wj++) longWay += Math.hypot(wn[wj].x - wn[wj - 1].x, wn[wj].z - wn[wj - 1].z);
+      }
+      r.longWay = Math.round(longWay);
+      stops.forEach(function (sp) { if (car) { car.pos.set(sp.x, GAME.city.groundY(sp.x, sp.z), sp.z); car.speed = 0; } ff(0.6); });
+      r.leg = GAME.prologue.leg;
+      if (car) { car.pos.set(door.x - 9, GAME.city.groundY(door.x - 9, door.z), door.z); car.speed = 0; }
+      ff(2);
+      r.met = { next: Sy.next(), done: !GAME.prologue.pending, intro: !!GAME.prefs.storyIntro };
+      // There is no cab, and no walking away from it: his car wrecked (with
+      // him in it) or left — on foot, or for another car — and it is over
+      // and starts again at the airport. (A wreck had him out and off in a
+      // cab, and X twice left the drive for any time you liked.)
+      var said2 = [], pg2 = GAME.hud.pager;
+      GAME.hud.pager = function (f, t) { said2.push(f + ': ' + t); return pg2.apply(GAME.hud, arguments); };
+      var again = function () { ff(4); return GAME.prologue.phase === 'getin' && !!GAME.prologue.car && !GAME.prologue.car.dead; };
+      var failed = function (re) { return (window.__msgs || []).slice(-8).some(function (m) { return /LAST SEAT FAILED/.test(m) && re.test(m); }); };
+      newSave(); ff(1);
+      var car2 = GAME.prologue.car;
+      if (car2) { GAME.test.enterNearestCar(car2); ff(3); }
+      r.rules = { aboard: GAME.prologue.aboard };
+      GAME.test.pressKey('KeyX', true); ff(1 / 60); GAME.test.pressKey('KeyX', false); ff(0.2);
+      GAME.test.pressKey('KeyX', true); ff(1 / 60); GAME.test.pressKey('KeyX', false); ff(0.5);
+      r.rules.x = GAME.prologue.phase === 'go' && GAME.prologue.aboard && !GAME.prologue.activeJob;
+      // (stepped out a few metres first: this is about his car, not about
+      // you going up with it)
+      if (car2) { GAME.exitCar(); ff(0.3); GAME.test.teleport(car2.pos.x + 9, car2.pos.z); ff(0.2); GAME.vehicles.damageCar(car2, 1e5, 'test'); ff(1); }
+      r.rules.wreck = { phase: GAME.prologue.phase, msg: failed(/wreck/i), state: P.state };
+      r.rules.wreck.back = again();
+      var car3 = GAME.prologue.car;
+      if (car3) { GAME.test.enterNearestCar(car3); ff(3); GAME.exitCar(); ff(0.5); GAME.test.teleport(car3.pos.x + 40, car3.pos.z); ff(0.5); }
+      r.rules.left = { phase: GAME.prologue.phase, msg: failed(/left Teo sitting/i) };
+      r.rules.left.back = again();
+      var other = GAME.test.spawnCar('sedan', -7, 0); spawned.push(other); ff(0.1);
+      if (other) { GAME.test.enterNearestCar(other); ff(1); }
+      r.rules.other = { phase: GAME.prologue.phase, msg: failed(/left Teo standing/i) };
+      if (P.inCar) GAME.exitCar();
+      r.rules.other.back = again();
+      GAME.hud.pager = pg2;
+      r.rules.cab = said2.some(function (t) { return /cab/i.test(t); });
+      // After the Señora you were left sat in his car, and her page came the
+      // moment the scene ended — one line, over a ring on the map. You are on
+      // your feet out front now, his car at the kerb and yours, and a few
+      // seconds later Lola pages: who she is, then the job, and the arrow is
+      // over his car. The first job is not a choice ("show me around / find
+      // my own way" is gone), walking off is not leaving it, and shifts and
+      // favours wait until it is done.
+      var guide0 = GAME.prefs.guide;
+      delete GAME.prefs.guide; delete GAME.prefs.lolaMet;
+      var said3 = [], pg3 = GAME.hud.pager;
+      GAME.hud.pager = function (f, t) { var up = pg3.apply(GAME.hud, arguments); if (up !== false) said3.push(f + ': ' + t); return up; };
+      var lola3 = function () { return said3.filter(function (t) { return /^LOLA/.test(t); }); };
+      var car4 = GAME.prologue.car;
+      if (car4) { GAME.test.enterNearestCar(car4); ff(3); }
+      GAME.prologue.stops().forEach(function (sp) { if (car4) { car4.pos.set(sp.x, GAME.city.groundY(sp.x, sp.z), sp.z); car4.speed = 0; } ff(0.6); });
+      var dr2 = GAME.prologue.door();
+      // (rolled up at a walking pace, under what counts as stopped: the pace
+      // stayed in the car after the scene, and it crept off down the street)
+      if (car4) { car4.pos.set(dr2.x - 9, GAME.city.groundY(dr2.x - 9, dr2.z), dr2.z); car4.speed = 3; }
+      ff(2);
+      var kerbAt = car4 ? { x: car4.pos.x, z: car4.pos.z } : null;
+      r.handoff = { next: Sy.next(), onFoot: !P.inCar, kerb: !!car4 && !car4.dead && GAME.world.cars.indexOf(car4) >= 0,
+        calling: +GAME.guide.calling.toFixed(1), early: lola3().length };
+      // Busted on the way in from the airport, and Lola paged about it — and
+      // L had her menu up — before she had said who she was. There is no
+      // Lola until her hello: no page, no tip (kept for later), no L, no
+      // ASK LOLA or TIPS on the pause screen.
+      var seen0 = GAME.prefs.lolaSeen = GAME.prefs.lolaSeen || {}, star0 = seen0.star;
+      delete seen0.star;
+      var pause = function () { GAME.togglePause(); var b = { ask: document.getElementById('pause-lola').style.display !== 'none', tips: document.getElementById('pause-tips').style.display !== 'none' }; GAME.togglePause(); return b; };
+      r.gate = { known: GAME.lola.known(), open: GAME.lola.open(), tip: GAME.lola.first('star'), page: GAME.hud.pager('LOLA', 'Before hello.'), pause: pause() };
+      if (GAME.lolaOpen) GAME.lola.close();
+      r.gate.kept = !seen0.star;
+      if (star0) seen0.star = star0;
+      ff(9);
+      r.gate.after = { known: GAME.lola.known(), met: !!GAME.prefs.lolaMet, pause: pause(), open: GAME.lola.open(), hello: GAME.lola.says };
+      if (GAME.lolaOpen) GAME.lola.close();
+      r.handoff.pages = lola3().map(function (t) { return t.slice(0, 50); });
+      r.handoff.hi = /Hi, \S+ — welcome/.test(lola3()[0] || '') && /I'm Lola/.test(lola3()[0] || '');
+      r.handoff.job = /BEACH RUN/.test(lola3()[1] || '') && /Teo's car/.test(lola3()[1] || '');
+      r.handoff.step = GAME.guide.step; r.handoff.arrow = !!car4 && GAME.guide.car === car4;
+      r.handoff.crept = kerbAt ? +Math.hypot(car4.pos.x - kerbAt.x, car4.pos.z - kerbAt.z).toFixed(2) : -1;
+      GAME.hud.pager = pg3;
+      r.firstJob = { next: Sy.next(), card: GAME.lola.isOpen, step: GAME.guide.step, guide: GAME.prefs.guide, strangers: GAME.strangers.total };
+      var away = GAME.city.nearestRoadPoint(dr2.x - 380, dr2.z - 420);   // (downtown, well off the way: on dry land)
+      GAME.test.teleport(away.x, away.z); ff(3);
+      r.firstJob.held = GAME.prefs.guide === 'on' && !!GAME.guide.step;
+      var cab = GAME.test.spawnCar('taxi', 3, 0); spawned.push(cab); ff(0.1);
+      GAME.test.enterNearestCar(cab); ff(1.5);
+      GAME.test.pressKey('KeyJ', true); ff(1 / 60); GAME.test.pressKey('KeyJ', false); ff(0.5);
+      r.firstJob.noShift = !M.active && (window.__msgs || []).some(function (m) { return /BEACH RUN first/.test(m); });
+      if (!r.firstJob.noShift) r.firstJob.why = { inCar: P.inCar, type: P.car && P.car.type, avail: GAME.jobAvailable, active: !!M.active, onJob: GAME.onJob(), wanted: GAME.police.wanted, last: (window.__msgs || []).slice(-3) };
+      if (P.inCar) GAME.exitCar(); ff(0.4);
+      // the way to the ring is on a clock, and the pause screen's ABANDON on
+      // it starts the job over out front of the club
+      r.firstJob.clock = +GAME.guide.reachTime.toFixed(1);
+      r.firstJob.abandonBtn = !!GAME.guide.activeJob;
+      r.firstJob.abandon = M.abandon(); ff(2.5);
+      r.firstJob.back = { step: GAME.guide.step, near: +Math.hypot(P.pos.x - dr2.x, P.pos.z - dr2.z).toFixed(1), clock: +GAME.guide.reachTime.toFixed(1) };
+      GAME.guide.skip(); GAME.prefs.guide = guide0 || 'done';
+      GAME.prologue.reset(); Sy.step = 'courier2'; ff(0.5);
+      // --- one ring out: the story's next, in gold
+      r.first = named();
+      // --- the first day: until BEACH RUN is in, the city keeps its side
+      // business to itself (the security van on its rounds paged a new
+      // player on the drive in with Teo). All of it asked, then again after.
+      var hold = function () {
+        var o = { day: GAME.firstDay(), quiet: GAME.streetlife.quiet };
+        o.cheat = GAME.cheats.enter('ONSPEED');
+        if (o.cheat) GAME.cheats.enter('ONSPEED');   // (typed again: off)
+        o.box = GAME.cheats.open(); if (GAME.cheatOpen) GAME.cheats.close();
+        GAME.togglePause(); o.cheatBtn = document.getElementById('pause-cheats').style.display !== 'none'; GAME.togglePause();
+        o.shops = GAME.shops.blips().length;
+        var tp = GAME.tapes.list().filter(function (t) { return !t.taken && !t.isla; })[0];
+        o.tape = { glint: GAME.tapes.nearby(tp.x, tp.z).length, seen: !!tp.mesh && tp.mesh.visible };
+        var pk = GAME.world.pickups.filter(function (p) { return p.fixed && !p.taken; })[0];
+        o.pickup = pk.mesh.visible;
+        if (!o.day) return o;
+        // (only while held: after, it would be picked up)
+        P.pos.set(pk.pos.x, pk.pos.y - 1, pk.pos.z); GAME.combat.checkPickups(); o.took = pk.taken;
+        o.crane = !!GAME.exporter.blip();
+        GAME.herald.resetCooldown(); o.paper = GAME.herald.front('manhunt', { stars: 4 });
+        GAME.lola.open(); o.lola = document.getElementById('lola-opts').textContent; if (GAME.lolaOpen) GAME.lola.close();
+        return o;
+      };
+      var ry = GAME.city.pois.resprays[0].door, rsc = null;
+      var spray = function () {
+        GAME.test.teleport(ry.x + 22, ry.z); ff(0.3);
+        if (!rsc) { rsc = GAME.vehicles.spawnCar('sedan', ry.x + 20, ry.z, 0); spawned.push(rsc); }
+        rsc.pos.x = ry.x + 20; rsc.pos.z = ry.z; rsc.speed = 0;
+        GAME.test.enterNearestCar(rsc); ff(1.3);
+        P.cash = 1000; GAME.police.setWanted(1);
+        rsc.pos.x = ry.x; rsc.pos.z = ry.z; rsc.speed = 0; ff(0.6);
+        var o = { cash: P.cash, wanted: GAME.police.wanted, inCar: P.inCar };
+        rsc.pos.x = ry.x + 20; rsc.speed = 0; ff(0.2); GAME.police.clearWanted();
+        if (P.inCar) GAME.exitCar(); ff(0.3);
+        return o;
+      };
+      r.held = hold(); r.held.spray = spray();
+      Sy.step = Sy.index('courier2') + 1; ff(0.5);
+      r.held.after = hold();
+      GAME.lola.open(); r.held.after.lola = document.getElementById('lola-opts').textContent; if (GAME.lolaOpen) GAME.lola.close();
+      r.held.after.crane = !!GAME.exporter.blip();
+      r.held.after.spray = spray();
+      Sy.step = 'courier2'; ff(0.3);
+      // --- the bridges: four jobs and every jump do not open them any more
+      GAME.bests = { race0: 1, race1: 1, race2: 1, courier0: 1 };
+      GAME.prefs.stunts = { found: {}, rewarded: true, v: 2 };
+      I.syncUnlock();
+      r.jumpsShut = !I.isOpen();
+      Sy.step = 'villa';   // past FRIENDS IN HIGH PLACES
+      I.syncUnlock();
+      r.storyOpens = I.isOpen();
+      // --- with them open, HIGH TIDE is not the island's first job
+      Sy.step = 'race3'; GAME.bests = {};
+      r.island = { climb: out('race3'), tide: out('hit2'), score: GAME.heist.offered() };
+      Sy.step = 'heist'; r.island.scoreLater = GAME.heist.offered();
+      // --- side work opens with the story, and a story ring once passed is gone
+      Sy.step = 'race0';
+      r.side = { shut: !out('race2') };
+      Sy.step = 'rampage0';
+      r.side.open = out('race2') && !out('race0');
+      // --- an old save walks into the chain where its record leaves off
+      GAME.bests = { race0: 1, courier2: 1, rampage0: 1, hit1: 1 }; delete GAME.prefs.story; GAME.prefs.stunts = { found: {} };
+      I.syncUnlock();
+      r.old = { next: Sy.next(), legacy: Sy.legacy, open: I.isOpen() };
+      Sy.step = 'hit0'; Sy.advance('hit0');
+      r.old.skipsDone = Sy.next() === 'vega';
+      GAME.bests = { hit2: 1 }; delete GAME.prefs.story;
+      r.old.ricoGone = Sy.next() === 'afterhours' && !Sy.complete && !out('hit2');
+      // --- THE NEON TIDE: a job of parts — the door held twice, the last car
+      // stopped — and Rico's price on you after it
+      delete GAME.prefs.story; GAME.bests = {}; Sy.step = 'tide';
+      M.acts = true;
+      r.tide = { parts: play('tide'), next: Sy.next(), hostile: GAME.gangs.hostile ? GAME.gangs.hostile() : null };
+    } catch (e) { r.error = String(e); }
+    return r;
+  });
+  // (a picture is taken when the next frame is drawn: let one be, so the
+  // camera is not still holding an earlier group's)
+  await page.waitForFunction(function () { return !GAME.photo.pending; }, null, { timeout: 10000 }).catch(function () {});
+  var st2 = await page.evaluate(function () {
+    var r = {}, P = GAME.player, M = GAME.missions, Sy = GAME.story, I = GAME.isla, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = window.__storyKeep, spawned = keep.spawned, play = window.__storyPlay;
+    function named() { return M.getBlips().filter(function (b) { return b.name; }).map(function (b) { return b.name + (b.kind === 'story' ? '*' : ''); }); }
+    function out(id) { var d = M.DEFS.filter(function (x) { return x.id === id; })[0]; return named().some(function (n) { return n.replace('*', '') === d.name; }); }
+    function def(id) { return M.DEFS.filter(function (x) { return x.id === id; })[0]; }
+    try {
+      // --- FRIENDS IN HIGH PLACES: the picture, the film home — and the bridges
+      I.setOpen(false);
+      Sy.step = 'vega';
+      r.vega = { parts: play('vega'), next: Sy.next(), open: I.isOpen() };
+      // --- VILLA SALAZAR and THE RAT
+      r.villa = { parts: play('villa'), next: Sy.next() };
+      Sy.step = 'rat';
+      r.rat = { parts: play('rat'), next: Sy.next() };
+      // --- HIGH TIDE, once: passed, its ring is gone, and the villa is yours
+      M.acts = false;
+      Sy.step = 'hit2';
+      play('hit2');
+      r.end = { next: Sy.next(), gone: !out('hit2'), villa: GAME.shops.owns('salazar') };
+      var d2 = def('hit2');
+      if (P.inCar) GAME.exitCar();
+      GAME.test.teleport(d2.start.x, d2.start.z); ff(0.3);
+      var c2 = GAME.test.spawnCar('sedan', 3, 0); spawned.push(c2); ff(0.1);
+      GAME.test.enterNearestCar(c2); ff(2);
+      r.end.again = P.inCar && !M.active;
+    } finally {
+      if (M.active) M.failActive('test');
+      ff(0.3);
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      if (GAME.lola.isOpen) GAME.lola.close();
+      if (P.inCar) GAME.exitCar();
+      spawned.forEach(function (c) { if (!c.gone) GAME.vehicles.removeCar(c); });
+      GAME.prologue.reset();
+      Sy.enabled = false;
+      GAME.prefs = JSON.parse(keep.prefs); GAME.bests = JSON.parse(keep.bests); P.cash = keep.cash;
+      I.setOpen(keep.open);
+      GAME.scenes.enabled = keep.sc; M.acts = keep.acts; GAME.heist.enabled = keep.heist;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); ff(0.5);
+      window.__storyPlay = window.__storyKeep = null;
+    }
+    return r;
+  });
+  for (var sk in st2) st[sk] = st2[sk];
+  check('story: a new game opens on the plane in — Teo\'s car at the airport, and no rings yet',
+    st.fresh && st.fresh.next === 'arrival' && !st.fresh.legacy && st.fresh.shut && st.plane.phase === 'getin' && st.plane.car && st.plane.atAirport && st.plane.noRings, JSON.stringify([st.fresh, st.plane]));
+  check('story: on the plane you and Teo trade names in full, and at the club he gives yours to the Señora and she gives hers',
+    st.names && /\S+ \S+/.test(st.names.full) && st.names.label !== 'YOU' && st.names.teo && st.names.you && st.names.back && st.names.vouch && st.names.her, JSON.stringify(st.names));
+  check('story: the plane in comes low from the east over Isla Verde, clear of every roof and hill',
+    st.fly && st.fly.isla && st.fly.maxY < 90 && st.fly.minClear > 15 && st.fly.startX > 1470, JSON.stringify(st.fly));
+  check('story: and then along the coast, not over the town; three seconds of it before a word, and Teo opens with a hello',
+    st.fly && st.fly.overTown.length === 0 && st.fly.lead >= 4.5 && /^Hey there!/.test(st.fly.hello), JSON.stringify(st.fly && { over: st.fly.overTown, lead: st.fly.lead, hello: st.fly.hello }));
+  check('story: the landing opens with the turn in — north off the sea, banked right onto the runway\'s line, seen from off the wing',
+    st.fly && Math.abs(st.fly.turn.from - Math.PI) < 0.05 && Math.abs(st.fly.turn.to - Math.PI / 2) < 0.05 && st.fly.turn.bank > 0.3 &&
+    st.fly.turn.overSea && st.fly.turn.lined && st.fly.turn.camNear < 40, JSON.stringify(st.fly && st.fly.turn));
+  check('story: the landing is seen — the line after touchdown, held till it slows, dips to black either side, and the scene opens cold',
+    st.fly && st.fly.shot.cold && st.fly.shot.out0 && st.fly.shot.out1 && st.fly.shot.delay > st.fly.shot.app && st.fly.shot.minT > st.fly.shot.app + 4, JSON.stringify(st.fly && st.fly.shot));
+  check('story: the plane in crosses the airport fence high, and lands a hundred metres down the runway',
+    st.landing && st.landing.overFence > 8 && st.landing.downAt >= 100, JSON.stringify(st.landing));
+  check('story: Teo killed before he is in the car — THE LAST SEAT fails, and starts again at the airport with him in one piece',
+    st.teoDead && st.teoDead.phase === 'again' && st.teoDead.msg && st.teoDead.again, JSON.stringify(st.teoDead));
+  check('story: Teo has you take the long way — a real drive, and straight to the club is not it',
+    st.longWay > 1500 && st.early && st.early.phase === 'go' && st.early.next === 'arrival' && st.leg === 3, JSON.stringify({ way: st.longWay, early: st.early, leg: st.leg }));
+  check('story: Teo gets in, and at the Neon Tide the Señora hands you to Lola',
+    st.aboard && st.met && st.met.next === 'courier2' && st.met.done && st.met.intro, JSON.stringify([st.aboard, st.met]));
+  check('story: every leg of Teo\'s drive has a clock — sat still past it, THE LAST SEAT fails and starts again',
+    st.clock && st.clock.timed && st.clock.phase === 'again' && st.clock.msg && st.clock.back, JSON.stringify(st.clock));
+  check('story: after the Señora the first job is not a choice — Lola puts you on BEACH RUN and keeps you on it; shifts and favours wait',
+    st.firstJob && st.firstJob.next === 'courier2' && !st.firstJob.card && !!st.firstJob.step && st.firstJob.guide === 'on' && st.firstJob.strangers === 0 && st.firstJob.held && st.firstJob.noShift,
+    JSON.stringify(st.firstJob));
+  check('story: THE LAST SEAT cannot be walked away from — X twice does nothing, and the pause screen has no ABANDON for it',
+    st.rules && st.rules.aboard && st.rules.x, JSON.stringify(st.rules));
+  check('story: wreck Teo\'s car, leave him sat in it, or take another car — it fails and starts again at the airport, and nobody takes a cab',
+    st.rules && st.rules.wreck.phase === 'again' && st.rules.wreck.msg && st.rules.wreck.state === 'alive' && st.rules.wreck.back &&
+    st.rules.left.phase === 'again' && st.rules.left.msg && st.rules.left.back && st.rules.other.phase === 'again' && st.rules.other.msg && st.rules.other.back && !st.rules.cab,
+    JSON.stringify(st.rules));
+  check('story: no Lola before her hello — no page, no tip, no L, no ASK LOLA or TIPS; all of it from her first page on',
+    st.gate && !st.gate.known && !st.gate.open && !st.gate.tip && st.gate.page === false && !st.gate.pause.ask && !st.gate.pause.tips && st.gate.kept &&
+    st.gate.after.known && st.gate.after.met && st.gate.after.pause.ask && st.gate.after.pause.tips && st.gate.after.open, JSON.stringify(st.gate));
+  check('story: after the Señora you are on foot by his car, and Lola pages ten seconds on — hello first, then BEACH RUN, the arrow over his car',
+    st.handoff && st.handoff.next === 'courier2' && st.handoff.onFoot && st.handoff.kerb && st.handoff.calling > 5 && st.handoff.early === 0 &&
+    st.handoff.hi && st.handoff.job && st.handoff.step === 'ride' && st.handoff.arrow, JSON.stringify(st.handoff));
+  check('story: the way to BEACH RUN is on a clock — ABANDON on the pause screen starts it over out front of the Neon Tide, on a fresh clock',
+    st.firstJob && st.firstJob.clock > 0 && st.firstJob.abandonBtn && st.firstJob.abandon && st.firstJob.back.step === 'ride' && st.firstJob.back.near < 25 && st.firstJob.back.clock > 30,
+    JSON.stringify(st.firstJob));
+  check('story: Lola says hello by name — she never calls you kid', st.gate && /^(Hey|Up late), Danny[.?]/.test(st.gate.after.hello || '') && !/\bkid\b/i.test(st.gate.after.hello || ''),
+    st.gate && st.gate.after.hello);
+  check('story: his car stays where you stopped it out front — it does not creep off down the street after the scene',
+    st.handoff && st.handoff.crept >= 0 && st.handoff.crept < 0.3, JSON.stringify(st.handoff && st.handoff.crept));
+  check('story: one ring out — the story\'s next, in gold', st.first && st.first.join() === 'BEACH RUN*', JSON.stringify(st.first));
+  var hd = st.held || {}, ha = hd.after || {};
+  check('story: the first day holds the city\'s side business — no street happenings, cheats, shop doors, tapes, pickups, export, papers or respray, and Lola talks only the job',
+    hd.day && !hd.quiet && hd.cheat === null && !hd.box && !hd.cheatBtn && hd.shops === 0 && hd.tape.glint === 0 && !hd.tape.seen && !hd.pickup && !hd.took &&
+    !hd.crane && !hd.paper && /WHAT SHOULD I DO NEXT/.test(hd.lola) && !/WHERE'S THE MONEY|TAKE ME SOMEWHERE|TELL ME ABOUT…/.test(hd.lola) &&
+    hd.spray.wanted === 1 && hd.spray.cash === 1000, JSON.stringify(hd));
+  check('story: with BEACH RUN in, all of it is back — the streets, cheats, doors, tapes, pickups, the crane, the respray and the rest of Lola\'s menu',
+    !ha.day && ha.quiet && !!ha.cheat && ha.cheatBtn && ha.shops > 0 && ha.tape.glint > 0 && ha.tape.seen && ha.pickup && ha.crane &&
+    /WHERE'S THE MONEY/.test(ha.lola) && /TAKE ME SOMEWHERE/.test(ha.lola) && ha.spray.wanted === 0 && ha.spray.cash === 900, JSON.stringify(ha));
+  check('story: four jobs and every stunt jump do not open the bridges; FRIENDS IN HIGH PLACES does', st.jumpsShut && st.storyOpens, JSON.stringify(st));
+  check('story: with the bridges open, HIGH TIDE is not the island\'s first job, and the big score waits its turn',
+    st.island && st.island.climb && !st.island.tide && !st.island.score && st.island.scoreLater, JSON.stringify(st.island));
+  check('story: side work opens with the story, and a story ring once passed is gone', st.side && st.side.shut && st.side.open, JSON.stringify(st.side));
+  check('story: an old save walks into the chain where its record leaves off, and keeps its bridges',
+    st.old && st.old.next === 'courier1' && st.old.legacy && st.old.open && st.old.skipsDone && st.old.ricoGone, JSON.stringify(st.old));
+  check('story: THE NEON TIDE — the door held twice, the last car stopped — and then Rico has a price on you, and Lola\'s call',
+    st.tide && st.tide.parts.join() === 'crew,takedown' && st.tide.next === 'call1' && st.tide.hostile === true, JSON.stringify(st.tide));
+  check('story: FRIENDS IN HIGH PLACES — the picture, the film home, and the bridges open',
+    st.vega && st.vega.parts.join() === 'photo,deliver' && st.vega.next === 'villa' && st.vega.open, JSON.stringify(st.vega));
+  check('story: VILLA SALAZAR — the gardens, the safe, the book home', st.villa && st.villa.parts.join() === 'crew,grab,deliver' && st.villa.next === 'call2', JSON.stringify(st.villa));
+  check('story: THE RAT — three places watched, Rico\'s men at the third, and Teo', st.rat && st.rat.parts.join() === 'stake,heavies,takedown' && st.rat.next === 'call3', JSON.stringify(st.rat));
+  check('story: HIGH TIDE is played once — passed, its ring is gone, Villa Salazar is yours, and Lola\'s lighthouse is next',
+    st.end && st.end.next === 'afterhours' && st.end.gone && st.end.villa && st.end.again, JSON.stringify(st.end));
+
+  // ---------- 56: Lola's arc — the night calls, the lighthouse, the credits ----------
+  // Lola was a voice on a pager from the first page to the last, and the
+  // story ended on the marina. Three night calls are story steps now — no
+  // ring, it waits on dark and on you calling her own line (story.js), the
+  // third rings out and she pages back — and the last of the story is hers:
+  // AFTER HOURS, her outside the lock-up one till five, the lighthouse before
+  // the sun goes down, what Danny tells her said with no words on the
+  // screen, and hands held into the sunset (strangers.js). Then the credits
+  // (credits.js), and the town is yours.
+  var arc = await page.evaluate(function () {
+    var r = {}, P = GAME.player, Sy = GAME.story, L = GAME.lola, SG = GAME.strangers, I = GAME.isla, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = { prefs: JSON.stringify(GAME.prefs), bests: JSON.stringify(GAME.bests || {}), cash: P.cash, open: I.isOpen(), sc: GAME.scenes.enabled,
+      sg: SG.enabled, ph: GAME.dayPhase, tm: GAME.timeMode, pager: GAME.hud.pager, msg: GAME.hud.message, play: GAME.scenes.play };
+    var pages = [], msgs = [], plays = {}, spawned = [];
+    GAME.hud.pager = function (f, t) { pages.push(f + ': ' + t); return keep.pager.apply(GAME.hud, arguments); };
+    GAME.hud.message = function (t) { msgs.push(String(t)); return keep.msg.apply(GAME.hud, arguments); };
+    GAME.scenes.play = function (sc) { if (sc && sc.id) plays[sc.id] = sc; return keep.play.apply(GAME.scenes, arguments); };
+    var lastPage = function () { return pages[pages.length - 1] || ''; };
+    var at = function (h) { GAME.dayPhase = h / 24; };
+    var runScene = function () { for (var g = 0; g < 200 && GAME.scenes.active; g++) { GAME.scenes.advance(); ff(0.3); } };
+    try {
+      if (L.isOpen) L.close();
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.prefs.guide = 'done'; GAME.prefs.lolaMet = true;
+      GAME.bests = {}; delete GAME.prefs.story; delete GAME.prefs.lolaWorry; delete GAME.prefs.lolaLook;
+      GAME.prefs.storyIntro = true;
+      // (past the plane in before a frame goes by: at the chain's start the prologue would take it)
+      Sy.enabled = true; Sy.step = 'rampage0'; GAME.scenes.enabled = true; SG.enabled = false;
+      GAME.timeMode = 'auto';
+      I.setOpen(true);
+      GAME.test.teleport(-60, 40); ff(0.5);
+      // --- the chain: a call after the Tide, before the bridges, before high tide; the lighthouse last
+      var C = Sy.CHAIN;
+      r.chain = { after: [C[C.indexOf('tide') + 1], C[C.indexOf('villa') + 1], C[C.indexOf('rat') + 1]], last: C[C.length - 1] };
+      // an old save's step by the old chain, onto the new one (a step that was a call's next is the call)
+      r.restep = [0, 6, 10, 11, 15, 16, 17].map(function (n) { return Sy.testRestep(n); });
+      GAME.bests = { hit2: 1 }; delete GAME.prefs.story;
+      r.oldDone = { next: Sy.next(), complete: Sy.complete };
+      delete GAME.prefs.story; GAME.bests = {}; Sy.step = 'rampage0';
+      // --- in the daytime: her page says tonight, and L is her switchboard as ever
+      Sy.step = 'tide'; at(12); Sy.advance('tide'); ff(3.5);
+      r.day = { page: lastPage(), ringing: Sy.ringing, dark: Sy.dark, call: L.call(), menu: !!GAME.lolaOpen, scene: GAME.scenes.active };
+      if (GAME.lolaOpen) { L.choose(/WHAT SHOULD I DO/); r.day.says = L.says; L.close(); }
+      // --- once it is dark: a word to call, and calling her is the call
+      at(21); ff(0.4);
+      r.night = { nudge: lastPage(), ringing: Sy.ringing, call: L.call(), scene: GAME.scenes.active, menu: !!GAME.lolaOpen };
+      r.night.first = plays['night-call1'] ? plays['night-call1'].shots[0].lines[0][1] : '';
+      runScene(); ff(0.3);
+      r.night.next = Sy.next();
+      r.night.lines = plays['night-call1'] ? plays['night-call1'].shots[0].lines.length : 0;
+      // --- not with the law on you: her menu, and lose them first
+      Sy.step = 'call2'; at(22); ff(0.3);
+      GAME.police.setWanted(1); ff(0.1);
+      r.wanted = { ringing: Sy.ringing, hint: Sy.callHint() };
+      GAME.police.clearWanted(); ff(0.1);
+      // --- with the clock pinned it is any time; with the scenes off, her word on the pager
+      at(12); GAME.timeMode = 'day';
+      r.pinned = { dark: Sy.dark, ringing: Sy.ringing };
+      GAME.timeMode = 'auto'; at(22);
+      GAME.scenes.enabled = false;
+      r.off = { call: L.call(), scene: GAME.scenes.active, page: lastPage(), next: Sy.next() };
+      GAME.scenes.enabled = true;
+      // --- the third call: it rings out, twice; a little later she pages to say call back
+      Sy.step = 'rat'; at(22); Sy.advance('rat'); ff(3.5);
+      r.c3 = { page: lastPage(), call: L.call(), scene: GAME.scenes.active, menu: !!GAME.lolaOpen, msg: msgs[msgs.length - 1], rang: Sy.rangOut.rang };
+      L.call(); r.c3.msg2 = msgs[msgs.length - 1];
+      ff(26);
+      r.c3.back = Sy.rangOut.back; r.c3.backPage = lastPage();
+      r.c3.call2 = L.call(); r.c3.scene2 = GAME.scenes.active; r.c3.first = plays['night-call3'] ? plays['night-call3'].shots[0].lines[0][1] : '';
+      runScene(); ff(0.3);
+      r.c3.next = Sy.next();
+      // --- her remarks: a new shirt noticed, once; a worried page once Rico has a price on you, once a day
+      Sy.step = 'rampage1'; at(12);
+      L.noticed('shirt');
+      L.open(); r.look = { first: L.says }; L.close();
+      L.open(); r.look.again = L.says; L.close();
+      L.first('wasted'); ff(0.2);
+      delete GAME.prefs.lolaWorry;
+      r.worry = { first: L.worry('wasted'), page: lastPage(), twice: L.worry('wasted') };
+      delete GAME.prefs.lolaWorry; Sy.step = 'courier1'; r.worry.early = L.worry('wasted');
+      delete GAME.prefs.lolaWorry; Sy.step = 'afterhours'; r.worry.over = L.worry('wasted');
+      delete GAME.prefs.lolaWorry;
+      // --- on a fresh boot the strangers are set out before the lock-up is built
+      // (heist.js, a tick later): Lola, whose spot is off its door, joins them
+      // once it is there, rather than never
+      SG.enabled = true; SG.allHours = false;
+      var shed0 = GAME.heist.shed;
+      try {
+        GAME.heist.shed = function () { return null; };
+        SG.testForgetSpot(); SG.reset(); ff(1 / 30);
+        r.boot = { before: SG.people().some(function (q) { return q.def.id === 'lola'; }) };
+      } finally { GAME.heist.shed = shed0; }
+      ff(1 / 30);
+      r.boot.after = SG.people().some(function (q) { return q.def.id === 'lola'; });
+      r.boot.n = SG.people().length;
+      // --- AFTER HOURS: not out before the story is there; then one till five, outside the lock-up
+      Sy.step = 'hit2'; SG.reset();
+      var ls = SG.lolaSpot(), lola = function () { return SG.people().filter(function (q) { return q.def.id === 'lola'; })[0]; };
+      at(14); GAME.test.teleport(ls.x + 25, ls.z); ff(1);
+      r.before = { ped: !!(lola() && lola().ped) };
+      Sy.step = 'afterhours'; ff(1);
+      var q = lola();
+      r.ah = { ped: !!(q && q.ped), blip: SG.blips().some(function (b) { return b.color === '#ff6fb8'; }), listed: SG.hours().some(function (h) { return h.id === 'lola'; }), total: SG.total,
+        onHours: SG.onHours('lola'), leftovers: GAME.missions.getBlips().some(function (b) { return b.name === 'LEFTOVERS'; }) };
+      at(20); ff(1); r.ah.night = !!q.ped; r.ah.nightHours = SG.onHours('lola');
+      GAME.timeMode = 'night'; r.ah.pinned = SG.onHours('lola'); GAME.timeMode = 'auto';
+      at(14); ff(1); r.ah.back = !!q.ped;
+      // she asks face to face, and her card
+      var car = GAME.test.spawnCar('sports', 6, 0); spawned.push(car); ff(0.2); GAME.test.enterNearestCar(car); ff(0.5);
+      // (pulled up on her side of the road, the way you would)
+      var lrp = GAME.city.nearestRoadPoint(ls.x, ls.z);
+      var pull = function () { car.pos.x = ls.x + (lrp.x - ls.x) * 0.6; car.pos.z = ls.z + (lrp.z - ls.z) * 0.6; car.speed = 0; car.vx = car.vz = 0; ff(0.3); };
+      var board = function () { for (var i = 0; i < 300 && SG.job && SG.job.phase !== 'drive'; i++) { car.speed = 0; car.vx = car.vz = 0; ff(1 / 30); } };
+      pull();
+      r.ah.pitch = GAME.scenes.active;
+      runScene();
+      r.ah.card = GAME.lolaOpen ? L.options() : null;
+      L.choose(/GET IN/); ff(0.2);
+      board();
+      r.ah.job = SG.job ? { id: SG.job.def.id, phase: SG.job.phase, timer: Math.round(SG.job.timer) } : null;
+      // late: the sun goes down on the way, and she will be back tomorrow
+      if (SG.job) SG.job.timer = 0.3;
+      ff(1.2);
+      r.late = { job: !!SG.job, msg: msgs.filter(function (m) { return /^AFTER HOURS — /.test(m); }).pop() || '', next: Sy.next() };
+      if (P.inCar) GAME.exitCar(); ff(0.3);
+      GAME.test.teleport(ls.x + 500, ls.z); ff(1.5);
+      GAME.test.teleport(ls.x + 25, ls.z); ff(1.5);
+      r.late.back = !!(lola() && lola().ped);
+      // again, all the way: in the car, to the lighthouse
+      GAME.test.teleport(car.pos.x + 3, car.pos.z); ff(0.3);
+      GAME.test.enterNearestCar(car); ff(0.5);
+      pull(); runScene();
+      if (GAME.lolaOpen) L.choose(/GET IN/); ff(0.2);
+      board();
+      r.drive = { job: !!SG.job, phase: SG.job && SG.job.phase };
+      var to = SG.job && SG.job.to;
+      if (to) { car.pos.x = to.x + 4; car.pos.z = to.z; car.speed = 0; ff(0.6); }
+      r.fin = { scene: GAME.scenes.active, hour: +(GAME.dayPhase * 24).toFixed(2) };
+      var ahs = plays['after-hours'];
+      if (ahs) {
+        var tx = function (k) { return ahs.shots[k].lines.map(function (l) { return l[0] + ':' + l[1]; }); };
+        r.fin.shots = ahs.shots.length;
+        r.fin.tell = tx(0).pop();
+        r.fin.secret = tx(1);
+        r.fin.react = tx(2);
+        r.fin.hands = { hands: !!ahs.shots[3].hands, side: !!ahs.shots[3].side, props: typeof ahs.shots[3].props === 'function', cast: ahs.shots[3].cast.join(), line: tx(3).join() };
+      }
+      // the secret: his voice and his hands, and the screen says nothing
+      for (var g = 0; g < 400 && GAME.scenes.active; g++) {
+        var ln = GAME.scenes.line;
+        if (ln && ln.shot === 1 && !r.fin.said) r.fin.said = { text: ln.text, who: ln.who };
+        if (ln && ln.shot === 3 && !r.fin.held) r.fin.held = true;
+        ff(0.25);
+      }
+      // --- and then the credits
+      r.cr = { active: GAME.credits.active, frozen: GAME.sceneOpen, hud: document.body.classList.contains('credits-on'), complete: Sy.complete,
+        text: GAME.credits.text(), links: GAME.credits.links(), fast: GAME.credits.key('Space'),
+        // (a game key goes nowhere — no map over the credits — but M still mutes, as over a scene)
+        swallow: (GAME.onKeyDown('KeyP'), !GAME.mapOpen && GAME.credits.active),
+        mute: (function () { var m0 = GAME.audio.muted; GAME.onKeyDown('KeyM'); var m1 = GAME.audio.muted; GAME.onKeyDown('KeyM'); return m1 !== m0 && GAME.audio.muted === m0 && GAME.credits.active; })() };
+      ff(5);
+      r.cr.p = GAME.credits.progress;
+      GAME.credits.skip(); ff(3.5);
+      r.free = { active: GAME.credits.active, frozen: GAME.sceneOpen, hud: document.body.classList.contains('credits-on'), seen: !!GAME.prefs.creditsSeen,
+        time: GAME.timeMode, next: Sy.next(), complete: Sy.complete, page: lastPage(), leftovers: GAME.missions.getBlips().some(function (b) { return b.name === 'LEFTOVERS'; }) };
+      L.open(); r.free.hello = L.says; L.close();
+      GAME.test.teleport(ls.x + 500, ls.z); ff(1);
+      at(14); GAME.test.teleport(ls.x + 25, ls.z); ff(1.5);
+      r.free.lola = !!(lola() && lola().ped);
+      // they end on their own, too
+      var ended = null;
+      r.own = { rolled: GAME.credits.roll(function (sk) { ended = sk; }) };
+      ff(80);
+      r.own.active = GAME.credits.active; r.own.ended = ended;
+    } catch (e) { r.error = String(e && e.stack || e); }
+    finally {
+      if (GAME.credits.active) GAME.credits.skip();
+      if (GAME.scenes.active) GAME.scenes.skip();
+      GAME.prologue.reset();
+      ff(0.3);
+      if (SG.job) SG.abandon();
+      if (L.isOpen) L.close();
+      if (P.inCar) GAME.exitCar();
+      spawned.forEach(function (c) { if (!c.gone) GAME.vehicles.removeCar(c); });
+      GAME.hud.pager = keep.pager; GAME.hud.message = keep.msg; GAME.scenes.play = keep.play;
+      Sy.enabled = false;
+      GAME.prefs = JSON.parse(keep.prefs); GAME.bests = JSON.parse(keep.bests); P.cash = keep.cash;
+      I.setOpen(keep.open);
+      GAME.scenes.enabled = keep.sc;
+      SG.reset(); SG.enabled = keep.sg; SG.allHours = true;
+      GAME.dayPhase = keep.ph; GAME.timeMode = keep.tm;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  if (arc.error) console.log('  (group 56: ' + arc.error + ')');
+  check('lola arc: three night calls are story steps — after the Tide, after the villa, after the rat — and the lighthouse is the last of it',
+    arc.chain && arc.chain.after.join() === 'call1,call2,call3' && arc.chain.last === 'afterhours', JSON.stringify(arc.chain));
+  check('lola arc: an old save keeps its place — a step that waited on a job now waits on the call before it, and a finished story has the lighthouse to come',
+    arc.restep && arc.restep.join() === 'arrival,call1,villa,call2,rat,call3,afterhours' && arc.oldDone.next === 'afterhours' && !arc.oldDone.complete,
+    JSON.stringify([arc.restep, arc.oldDone]));
+  check('lola arc: in the daytime her page says tonight, and L is the switchboard, with how long till dark',
+    arc.day && /Call me tonight/.test(arc.day.page) && !arc.day.ringing && !arc.day.dark && arc.day.menu && !arc.day.scene && /It gets dark about seven/.test(arc.day.says || ''),
+    JSON.stringify(arc.day));
+  check('lola arc: once it is dark she says so, and calling her is the call — a scene on the phone, and the story goes on',
+    arc.night && /It's dark\. Call me/.test(arc.night.nudge) && arc.night.ringing === 'call1' && arc.night.call && arc.night.scene && !arc.night.menu &&
+    arc.night.first === 'You called.' && arc.night.lines >= 8 && arc.night.next === 'rampage1', JSON.stringify(arc.night));
+  check('lola arc: not with the law on you — lose them first', arc.wanted && arc.wanted.ringing === null && /Lose the law first/.test(arc.wanted.hint), JSON.stringify(arc.wanted));
+  check('lola arc: with the clock pinned it is any time; with the scenes off the call is her word on the pager',
+    arc.pinned && arc.pinned.dark && arc.pinned.ringing === 'call2' && arc.off.call && !arc.off.scene && /lighthouse/.test(arc.off.page) && arc.off.next === 'race3',
+    JSON.stringify([arc.pinned, arc.off]));
+  check('lola arc: the third call rings out, twice, and she pages back to say call — then the call',
+    arc.c3 && /Rico sails at six/.test(arc.c3.page) && arc.c3.call && !arc.c3.scene && !arc.c3.menu && /rings and rings/.test(arc.c3.msg) && arc.c3.rang === 1 &&
+    /Still nothing/.test(arc.c3.msg2) && arc.c3.back && /Call me back/.test(arc.c3.backPage) && arc.c3.scene2 && /I didn't pick up/.test(arc.c3.first) && arc.c3.next === 'hit2',
+    JSON.stringify(arc.c3));
+  check('lola arc: she notices a new shirt, once', arc.look && /^New shirt\. .*I notice everything/.test(arc.look.first) && !/New shirt/.test(arc.look.again || ''), JSON.stringify(arc.look));
+  check('lola arc: back from the hospital once Rico has a price on you, a word from her — once a day, and not before the Tide or after the marina',
+    arc.worry && arc.worry.first && /^LOLA: /.test(arc.worry.page) && !arc.worry.twice && !arc.worry.early && !arc.worry.over, JSON.stringify(arc.worry));
+  check('lola arc: on a fresh boot Lola\'s spot waits for the lock-up to be built, and she joins the others when it is',
+    arc.boot && !arc.boot.before && arc.boot.after && arc.boot.n === 13, JSON.stringify(arc.boot));
+  check('lola arc: AFTER HOURS — not out before the story gets there; then Lola outside the lock-up one till five, a pink blip, not one of the strangers, and no LEFTOVERS ring at her door yet',
+    arc.before && !arc.before.ped && arc.ah.ped && arc.ah.blip && !arc.ah.listed && arc.ah.total === 12 && arc.ah.onHours && !arc.ah.night && !arc.ah.nightHours && arc.ah.pinned && arc.ah.back && !arc.ah.leftovers,
+    JSON.stringify([arc.before, arc.ah]));
+  check('lola arc: she asks face to face, the card says GET IN, and the clock runs to sundown',
+    arc.ah && arc.ah.pitch && arc.ah.card && arc.ah.card.join() === '✓ GET IN,✗ NOT YET' && arc.ah.job && arc.ah.job.id === 'lola' && arc.ah.job.phase === 'drive' && arc.ah.job.timer >= 140,
+    JSON.stringify(arc.ah));
+  check('lola arc: late, and the sun goes down — she will be outside again, one till five, and the story waits',
+    arc.late && !arc.late.job && /one till five/.test(arc.late.msg) && arc.late.next === 'afterhours' && arc.late.back, JSON.stringify(arc.late));
+  check('lola arc: at the lighthouse the sun is going down — she asks, he tells her, and the screen says only "…"',
+    arc.fin && arc.fin.scene && arc.fin.hour >= 18 && arc.fin.hour <= 18.8 && arc.fin.shots === 4 && arc.fin.tell === 'lola:Tell me.' &&
+    arc.fin.secret.join() === 'you:…' && arc.fin.said && arc.fin.said.text === '…', JSON.stringify(arc.fin));
+  check('lola arc: she is surprised, and she is with him whatever it is — and they hold hands into the sunset',
+    arc.fin && arc.fin.react && /Oh\./.test(arc.fin.react[0]) && /bit of a surprise/.test(arc.fin.react.join()) && /whatever the case is — I'm always with you/.test(arc.fin.react.join()) &&
+    arc.fin.hands.hands && arc.fin.hands.side && arc.fin.hands.props && arc.fin.held, JSON.stringify(arc.fin));
+  check('lola arc: then the credits — the world held, the HUD away, the story complete, the cast, who made it, what with, and the links',
+    arc.cr && arc.cr.active && arc.cr.frozen && arc.cr.hud && arc.cr.complete && /THE END/.test(arc.cr.text) && /Congratulations, and thank you for playing/.test(arc.cr.text) &&
+    /Pranshu Parmar/.test(arc.cr.text) && /BUILT WITHthree\.js and Claude/.test(arc.cr.text) && /THANK YOU FOR PLAYING/.test(arc.cr.text) && arc.cr.fast && arc.cr.swallow && arc.cr.mute && arc.cr.p > 0 &&
+    arc.cr.links.join() === 'https://github.com/pranshuparmar,mailto:pranshu.parmar@gmail.com,https://github.com/pranshuparmar/neon-mayhem,https://pranshuparmar.github.io/neon-mayhem/',
+    JSON.stringify(arc.cr && { active: arc.cr.active, frozen: arc.cr.frozen, hud: arc.cr.hud, complete: arc.cr.complete, links: arc.cr.links, p: arc.cr.p }));
+  check('lola arc: after them the town is yours — the world back, the clock running, Lola\'s last page and LEFTOVERS with it, her hello, and no more Lola on the kerb',
+    arc.free && !arc.free.active && !arc.free.frozen && !arc.free.hud && arc.free.seen && arc.free.time === 'auto' && arc.free.next === null && arc.free.complete &&
+    /Thank you for the lighthouse/.test(arc.free.page) && arc.free.leftovers && /^(Hey, you\. Same time tomorrow\?|You again\.)/.test(arc.free.hello || '') && !arc.free.lola, JSON.stringify(arc.free));
+  check('lola arc: the credits end on their own', arc.own && arc.own.rolled && !arc.own.active && arc.own.ended === false, JSON.stringify(arc.own));
+
+  // ---------- 57: faces that go with what is said ----------
+  // Every face in a talking-head scene wore one look whatever was being
+  // said: brows slanted up at the middle on everybody, a flat mouth — dull
+  // and a bit sorry for themselves, the Señora handing out a fortune and
+  // Teo's last words alike. A line can say how it is said now, and how the
+  // others take it ([who, text, mood, { id: mood }]), a shot how they stand
+  // when it opens; a mood holds until a line changes it; nobody's is set by
+  // a line, it is how they are (cast.js). The portrait in the subtitle
+  // wears it, and so does the figure: brows, eyes, the mouth's corners, a
+  // blush, the head and the arms (scenes.js).
+  var faces = await page.evaluate(function () {
+    var r = {}, SC = GAME.scenes, P = GAME.player, ff = function (s) { GAME.test.fastForward(s); };
+    var keep = { sc: SC.enabled, ph: GAME.dayPhase, story: GAME.story.enabled };
+    var rot = function (m) { return +m.rotation.z.toFixed(3); };
+    var look = function (id) {
+      var m = SC.fig(id), F = m && m.userData.face;
+      if (!F) return null;
+      var bL = F.brows.filter(function (b) { return b.userData.x < 0; })[0], kR = F.corners.filter(function (k) { return k.userData.s > 0; })[0];
+      return { mood: SC.mood(id), brow: rot(bL), corner: rot(kR), eye: +F.eyes[0].scale.y.toFixed(2), mouth: +F.mouth.scale.y.toFixed(2),
+        teeth: F.teeth.visible, blush: F.blush[0].visible, nod: +m.userData.joints.head.rotation.x.toFixed(3),
+        hair: m.userData.hair ? +m.userData.hair.rotation.x.toFixed(3) : null, armX: +m.userData.joints.armR.rotation.x.toFixed(2),
+        face: (document.getElementById('scene-face') || {}).innerHTML || '' };
+    };
+    // (to the end of the line's typing and a beat after, the face eased in)
+    var say = function () { for (var g = 0; g < 40 && SC.line && SC.line.shown !== SC.line.text; g++) ff(0.1); ff(0.5); };
+    var next = function () { SC.advance(); ff(0.2); if (SC.line && SC.line.shown !== SC.line.text) SC.advance(); ff(0.6); };
+    try {
+      if (GAME.lola && GAME.lola.isOpen) GAME.lola.close();
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.story.enabled = false; SC.enabled = true; GAME.dayPhase = 12 / 24;
+      r.names = SC.moodNames().slice().sort();
+      r.castNames = GAME.cast.moods().slice().sort();
+      r.rest = { lola: GAME.cast.rest('lola'), teo: GAME.cast.rest('teo'), celeste: GAME.cast.rest('celeste'), you: GAME.cast.rest('you'), nobody: GAME.cast.rest('nobody') };
+      // the same face, eleven ways: eleven different pictures
+      // (the same picture, its ids aside: each one drawn gets its own)
+      var pics = {}, bare = function (sv) { return sv.replace(/cf\d+/g, ''); };
+      r.names.forEach(function (m) { pics[bare(GAME.cast.portrait('lola', m))] = 1; });
+      r.distinct = Object.keys(pics).length;
+      r.plain = bare(GAME.cast.portrait('teo')) === bare(GAME.cast.portrait('teo', GAME.cast.rest('teo')));
+      r.names.forEach(function (m) { pics[bare(GAME.cast.portrait('teo', m))] = 1; });
+      r.distinctTeo = Object.keys(pics).length - r.distinct;
+      r.played = SC.play({ id: 'faces', shots: [
+        { set: 'tide', cast: ['lola', 'teo'], lines: [
+          ['lola', 'Nobody tells me anything around here.'],
+          ['lola', 'You sold us to Rico. All of us.', 'angry', { teo: 'scared' }],
+          ['teo', 'I had no choice, I swear it.'],
+          ['lola', 'Then we have nothing left to say.'],
+          ['teo', 'She is right. She always is.', 'sad'],
+          ['lola', 'Wait — you kept the tickets?', 'surprised'],
+          ['teo', 'Both of them. Front row.', 'happy', { lola: 'shy' }]] },
+        { set: 'tide', cast: ['lola', 'teo'], moods: { lola: 'stern' }, minT: 30, lines: [['teo', 'So?']] }] });
+      ff(1.2); say();
+      r.calm = { lola: look('lola'), teo: look('teo') };
+      next(); say();
+      r.angry = { lola: look('lola'), teo: look('teo'), line: SC.line && SC.line.mood };
+      next(); say();
+      r.scared = look('teo');
+      next(); say();
+      r.held = look('lola');
+      next(); say();
+      r.sad = look('teo');
+      next(); say();
+      r.surprised = look('lola');
+      // (the mouth open in the middle of a word)
+      SC.advance(); ff(0.05);
+      var open = 0, shut = 9, teeth = false;
+      for (var g = 0; g < 30 && SC.line && SC.line.shown !== SC.line.text; g++) {
+        ff(1 / 60);
+        var tl = look('teo');
+        open = Math.max(open, tl.mouth); shut = Math.min(shut, tl.mouth); teeth = teeth || tl.teeth;
+      }
+      say();
+      r.happy = { teo: look('teo'), lola: look('lola'), open: open, shut: shut, teeth: teeth };
+      next(); say();
+      r.shot = { lola: look('lola'), teo: look('teo'), shot: SC.line && SC.line.shot };
+      SC.skip();
+      r.after = SC.active;
+      // a blink: the eyes shut for a moment now and then
+      SC.play({ id: 'blink', shots: [{ set: 'tide', cast: ['celeste', 'you'], minT: 9, lines: [['celeste', 'Hm.']] }] });
+      ff(1);
+      var lo = 9;
+      for (var b = 0; b < 480; b++) { ff(1 / 60); var cl = look('celeste'); if (cl) lo = Math.min(lo, cl.eye); }
+      r.blink = lo;
+      SC.skip();
+    } catch (e) { r.err = String(e && e.stack || e); }
+    finally {
+      if (SC.active) SC.skip();
+      SC.enabled = keep.sc; GAME.dayPhase = keep.ph; GAME.story.enabled = keep.story;
+    }
+    return r;
+  });
+  // what the scripts say, read off the files: every mood a line or a shot
+  // names is one the faces know
+  var known = (faces.names || []).join('|'), tagged = 0, unknown = [];
+  ['prologue', 'missions', 'story', 'strangers', 'heist', 'lola', 'guide', 'export'].forEach(function (f) {
+    var src = fs.readFileSync(path.join(__dirname, '..', 'js', f + '.js'), 'utf8');
+    // (a line's text, then its mood: the text has more in it than a lower-case word, as a cast list does not)
+    var re = /'(?:[^'\\]|\\.)*[^a-z'\\](?:[^'\\]|\\.)*', '([a-z]+)'(?:, \{ ([^}]*) \})?\]/g, m;
+    while ((m = re.exec(src))) {
+      tagged++;
+      var all = [m[1]].concat((m[2] || '').split(', ').filter(Boolean).map(function (kv) { return kv.split(': ')[1].replace(/'/g, ''); }));
+      all.forEach(function (md) { if (known.split('|').indexOf(md) < 0) unknown.push(f + ': ' + md); });
+    }
+    var sm = /moods: \{ ([^}]*) \}/g;
+    while ((m = sm.exec(src))) m[1].split(', ').forEach(function (kv) { var md = kv.split(': ')[1].replace(/'/g, ''); if (known.split('|').indexOf(md) < 0) unknown.push(f + ': shot ' + md); });
+  });
+  var F = faces;
+  check('faces: no error playing the faces', !F.err, F.err);
+  check('faces: the figures and the portraits know the same eleven moods, and the same face drawn each way is eleven pictures',
+    F.names && F.names.length === 11 && F.names.join() === F.castNames.join() && F.distinct === 11 && F.distinctTeo === 11 && F.plain, JSON.stringify([F.names, F.castNames, F.distinct, F.distinctTeo, F.plain]));
+  check('faces: left alone, each is how they are — Lola warm, Teo cheerful, the Señora pleased with herself, you level, a stranger level',
+    F.rest && F.rest.lola === 'warm' && F.rest.teo === 'happy' && F.rest.celeste === 'smug' && F.rest.you === 'neutral' && F.rest.nobody === 'neutral', JSON.stringify(F.rest));
+  check('faces: no more sorry for themselves by default — a resting face\'s brows are not slanted up at the middle, its mouth not turned down',
+    F.calm && F.calm.lola.mood === 'warm' && F.calm.lola.brow < 0.1 && F.calm.lola.corner > 0.1 && F.calm.teo.corner > 0.2, JSON.stringify(F.calm));
+  check('faces: an angry line — her brows down at the middle, eyes narrowed, the mouth turned down, the head down — and the one it is said to scared, eyes wide',
+    F.angry && F.angry.line === 'angry' && F.angry.lola.brow < -0.3 && F.angry.lola.eye < 0.8 && F.angry.lola.corner < -0.2 && F.angry.lola.nod > 0.05 &&
+    F.angry.teo.mood === 'scared' && F.angry.teo.eye > 1.2 && F.angry.teo.brow > 0.2 && F.angry.teo.armX < -0.4 && /<svg/.test(F.angry.lola.face), JSON.stringify(F.angry));
+  check('faces: a mood holds till a line changes it — scared through his own untagged line, and she is still angry after it',
+    F.scared && F.scared.mood === 'scared' && F.held && F.held.mood === 'angry' && F.held.brow < -0.3, JSON.stringify([F.scared, F.held]));
+  check('faces: sad — brows up at the middle, the mouth down, the head hung and the hair with it',
+    F.sad && F.sad.mood === 'sad' && F.sad.brow > 0.3 && F.sad.corner < -0.3 && F.sad.nod > 0.12 && F.sad.hair === F.sad.nod, JSON.stringify(F.sad));
+  check('faces: surprised — brows high, eyes wide, the mouth an O, the head back',
+    F.surprised && F.surprised.mood === 'surprised' && F.surprised.eye > 1.3 && F.surprised.mouth > 2.2 && F.surprised.nod < -0.05, JSON.stringify(F.surprised));
+  check('faces: happy — the corners up, the teeth when the mouth opens on a word; and the one listening shy, a blush and the head down — and the portrait changes with it',
+    F.happy && F.happy.teo.mood === 'happy' && F.happy.teo.corner > 0.4 && F.happy.teeth && F.happy.open > F.happy.shut + 0.5 &&
+    F.happy.lola.mood === 'shy' && F.happy.lola.blush && F.happy.lola.nod > 0.1 && F.happy.teo.face !== F.surprised.face, JSON.stringify({ teo: F.happy.teo.corner, open: F.happy.open, shut: F.happy.shut, teeth: F.happy.teeth, lola: F.happy.lola.mood }));
+  check('faces: a shot can say how they stand when it opens, and the rest of the scene carries on how it was',
+    F.shot && F.shot.shot === 1 && F.shot.lola.mood === 'stern' && F.shot.teo.mood === 'happy' && F.after === false, JSON.stringify(F.shot));
+  check('faces: they blink', F.blink !== undefined && F.blink < 0.3, 'lowest eye ' + F.blink);
+  check('faces: the scripts say how their lines are said — and only with moods the faces know',
+    tagged >= 240 && unknown.length === 0, tagged + ' tagged; unknown: ' + JSON.stringify(unknown));
+
+  // ---------- 58: what the headless playtest turned up ----------
+  // Somebody beside you in the car says a line out loud (the pager, 💬), a
+  // scene opens, and the scene holds the world and its clock: the line was
+  // still there when it closed, and went on. Teo's "Pull up out front", as
+  // you reached the Neon Tide, came back on after the Señora's scene, with
+  // him gone into the bar. A spoken line ends with the scene; a page, a
+  // message on the pager, waits as it always did.
+  var hush = await page.evaluate(function () {
+    var SC = GAME.scenes, H = GAME.hud, keep = SC.enabled, r = {};
+    var sc = { shots: [{ cam: 'two', cast: ['teo', 'you'], lines: [['teo', 'Inside.'], ['you', 'Right.']] }] };
+    SC.enabled = true;
+    // (by here the run has left pages waiting on the pager — every story job
+    // it has started paged its brief — so this goes at the back of them, and
+    // counts what the scene takes out)
+    r.backlog = H.pagerQueued;
+    H.pager('TEO', 'The Neon Tide. Pull up out front.', 6, true);
+    H.pager('TEO', 'And mind the paint.', 6, true);
+    H.pager('NOBODY', 'Call me when you are free.', 6);
+    GAME.test.fastForward(0.5);   // (past any gap between two pages: one is up)
+    r.aloudNow = /TEO/.test(H.pagerFrom);
+    r.q0 = H.pagerQueued; r.text0 = H.pagerText;
+    r.played = SC.play(sc, function () {});
+    SC.skip();
+    r.over = !SC.active;
+    r.q1 = H.pagerQueued; r.from1 = H.pagerFrom; r.text1 = H.pagerText;
+    // with nothing else waiting, the page is up next
+    if (r.aloudNow) { GAME.test.fastForward(0.6); r.next = H.pagerText; }
+    SC.enabled = keep;
+    return r;
+  });
+  check('pager: a line said out loud in the car when a scene opens is not carried on after it, nor the one queued behind it',
+    hush.played && hush.over && hush.q1 === hush.q0 - (hush.aloudNow ? 1 : 2) && !/TEO/.test(hush.from1), JSON.stringify(hush));
+  check('pager: a page (not said out loud) is still there after a scene',
+    hush.played && hush.q1 >= 1 && (hush.aloudNow ? /Call me/.test(hush.next) : hush.text1 === hush.text0 && hush.text1 !== ''), JSON.stringify(hush));
+
+  // A phone on its side: the map's legend and buttons sat under it, and the
+  // row with CLOSE, the zoom and CLEAR ROUTE was below the bottom of the
+  // screen (350-377px on a 342px iPhone). They go beside the map there now;
+  // a screen with the height keeps them under it.
+  var mapAt = async function (vp) {
+    var ctx = await browser.newContext({ hasTouch: true, viewport: vp });
+    var pg = await ctx.newPage();
+    await pg.goto(origin + '/index.html', { timeout: 90000 });
+    await pg.waitForFunction(function () { return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0; }, null, { timeout: 90000 });
+    var r = await pg.evaluate(function () {
+      GAME.prefs.guide = 'done'; GAME.story.enabled = false; if (GAME.scenes) GAME.scenes.enabled = false;
+      GAME.test.start(); GAME.test.fastForward(0.5);
+      GAME.hud.toggleMap(true);
+      var b = function (id) { var e = document.getElementById(id), q = e.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+      var ms = document.getElementById('map-screen');
+      return { h: innerHeight, w: innerWidth, map: b('bigmap'), legend: b('map-legend'), close: b('map-close'), zin: b('map-zin'), clear: b('map-clear'), overflow: ms.scrollHeight - ms.clientHeight };
+    });
+    await ctx.close();
+    return r;
+  };
+  var inside = function (q, r) { return q.t >= 0 && q.b <= r.h && q.l >= 0 && q.r <= r.w; };
+  var side = await mapAt({ width: 750, height: 342 }), tall = await mapAt({ width: 1280, height: 720 });
+  check('map: a phone on its side — CLOSE, the zoom and CLEAR ROUTE are on the screen, the legend beside the map, nothing to scroll',
+    inside(side.close, side) && inside(side.zin, side) && inside(side.clear, side) && side.legend.l >= side.map.r && side.overflow <= 0 && side.map.b - side.map.t > 200,
+    JSON.stringify(side));
+  check('map: a screen with the height keeps the legend and the buttons under the map',
+    inside(tall.close, tall) && tall.legend.t >= tall.map.b && tall.close.t >= tall.legend.b && tall.overflow <= 0, JSON.stringify(tall));
+
+  // ---------- 59: what the last read of the code turned up ----------
+  // An old save was walked into the story by its mission bests alone: one
+  // that had opened the bridges by clearing every stunt jump, with no best on
+  // file, came back to the plane with the bridges shut; and one that had done
+  // all sorts but never the beach bars was held on a first day — homes,
+  // shops, cheats and all shut. Teo's leg clock, and the clock to BEACH RUN,
+  // ran on while the game said to lose the law first. Lola's "once a day"
+  // was a day number off a clock that starts over with every load. M did
+  // nothing over the credits, and Teo's car came back to the kerb pointing
+  // the way it was last driven.
+  var rv = await page.evaluate(function () {
+    var Sy = GAME.story, I = GAME.isla, P = GAME.player, L = GAME.lola, r = {};
+    function ff(t) { GAME.test.fastForward(t); }
+    var KEYS = ['story', 'storyIntro', 'stunts', 'strangers', 'safehouses', 'garage', 'tapes', 'business', 'guide', 'lolaMet', 'lolaWorry', 'lolaSeen', 'heist'];
+    var keep = {}, bests0 = JSON.stringify(GAME.bests || {}), en0 = Sy.enabled, sc0 = GAME.scenes.enabled;
+    KEYS.forEach(function (k) { keep[k] = GAME.prefs[k] === undefined ? undefined : JSON.stringify(GAME.prefs[k]); });
+    function blank() {
+      GAME.bests = {};
+      KEYS.forEach(function (k) { delete GAME.prefs[k]; });
+    }
+    var spawned = [];
+    try {
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      Sy.enabled = true; GAME.scenes.enabled = false;
+      // --- the saves
+      blank();
+      var fresh = Sy.testMigrate();
+      r.fresh = { step: fresh.step, legacy: !!fresh.legacy, bridges: !!fresh.bridges };
+      blank(); GAME.prefs.stunts = { found: { j1: true, j2: true }, rewarded: true };
+      var jumps = Sy.testMigrate();
+      GAME.prefs.story = jumps; I.syncUnlock();
+      var home = GAME.shops.locations().filter(function (l) { return l.kind === 'safehouse'; })[0];
+      r.jumps = { next: Sy.next(), legacy: !!jumps.legacy, open: I.isOpen(), plane: !!GAME.prologue.pending, firstDay: GAME.firstDay(),
+        home: !!home && !GAME.shops.hidden(home), known: L.known() };
+      blank(); GAME.prefs.safehouses = ['beach'];
+      r.home = { legacy: !!Sy.testMigrate().legacy };
+      blank(); GAME.bests = { race0: 1, rampage0: 1, courier1: 1, hit0: 1 };
+      var vet = Sy.testMigrate();
+      GAME.prefs.story = vet; I.syncUnlock();
+      r.vet = { next: Sy.next(), legacy: !!vet.legacy, firstDay: GAME.firstDay(), home: !!home && !GAME.shops.hidden(home), known: L.known() };
+      // (and a new save is still a first day, all shut)
+      blank(); GAME.prefs.story = Sy.testMigrate(); Sy.step = 'courier2';
+      r.vet.newOne = GAME.firstDay() && !!home && GAME.shops.hidden(home);
+
+      // --- Teo's leg clock waits on the law
+      blank(); GAME.prefs.guide = 'done'; GAME.prefs.story = Sy.testMigrate(); I.syncUnlock();
+      ff(1);
+      var car = GAME.prologue.car;
+      if (car) { GAME.test.enterNearestCar(car); ff(3); }
+      r.leg = { phase: GAME.prologue.phase, aboard: GAME.prologue.aboard };
+      ff(4);
+      var l1 = GAME.prologue.legTime;
+      for (var i = 0; i < 6; i++) { GAME.police.setWanted(1); ff(1); }
+      var l2 = GAME.prologue.legTime;
+      GAME.police.clearWanted(); ff(0.5);
+      var l3 = GAME.prologue.legTime;
+      r.leg.t = [+l1.toFixed(1), +l2.toFixed(1), +l3.toFixed(1)];
+      r.leg.held = Math.abs(l2 - l1) < 0.3 && GAME.prologue.phase === 'go';
+      r.leg.fresh = l3 > l2 + 2;
+      if (P.inCar) GAME.exitCar();
+      GAME.prologue.reset();
+
+      // --- and the clock to BEACH RUN; and Teo's car back at the kerb the right way round
+      // (the offer before a frame goes by: on a tick of its own the guide pages
+      // BEACH RUN without a car — guide.js update — and so does the game's
+      // first page without storyIntro, after the story is read — missions.js)
+      blank(); GAME.prefs.story = Sy.testMigrate(); Sy.step = 'courier2'; GAME.prefs.lolaMet = true; GAME.prefs.storyIntro = true;
+      var kc = GAME.test.spawnCar('sports', 6, 0); spawned.push(kc);
+      var h0 = 0.7; kc.heading = h0; kc.mesh.rotation.y = h0;
+      r.reach = { offered: GAME.guide.offer({ car: kc, delay: 0 }) };
+      ff(1);
+      var c1 = GAME.guide.reachTime;
+      ff(4);
+      var c2 = GAME.guide.reachTime;
+      for (var k = 0; k < 6; k++) { GAME.police.setWanted(1); ff(1); }
+      var c3 = GAME.guide.reachTime;
+      GAME.police.clearWanted(); ff(0.5);
+      var c4 = GAME.guide.reachTime;
+      r.reach.t = [+c1.toFixed(1), +c2.toFixed(1), +c3.toFixed(1), +c4.toFixed(1)];
+      r.reach.ran = c2 < c1 - 3;
+      r.reach.held = Math.abs(c3 - c2) < 0.3 && GAME.guide.step && !GAME.guide.goingBack;
+      r.reach.fresh = c4 > c3 + 2;
+      // (driven off another way: the heading and the mesh with it, as a drive leaves them)
+      kc.heading = h0 + 1.5; kc.mesh.rotation.y = h0 + 1.5; ff(0.3);
+      r.reach.turned = Math.abs(kc.heading - (h0 + 1.5)) < 0.05;
+      r.reach.abandon = GAME.guide.abandon(); ff(2.5);
+      var back = GAME.guide.car;
+      var dh = back ? Math.atan2(Math.sin(back.heading - h0), Math.cos(back.heading - h0)) : 9;
+      r.reach.kerb = { same: back === kc, dh: +dh.toFixed(3), mesh: back ? +Math.abs(back.mesh.rotation.y - back.heading).toFixed(3) : 9 };
+      GAME.guide.skip();
+
+      // --- Lola's worry: once a day on this load's clock, whatever a save from another load says
+      blank(); GAME.prefs.guide = 'done'; GAME.prefs.lolaMet = true; GAME.prefs.story = Sy.testMigrate(); Sy.step = 'hit0';
+      GAME.prefs.lolaSeen = { wasted: true };
+      GAME.prefs.lolaWorry = { day: Math.floor((GAME.time || 0) / (GAME.DAY_SECONDS || 720)), n: 0 };   // (as an older build kept it)
+      r.worry = { oldFormat: L.worry('wasted') };
+      r.worry.again = L.worry('wasted');
+      GAME.prefs.lolaWorry.load = 'another-load';
+      r.worry.otherLoad = L.worry('wasted');
+      GAME.prefs.lolaWorry.at -= (GAME.DAY_SECONDS || 720) + 1;
+      r.worry.nextDay = L.worry('wasted');
+      r.worry.n = GAME.prefs.lolaWorry.n;
+      // --- the credits keep only their own keys
+      r.creditsKey = { m: GAME.credits.key('KeyM'), t: GAME.credits.key('KeyT') };
+    } catch (e) { r.err = String(e && e.stack || e); }
+    if (P.inCar) GAME.exitCar();
+    GAME.police.clearWanted();
+    if (GAME.guide.step) GAME.guide.skip();
+    GAME.prologue.reset();
+    spawned.forEach(function (c) { if (c && !c.gone) GAME.vehicles.removeCar(c); });
+    GAME.bests = JSON.parse(bests0);
+    KEYS.forEach(function (k) { if (keep[k] === undefined) delete GAME.prefs[k]; else GAME.prefs[k] = JSON.parse(keep[k]); });
+    Sy.enabled = en0; GAME.scenes.enabled = sc0;
+    I.syncUnlock();
+    return r;
+  });
+  check('old saves: no error walking them in', !rv.err, rv.err);
+  check('old saves: a new save is still a new save — the plane, nothing open',
+    rv.fresh && rv.fresh.step === 0 && !rv.fresh.legacy && !rv.fresh.bridges, JSON.stringify(rv.fresh));
+  check('old saves: every stunt jump and no mission best — bridges still open, no plane, no first day, its home and Lola still there',
+    rv.jumps && rv.jumps.legacy && rv.jumps.open && !rv.jumps.plane && rv.jumps.next === 'courier2' && !rv.jumps.firstDay && rv.jumps.home && rv.jumps.known,
+    JSON.stringify(rv.jumps));
+  check('old saves: a home bought and nothing else is somebody who has been in town', rv.home && rv.home.legacy, JSON.stringify(rv.home));
+  check('old saves: a veteran who never ran the beach bars has BEACH RUN next, and no first-day lockdown',
+    rv.vet && rv.vet.legacy && rv.vet.next === 'courier2' && !rv.vet.firstDay && rv.vet.home && rv.vet.known && rv.vet.newOne, JSON.stringify(rv.vet));
+  check('the flight in: Teo\'s leg clock waits while the law is on you, and starts afresh once you have lost them',
+    rv.leg && rv.leg.phase === 'go' && rv.leg.aboard && rv.leg.held && rv.leg.fresh, JSON.stringify(rv.leg));
+  check('BEACH RUN: the clock to the ring waits while the law is on you, and starts afresh after',
+    rv.reach && rv.reach.offered && rv.reach.ran && rv.reach.held && rv.reach.fresh, JSON.stringify(rv.reach));
+  check('BEACH RUN: started over, Teo\'s car is back at the kerb the way it was parked, not the way it was last driven',
+    rv.reach && rv.reach.turned && rv.reach.abandon && rv.reach.kerb && rv.reach.kerb.same && Math.abs(rv.reach.kerb.dh) < 0.05 && rv.reach.kerb.mesh < 0.05,
+    JSON.stringify(rv.reach && rv.reach.kerb));
+  check('Lola\'s worry: once a day on this load\'s clock — a day number from another load neither hushes her nor doubles her up',
+    rv.worry && rv.worry.oldFormat && !rv.worry.again && rv.worry.otherLoad && rv.worry.nextDay && rv.worry.n === 3, JSON.stringify(rv.worry));
+  check('credits: M and T are not theirs (the sound and the screen switches go on through)',
+    rv.creditsKey && rv.creditsKey.m === false && rv.creditsKey.t === false, JSON.stringify(rv.creditsKey));
 
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the

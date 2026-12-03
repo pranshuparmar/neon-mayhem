@@ -115,8 +115,10 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    GAME.onKeyDown = function (code) {
-      if (code === 'Enter' && !GAME.started) { GAME.startGame(); return; }
+    GAME.onKeyDown = function (code, pad) {
+      // (a pad's press can't wake the sound — the browser counts only keys,
+      // clicks and taps — so A starts the game whatever: titlePress below)
+      if (code === 'Enter' && !GAME.started) { if (pad) GAME.startGame(); else GAME.titlePress(false); return; }
       if (!GAME.started) return;
       // the cheat list has the keys while it is open (cheats.js): the
       // keyboard goes straight to it (utils.js), a pad's buttons come here
@@ -135,7 +137,7 @@
       // and so does Lola, while you are talking to her
       if (GAME.lolaOpen) { GAME.lola.key(code); return; }
       // and a scene, all but the sound and the screen's own switches
-      if (GAME.sceneOpen && (GAME.scenes.key(code) || (code !== 'KeyM' && code !== 'KeyT'))) return;
+      if (GAME.sceneOpen && ((GAME.credits && GAME.credits.active ? GAME.credits.key(code) : GAME.scenes.key(code)) || (code !== 'KeyM' && code !== 'KeyT'))) return;
       // and so does the photo album, over the pause screen
       if (GAME.photo.key(code)) return;
       // and an open shop its list and its confirmation card (Esc below)
@@ -154,7 +156,7 @@
         else GAME.togglePause();
       }
       if (code === 'KeyP') GAME.hud.toggleMap();
-      if (code === 'KeyL' && !GAME.paused && !GAME.mapOpen && !GAME.shopOpen && !GAME.shareOpen) GAME.lola.open();
+      if (code === 'KeyL' && !GAME.paused && !GAME.mapOpen && !GAME.shopOpen && !GAME.shareOpen) GAME.lola.call();
       if (code === 'KeyC' && GAME.mapOpen) GAME.hud.mapClear();
       if ((code === 'Equal' || code === 'NumpadAdd') && GAME.mapOpen) GAME.hud.mapZoom(1.5);
       if ((code === 'Minus' || code === 'NumpadSubtract') && GAME.mapOpen) GAME.hud.mapZoom(1 / 1.5);
@@ -170,16 +172,57 @@
     // start on a bright late afternoon (the cycle then rolls toward sunset/night)
     GAME.applyTimeOfDay(0.5 - 0.5 * Math.cos(GAME.dayPhase * Math.PI * 2));
 
-    // The title's soothing pads can only begin on a user gesture — the
-    // browser's rule, not ours. The first press or tap on the title starts
-    // them; if that same gesture starts the game, they bow out to the radio.
+    // The title's soothing pads. A browser lets sound start only on a press —
+    // a key, a click, a tap — unless it has decided this site may play
+    // without one, so they are tried the moment the page is up and begin
+    // there and then where that is allowed. Where it is not, the first press
+    // on the title was also the one that started the game: the pads were cut
+    // off before a note of them was heard, and the title had no music at
+    // all. Now that first press wakes them and says so, and the next one
+    // starts the game. (Once only: if the browser still says no, the second
+    // press starts it anyway. With the sound or the music switched off,
+    // nothing waits.)
+    var titleWoke = false;
+    function titleSound() {
+      GAME.audio.init();
+      GAME.audio.resume();
+      GAME.audio.titleMusic(true);
+    }
+    function soundLive() {
+      var c = GAME.audio.ctx;
+      return !!c && c.state === 'running' && GAME.audio.titleMusicOn;
+    }
+    function audible() { return !!GAME.audio.ctx && !GAME.audio.muted && GAME.audio.musicOn; }
+    // whether the title is waiting for a press to wake its music
+    GAME.titleWaiting = function () { return !GAME.started && !titleWoke && audible() && !soundLive(); };
+    // a press on the title: Enter, or a click or a tap anywhere on it. (What
+    // counts is how the sound stood as the press began — audio.js notes it
+    // ahead of everything else — not after its own start woke it.)
+    GAME.titlePress = function () {
+      if (GAME.started) return;
+      var live = GAME.audio.pressLive !== undefined ? GAME.audio.pressLive : soundLive();
+      if (!live && !titleWoke && audible()) {
+        titleWoke = true;
+        titleSound();
+        GAME.hud.titleRefresh();
+        return;
+      }
+      GAME.startGame();
+    };
     function titleGesture() {
       if (GAME.started) return;
-      GAME.audio.init();
-      GAME.audio.titleMusic(true);
+      titleSound();
     }
     window.addEventListener('pointerdown', titleGesture);
     window.addEventListener('keydown', titleGesture);
+    // (and straight away, where the browser allows it; the prompt changes
+    // when the sound comes up, by a press or by itself)
+    try {
+      titleSound();
+      GAME.hud.titleRefresh();
+      var ac = GAME.audio.ctx;
+      if (ac) ac.addEventListener('statechange', function () { if (!GAME.started) GAME.hud.titleRefresh(); });
+    } catch (e) { }
 
     lastT = performance.now();
     requestAnimationFrame(loop);
@@ -407,6 +450,7 @@
     GAME.analytics.start();
     GAME.track(GAME.isTouch ? 'started-touch' : 'started-desktop');
     GAME.audio.init();
+    GAME.audio.resume();   // (made at load, it may be waiting on a press)
     GAME.audio.titleMusic(false);
     // leave attract mode: place the player on the strip, camera snaps behind
     var P = GAME.player;
@@ -438,7 +482,10 @@
     // ride on: without this the mouse did nothing until an unexplained second
     // click into the canvas
     GAME.regainPointer();
-    GAME.hud.message(home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
+    // (a brand new story opens on the plane in, from black, before a frame of
+    // the strip is drawn: prologue.js says its own hello)
+    if (GAME.prologue && GAME.prologue.pending && GAME.prologue.cue) GAME.prologue.cue();
+    if (!(GAME.prologue && GAME.prologue.pending)) GAME.hud.message(home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
   };
 
   // attract mode: the live city plays behind the title with spectator cuts.
@@ -507,7 +554,7 @@
   // by hand — and only to a living driver, or closing the map over your own
   // corpse would undo the silence death just asked for.
   GAME.syncOverlayMusic = function () {
-    var over = !GAME.started || GAME.paused || GAME.mapOpen || !!GAME.shareOpen || !!GAME.shopOpen || !!GAME.lolaOpen;
+    var over = !GAME.started || GAME.paused || GAME.mapOpen || !!GAME.shareOpen || !!GAME.shopOpen || !!GAME.lolaOpen || !!(GAME.credits && GAME.credits.active);
     if (over) GAME.hud.lockHint(false);   // an overlay is a mouse screen: no "click to look" under it
     if (!GAME.audio.ctx) return;
     // a scene stops the tick too, but it is not a menu: the loops go quiet
@@ -600,7 +647,9 @@
     // harbour in the rain (export.js) had the drops hung in the air and the
     // swell set like glass for as long as the crane took.
     if (GAME.sceneOpen) {
-      GAME.scenes.update(dt);
+      // (and so do the credits, at the end of the story: credits.js)
+      if (GAME.credits && GAME.credits.active) GAME.credits.update(dt);
+      else GAME.scenes.update(dt);
       sceneSecs += dt;
       GAME.weather.drops(dt);
       GAME.city.scenery(dt, GAME.time + sceneSecs);
@@ -632,6 +681,8 @@
     GAME.business.update(dt);
     GAME.missions.update(dt);
     GAME.guide.update(dt);
+    GAME.prologue.update(dt);
+    GAME.story.update(dt);
     GAME.exporter.update(dt);
     if (GAME.exporter.hint) GAME.hud.setPoiHint(GAME.exporter.hint);
     GAME.rc.update(dt);

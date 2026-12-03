@@ -146,7 +146,7 @@ GAME.controls = (function () {
     if (open) { key(code); return; }
     var inp = GAME.input;
     if (!inp.keys[code]) { inp.keys[code] = true; inp.pressed[code] = true; }
-    if (GAME.onKeyDown) GAME.onKeyDown(code);
+    if (GAME.onKeyDown) GAME.onKeyDown(code, true);
   }
   function keyUp(code) { GAME.input.keys[code] = false; }
   // what button b means right now

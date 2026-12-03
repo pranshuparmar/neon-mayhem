@@ -16,6 +16,8 @@ GAME.cast = (function () {
   //   voice: base Hz, wave, cps (letters a second), spread (semitones),
   //          formant (the filter's centre — the vowel colour), q
   var CAST = {
+    // the Señora's dispatcher: her switchboard is in the lock-up on the
+    // harbour road, and every pager in the crew rings through it
     lola: {
       name: 'LOLA', full: 'Lola Reyes', color: '#ff6fb8',
       face: { bg: ['#ff5fa8', '#4a1478'], sun: '#ffd36e', rim: '#ff9ad8', skin: '#c8916a', hair: 'big', hairCol: '#24160f',
@@ -30,9 +32,37 @@ GAME.cast = (function () {
       voice: { base: 112, wave: 'sawtooth', cps: 25, spread: 5, formant: 760, q: 2.2 },
       fig: { shirt: 0xf4f1e8, pants: 0xf4f1e8, skin: 0xb98260, hair: 'pompadour', hairCol: 0x120e10, shades: true }
     },
-    // the player: nobody in town ever got a name (herald.js), so YOU
+    // the Señora: the Ocean Strip is hers, from upstairs at the Neon Tide.
+    // Black and gold, and a voice that does not hurry.
+    celeste: {
+      name: 'CELESTE', full: 'Celeste Navarro, the Señora', color: '#ecd9a8',
+      face: { bg: ['#3a1650', '#0a0612'], sun: '#e8c86a', rim: '#f8e0a0', skin: '#d8a888', hair: 'long', hairCol: '#1a1014',
+        eyes: 'lashes', eyeCol: '#3a2418', lips: '#a8203a', brows: 'arch', outfit: 'blazer', col: '#16121c', col2: '#e8c86a', extras: ['chain'] },
+      voice: { base: 205, wave: 'triangle', cps: 26, spread: 5, formant: 1080, q: 1.9 },
+      fig: { shirt: 0x16121c, pants: 0x16121c, skin: 0xd8a888, hair: 'ponytail', hairCol: 0x1a1014, lips: 0xa8203a }
+    },
+    // her right hand since he carried her suitcase off a plane in '79: pink
+    // shirt, gold chain, a friend to everybody
+    teo: {
+      name: 'TEO', full: 'Teo Marín', color: '#7fe8d0',
+      face: { bg: ['#ff7ab8', '#24104a'], sun: '#ffe08a', rim: '#ffb8e0', skin: '#b98260', hair: 'slick', hairCol: '#1a1210',
+        eyes: 'plain', eyeCol: '#2a1a10', brows: 'flat', mouth: 'smirk', outfit: 'shirt', col: '#ff6fb8', col2: '#f4f1e8', extras: ['chain', 'stubble'] },
+      voice: { base: 152, wave: 'square', cps: 40, spread: 8, formant: 1150, q: 1.7 },
+      fig: { shirt: 0xff6fb8, pants: 0xf2eee4, skin: 0xb98260, hair: 'pompadour', hairCol: 0x1a1210 }
+    },
+    // City Hall, on Rico's payroll: the bridges stay "closed for inspection"
+    vega: {
+      name: 'VEGA', full: 'Councilman Vega', color: '#a8c8e8',
+      face: { bg: ['#5a7aa8', '#141a2a'], sun: '#f0e8c8', rim: '#c8d8f0', skin: '#eac8a8', hair: 'bald', hairCol: '#8a8a90',
+        eyes: 'glasses', eyeCol: '#3a3a4a', brows: 'worry', outfit: 'suit', col: '#5a6a8a', col2: '#e8e8f0', extras: ['tash'] },
+      voice: { base: 134, wave: 'sawtooth', cps: 30, spread: 6, formant: 900, q: 1.8 },
+      fig: { shirt: 0x5a6a8a, pants: 0x3a4458, skin: 0xeac8a8, hair: 'crew', hairCol: 0x8a8a90 }
+    },
+    // the player: off the plane with $40 and a name he gives once, to Teo.
+    // (The papers never get it: herald.js.) Change it here and everybody
+    // who says it says the new one.
     you: {
-      name: 'YOU', full: 'You', color: '#5ff0ff',
+      name: 'DANNY', first: 'Danny', full: 'Danny Byrne', color: '#5ff0ff',
       face: { bg: ['#38e8ff', '#2a1460'], sun: '#ff8a3d', rim: '#9ff6ff', skin: '#e2b48e', hair: 'short', hairCol: '#4a2c18',
         eyes: 'plain', eyeCol: '#3a5a7a', brows: 'flat', outfit: 'crockett', col: '#f4f4f8', col2: '#4fd6c8', extras: ['stubble'] },
       voice: { base: 168, wave: 'square', cps: 38, spread: 6, formant: 1100, q: 1.8 }
@@ -118,11 +148,66 @@ GAME.cast = (function () {
     function ch(v) { return Math.max(0, Math.min(255, Math.round(f < 1 ? v * f : v + (255 - v) * (f - 1)))); }
     return rgb((ch(r) << 16) | (ch(g) << 8) | ch(b));
   }
+  // ---------- moods ----------
+  // What a face can do, by mood (scenes.js picks one a line): which brows,
+  // which eyes, which mouth shut and which open while they talk, and a blush.
+  var MOODS = {
+    neutral: {},
+    warm: { brows: 'arch', eyes: 'soft', mouth: 'smile' },
+    happy: { brows: 'up', eyes: 'squint', mouth: 'grin', open: 'grin' },
+    sad: { brows: 'worry', eyes: 'low', mouth: 'frown', open: 'small' },
+    worried: { brows: 'worry', eyes: 'plain', mouth: 'wavy', open: 'small' },
+    scared: { brows: 'worryHigh', eyes: 'wide', mouth: 'wavy', open: 'O' },
+    angry: { brows: 'mean', eyes: 'narrow', mouth: 'snarl', open: 'shout' },
+    surprised: { brows: 'high', eyes: 'wide', mouth: 'o', open: 'O' },
+    smug: { brows: 'cocked', eyes: 'lidded', mouth: 'smirk' },
+    stern: { brows: 'low', eyes: 'lidded', mouth: 'flat' },
+    shy: { brows: 'arch', eyes: 'down', mouth: 'smallSmile', blush: true }
+  };
+  var BROWS = {
+    arch: ['M39.8 42Q43.4 39.4 47 41.2', 'M53 41.2Q56.6 39.4 60.2 42'],
+    flat: ['M40 41.6L47 41.2', 'M53 41.2L60 41.6'],
+    mean: ['M40 40.2L47.2 42.2', 'M52.8 42.2L60 40.2'],
+    worry: ['M40 42.4L47 40.4', 'M53 40.4L60 42.4'],
+    worryHigh: ['M40 41.2L47 38.6', 'M53 38.6L60 41.2'],
+    up: ['M39.8 40.8Q43.4 38 47 39.8', 'M53 39.8Q56.6 38 60.2 40.8'],
+    high: ['M39.8 39.6Q43.4 36.2 47 38.2', 'M53 38.2Q56.6 36.2 60.2 39.6'],
+    low: ['M40 41.6L47 42.4', 'M53 42.4L60 41.6'],
+    cocked: ['M39.8 40.2Q43.4 37.4 47 39.4', 'M53 42.2L60 41.6']
+  };
+  // the eye's height, its iris low or not, and its upper lid: lower (lid),
+  // tipped at the nose end (inner: down + / up -), heavier (lidW)
+  var EYES = {
+    plain: { ry: 1.7 },
+    soft: { ry: 1.55, lid: 0.15 },
+    wide: { ry: 2.35, rx: 2.9, lid: -0.75 },
+    squint: { ry: 1.0, lid: 0.55, cheek: true },
+    narrow: { ry: 1.05, lid: 0.6, inner: 0.7, lidW: 1.1 },
+    lidded: { ry: 1.25, lid: 0.45, lidW: 1 },
+    low: { ry: 1.4, lid: 0.3, inner: -0.6, iy: 0.3 },
+    down: { ry: 1.2, lid: 0.45, iy: 0.45 }
+  };
+  // a shut mouth, as one line
+  var MOUTHS = {
+    smile: 'M45 58.6Q50 62 55 58.6',
+    smallSmile: 'M46.4 59Q50 61 53.6 59',
+    frown: 'M45.6 60.8Q50 58.2 54.4 60.8',
+    wavy: 'M45.8 60Q47.9 58.9 50 59.8Q52.1 60.7 54.2 59.6',
+    snarl: 'M45.2 60.4Q47.5 59 50 59.2Q52.5 59 54.8 60.4',
+    smirk: 'M45.6 59.6Q50 60.4 54.8 58.2',
+    flat: 'M45.6 59.6L54.4 59.6'
+  };
+  // how each of them is when nothing in particular is going on
+  var REST = { you: 'neutral', lola: 'warm', teo: 'happy', celeste: 'smug', rico: 'smug', manny: 'stern', vega: 'worried', benny: 'smug',
+    docker: 'happy', ray: 'worried', dani: 'worried', tito: 'worried', rosa: 'worried', vince: 'smug', marco: 'worried', nina: 'warm',
+    sal: 'worried', cookie: 'worried', gus: 'worried', lupe: 'smug', walt: 'stern' };
+  function rest(id) { return REST[id] || 'neutral'; }
+
   var uid = 0;
   // Each portrait gets its own gradient ids: two of the same face on the page
   // at once (the pager and a scene) would otherwise share the first one's
   // defs, and lose them with it when it is taken down.
-  function draw(f) {
+  function draw(f, mood) {
     var u = 'cf' + (++uid), s = f.skin, sh = tone(s, 0.72), hc = f.hairCol, x = [];
     function P(d, fill, more) { x.push('<path d="' + d + '" fill="' + fill + '"' + (more || '') + '/>'); }
     function L(d, stroke, w, more) { x.push('<path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="' + w + '" stroke-linecap="round"' + (more || '') + '/>'); }
@@ -193,24 +278,34 @@ GAME.cast = (function () {
     L('M64.8 38C66 48 63 60 55 65.5', f.rim, 1.3, ' opacity=".85"');
     if (has.stubble) P('M38.5 53C40 62 45 66.3 50 66.6C55 66.3 60 62 61.5 53C58 58.5 54 61 50 61C46 61 42 58.5 38.5 53Z', '#1a1010', ' opacity=".2"');
     if (has.beard) P('M36 50C36 64 43 71 50 71.5C57 71 64 64 64 50C61 57 56 59.5 50 59.5C44 59.5 39 57 36 50Z', f.hairCol);
+    // How they feel, line by line (scenes.js): the brows do most of the
+    // acting, then the eyes, then the mouth. 'neutral' is the face as drawn.
+    var md = MOODS[mood] || MOODS.neutral;
     // the eyes, or what is over them
-    var e = f.eyes || 'plain', ec = f.eyeCol || '#2a1a10';
+    var e = f.eyes || 'plain', ec = f.eyeCol || '#2a1a10', ey = EYES[md.eyes || 'plain'];
     if (e === 'plain' || e === 'lashes' || e === 'glasses') {
       [43.4, 56.6].forEach(function (ex, i) {
-        E(ex, 46.4, 2.7, 1.7, '#fff8f0');
-        C(ex + 0.2, 46.4, 1.35, ec);
-        C(ex + 0.2, 46.4, 0.6, '#0c0808');
-        C(ex + 0.6, 45.9, 0.38, '#ffffff');
-        L(i ? 'M53.8 45.6Q56.6 44.2 59.4 45.4' : 'M40.6 45.4Q43.4 44.2 46.2 45.6', '#2a1a14', 0.8);
-        if (e === 'lashes') L(i ? 'M59.4 45.4L60.8 44.4' : 'M40.6 45.4L39.2 44.4', '#2a1a14', 0.8);
+        var ry = ey.ry, iy = 46.4 + (ey.iy || 0), irY = Math.min(1.35, ry * 0.92);
+        E(ex, 46.4, ey.rx || 2.7, ry, '#fff8f0');
+        E(ex + 0.2, iy, 1.35, irY, ec);
+        E(ex + 0.2, iy, 0.6, Math.min(0.6, irY * 0.5), '#0c0808');
+        if (ry > 1.1) C(ex + 0.6, iy - 0.5, 0.38, '#ffffff');
+        // the upper lid: lower for a narrowed or a heavy eye, and tipped —
+        // down to the nose in anger, up to it in sorrow
+        var dy = ey.lid || 0, tn = ey.inner || 0;
+        var lid = i ? 'M53.8 ' + (45.6 + dy + tn) + 'Q56.6 ' + (44.2 + dy) + ' 59.4 ' + (45.4 + dy - tn * 0.3)
+                    : 'M40.6 ' + (45.4 + dy - tn * 0.3) + 'Q43.4 ' + (44.2 + dy) + ' 46.2 ' + (45.6 + dy + tn);
+        L(lid, '#2a1a14', ey.lidW || 0.8);
+        if (e === 'lashes') L(i ? 'M59.4 ' + (45.4 + dy - tn * 0.3) + 'L60.8 ' + (44.4 + dy - tn * 0.3) : 'M40.6 ' + (45.4 + dy - tn * 0.3) + 'L39.2 ' + (44.4 + dy - tn * 0.3), '#2a1a14', 0.8);
+        // a smile reaches the eyes: the cheek pushes the lower lid up
+        if (ey.cheek) L(i ? 'M54 47.7Q56.6 46.6 59.2 47.7' : 'M40.8 47.7Q43.4 46.6 46 47.7', sh, 0.75);
       });
     }
     // the brows, which do most of the acting
-    var bw = f.brows === 'mean' ? 1.9 : 1.4;
-    var BROWS = { arch: ['M39.8 42Q43.4 39.4 47 41.2', 'M53 41.2Q56.6 39.4 60.2 42'], flat: ['M40 41.6L47 41.2', 'M53 41.2L60 41.6'],
-      mean: ['M40 40.2L47.2 42.2', 'M52.8 42.2L60 40.2'], worry: ['M40 42.4L47 40.4', 'M53 40.4L60 42.4'] };
-    var bb = BROWS[f.brows] || BROWS.flat;
-    if (e !== 'aviators' && e !== 'shades') { L(bb[0], hc === '#c0c0c8' ? '#8a8a90' : hc, bw); L(bb[1], hc === '#c0c0c8' ? '#8a8a90' : hc, bw); }
+    var bw = (md.brows ? md.brows === 'mean' : f.brows === 'mean') ? 1.9 : 1.4;
+    var bb = BROWS[md.brows || f.brows] || BROWS.flat;
+    var bcol = hc === '#c0c0c8' ? '#8a8a90' : hc;
+    if (e !== 'aviators' && e !== 'shades') { L(bb[0], bcol, bw); L(bb[1], bcol, bw); }
     if (e === 'glasses') {
       x.push('<g fill="#ffffff" fill-opacity=".14" stroke="#2a2420" stroke-width=".9"><circle cx="43.4" cy="46.4" r="4"/><circle cx="56.6" cy="46.4" r="4"/></g>');
       L('M47.4 46L52.6 46M39.4 46L35.4 45.4M60.6 46L64.6 45.4', '#2a2420', 0.9);
@@ -224,19 +319,34 @@ GAME.cast = (function () {
       L('M40 44.6L42.4 44.6', '#ffffff', 0.7, ' opacity=".7"');
       L(bb[0], hc, bw, ' opacity=".9" transform="translate(0 -1.6)"'); L(bb[1], hc, bw, ' opacity=".9" transform="translate(0 -1.6)"');
     }
+    // colour in the cheeks
+    if (md.blush) { E(38.6, 53.2, 3.2, 1.7, '#ff5a7a', ' opacity=".38"'); E(61.4, 53.2, 3.2, 1.7, '#ff5a7a', ' opacity=".38"'); }
     // the nose; a moustache
     L('M50.2 47.4Q48.6 53 49.2 54.4Q50.4 55.2 51.8 54.2', sh, 0.95);
     if (has.tash) P('M43.8 57C46.8 54.6 49 55.6 50 56.2C51 55.6 53.2 54.6 56.2 57C53.6 58.4 51.6 57.6 50 57.3C48.4 57.6 46.4 58.4 43.8 57Z', hc === '#c0c0c8' ? '#8a8a90' : hc);
     // the mouth: closed, and open (scenes.js flips between them as they talk)
-    var lip = f.lips || tone(s, 0.62);
+    var lip = f.lips || tone(s, 0.62), dark = '#3a0c18', teeth = '#fff4ea';
+    var shut = md.mouth || (f.mouth === 'smirk' ? 'smirk' : null);
     x.push('<g class="mc">');
-    if (f.lips) {
+    if (shut === 'grin') {
+      P('M44.4 58.2Q50 64.2 55.6 58.2Q50 59.6 44.4 58.2Z', dark, ' stroke="' + lip + '" stroke-width="' + (f.lips ? 1.3 : 0.8) + '"');
+      P('M45.8 58.8Q50 59.9 54.2 58.8L53.8 59.8Q50 60.7 46.2 59.8Z', teeth);
+    } else if (shut === 'o') {
+      E(50, 60, 1.7, 2.1, dark, ' stroke="' + lip + '" stroke-width="' + (f.lips ? 1.3 : 0.8) + '"');
+    } else if (shut) {
+      var curve = MOUTHS[shut];
+      if (f.lips) { L(curve, lip, 2.3); L(curve, tone(lip, 0.55), 0.55); } else L(curve, lip, 1.35);
+    } else if (f.lips) {
       P('M45 59.2Q47.5 57.4 50 58.4Q52.5 57.4 55 59.2Q50 60.2 45 59.2Z', lip);
       P('M45 59.2Q50 62.6 55 59.2Q50 60.2 45 59.2Z', lip);
-    } else L(f.mouth === 'smirk' ? 'M45.6 59.6Q50 60.4 54.8 58.2' : 'M45.6 59.2Q50 60.8 54.4 59.2', lip, 1.3);
+    } else L('M45.6 59.2Q50 60.8 54.4 59.2', lip, 1.3);
     x.push('</g><g class="mo" style="display:none">');
-    E(50, 59.8, 3.6, 2.5, '#3a0c18', ' stroke="' + lip + '" stroke-width="' + (f.lips ? 1.4 : 0.9) + '"');
-    P('M47 58.2H53V59.2H47Z', '#fff4ea');
+    var lw = ' stroke="' + lip + '" stroke-width="' + (f.lips ? 1.4 : 0.9) + '"', op = md.open || 'talk';
+    if (op === 'grin') { P('M44.2 58Q50 66 55.8 58Q50 59.4 44.2 58Z', dark, lw); P('M45.6 58.6Q50 59.8 54.4 58.6L54 59.8Q50 60.8 46 59.8Z', teeth); }
+    else if (op === 'O') E(50, 60.4, 2.4, 3.2, dark, lw);
+    else if (op === 'small') { E(50, 60.2, 2.6, 1.5, dark, lw); }
+    else if (op === 'shout') { E(50, 60.2, 4, 3, dark, lw); P('M46.6 57.9H53.4V58.9H46.6Z', teeth); P('M47.2 61.9H52.8V62.6H47.2Z', teeth); }
+    else { E(50, 59.8, 3.6, 2.5, dark, lw); P('M47 58.2H53V59.2H47Z', teeth); }
     x.push('</g>');
     // hair over the brow, and anything on top
     var H = {
@@ -303,9 +413,10 @@ GAME.cast = (function () {
     if (HAIR2D[o.hairStyle]) f.hair = HAIR2D[o.hairStyle];
     return f;
   }
-  function portrait(id) {
+  // (in a mood, or as they are at rest)
+  function portrait(id, mood) {
     var c = CAST[id];
-    return c ? draw(id === 'you' ? youFace(c.face) : c.face) : '';
+    return c ? draw(id === 'you' ? youFace(c.face) : c.face, mood || rest(id)) : '';
   }
 
   // ---------- the voice ----------
@@ -339,9 +450,17 @@ GAME.cast = (function () {
     // the portrait's own colours, for a body that has to match it (strangers.js)
     face: function (id) { return CAST[id] ? CAST[id].face : null; },
     name: function (id) { return CAST[id] ? CAST[id].name : ''; },
+    // what they are called to their face, and in full (the player's own
+    // name goes into the lines that say it: prologue.js, guide.js)
+    first: function (id) { var c = CAST[id]; return c ? c.first || (c.full || c.name).split(' ')[0] : ''; },
+    full: function (id) { var c = CAST[id]; return c ? c.full || c.name : ''; },
     color: function (id) { return CAST[id] ? CAST[id].color : '#ffffff'; },
     // (a stranger stands in a scene as they stand in the street: strangers.js)
     fig: function (id) { return CAST[id] && CAST[id].fig ? CAST[id].fig : GAME.strangers && GAME.strangers.look ? GAME.strangers.look(id) : null; },
-    ids: function () { return Object.keys(CAST); }
+    ids: function () { return Object.keys(CAST); },
+    // how they are at rest, and the moods there are (scenes.js)
+    rest: rest,
+    moods: function () { return Object.keys(MOODS); },
+    isMood: function (m) { return !!MOODS[m]; }
   };
 })();

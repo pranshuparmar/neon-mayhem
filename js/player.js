@@ -1,7 +1,7 @@
 GAME.player = {
   pos: null, mesh: null, heading: 0,
   inCar: false, car: null,
-  health: 100, armor: 0, cash: 250,
+  health: 100, armor: 0, cash: 40,   // everything else went on the ticket (prologue.js)
   state: 'alive', stateT: 0,
   weapons: null,     // GAME.starterKit(), below
   currentWeapon: 'fist',
@@ -33,7 +33,7 @@ GAME.focus = function () {
 // keep out of the street (they used to stand there lit up through the job).
 GAME.onJob = function () {
   return !!((GAME.missions && GAME.missions.active) || (GAME.strangers && GAME.strangers.busy) ||
-    (GAME.heist && GAME.heist.busy) || (GAME.rc && GAME.rc.running));
+    (GAME.heist && GAME.heist.busy) || (GAME.rc && GAME.rc.running) || (GAME.prologue && GAME.prologue.busy));
 };
 
 GAME.initPlayer = function () {
@@ -344,7 +344,7 @@ function respawnAfterScreen() {
     GAME.world.cars.forEach(function (wc) { wc.byPlayer = false; });
     P.state = 'alive';
     // the first time back on your feet, what it cost and how to do better
-    if (GAME.lola) GAME.lola.first(kind === 'busted' ? 'busted' : 'wasted');
+    if (GAME.lola && !GAME.lola.first(kind === 'busted' ? 'busted' : 'wasted') && GAME.lola.worry) GAME.lola.worry(kind === 'busted' ? 'busted' : 'wasted');
   });
 }
 

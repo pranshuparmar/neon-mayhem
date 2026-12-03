@@ -141,7 +141,7 @@ function buildPedMesh(opts) {
     var hairStyle = look ? look.hair : U.pick(Math.random, PED_HAIR_STYLES);
     var hairCol = look ? look.hairCol : U.pick(Math.random, PED_HAIR_COLORS);
     var hair = makeHair(hairStyle, hairCol);
-    if (hair) { hair.position.y = 1.6; g.add(hair); }
+    if (hair) { hair.position.y = 1.6; g.add(hair); g.userData.hair = hair; }
     g.userData.look.hair = hairStyle;
     g.userData.look.hairCol = hairCol;
   }

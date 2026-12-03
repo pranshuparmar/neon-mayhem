@@ -385,6 +385,19 @@
   #map-legend .lgd.sel { background:rgba(255,255,255,.14); box-shadow:0 0 0 1px rgba(255,255,255,.45) inset; }
   /* fingers need bigger targets than mouse pointers do */
   @media (pointer:coarse) { #map-legend .lgd { padding:6px 10px; } }
+  #map-body, #map-side { display:flex; flex-direction:column; align-items:center; flex-shrink:0; }
+  /* A phone on its side: the legend and the buttons under the map ran off
+     the bottom (CLOSE at 350-377px on a 342px screen), so they go beside it,
+     where a wide short screen has the room (the map's size: hud.js) */
+  @media (max-height:460px) and (orientation:landscape) {
+    #map-screen { padding:6px 0; }
+    #map-body { flex-direction:row; align-items:center; gap:12px; }
+    #map-side { flex:0 0 260px; width:260px; }
+    #map-legend { max-width:none; margin-top:0; }
+    #map-legend .lgd { padding:2px 6px; }
+    #map-title { margin-bottom:4px; }
+    #map-screen #map-btns .mbtn { margin:6px 3px 0; padding:4px 9px; font-size:12px; }
+  }
   /* CONTROLS (controls.js): over the pause screen */
   /* the camera (photo.js): the mirror's blink, the print that slides in, the album */
   #shutter { position:fixed; inset:0; z-index:60; background:#000; opacity:0; pointer-events:none; }
@@ -767,10 +780,14 @@
 
 <div id="map-screen">
   <div id="map-title">COSTA ROSA</div>
+  <div id="map-body">
   <canvas id="bigmap" width="560" height="560"></canvas>
+  <div id="map-side">
   <div id="map-legend"></div>
   <div id="map-hint">Click to set a destination &nbsp;·&nbsp; scroll or + / − to zoom, drag to move &nbsp;·&nbsp; tap a legend entry (or ← →) to show only that family &nbsp;·&nbsp; C clear &nbsp;·&nbsp; P / Esc close</div>
-  <div><span class="mbtn" id="map-zin">＋</span><span class="mbtn" id="map-zout">−</span><span class="mbtn" id="map-clear">CLEAR ROUTE</span><span class="mbtn" id="map-close">CLOSE</span></div>
+  <div id="map-btns"><span class="mbtn" id="map-zin">＋</span><span class="mbtn" id="map-zout">−</span><span class="mbtn" id="map-clear">CLEAR ROUTE</span><span class="mbtn" id="map-close">CLOSE</span></div>
+  </div>
+  </div>
 </div>
 
 <div id="shop-screen">
@@ -838,6 +855,7 @@ window.addEventListener('load', function () {
 <script src="js/chaos.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/cast.js"></script>
+<script src="js/story.js"></script>
 <script src="js/city.js"></script>
 <script src="js/isla.js"></script>
 <script src="js/vehicles.js"></script>
@@ -874,6 +892,8 @@ window.addEventListener('load', function () {
 <script src="js/rc.js"></script>
 <script src="js/robbery.js"></script>
 <script src="js/guide.js"></script>
+<script src="js/prologue.js"></script>
+<script src="js/credits.js"></script>
 <script src="js/touch.js"></script>
 <script src="js/controls.js"></script>
 <script src="js/main.js"></script>

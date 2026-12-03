@@ -334,9 +334,16 @@ function buildPlaneMesh(colors) {
     b.addBox(0, 1.35, -0.4, 12.1, 0.36, 0.36, 0, accent, 0); // wing stripe
     b.addBox(0, 1.4, -4.4, 4.4, 0.22, 1.2, 0, body, 0);      // tailplane
     b.addBox(0, 2.1, -4.4, 0.22, 1.6, 1.16, 0, accent, 0);   // vertical fin — a shade shorter than the tailplane so their edges don't share planes
-    b.addBox(-0.55, 0.35, 1.0, 0.14, 0.7, 0.14, 0, 0x0c0c10, 0);
-    b.addBox(0.55, 0.35, 1.0, 0.14, 0.7, 0.14, 0, 0x0c0c10, 0);
-    b.addBox(0, 0.4, -3.5, 0.12, 0.5, 0.12, 0, 0x0c0c10, 0);
+    // The gear is a tricycle: one wheel under the nose, two behind the
+    // wing's middle where the weight is. (It was two legs forward and one
+    // at the tail, with no wheels, and stopped half a metre short of the
+    // ground: the group rides wheelH = 0.5 up, so the tarmac is at -0.5.)
+    b.addBox(0, 0.1, 3.2, 0.14, 0.8, 0.14, 0, 0x0c0c10, 0);       // nose leg
+    b.addBox(0, -0.25, 3.2, 0.2, 0.5, 0.5, 0, 0x16161c, 0);       // nose wheel
+    b.addBox(-1.35, 0.48, -0.9, 0.14, 1.46, 0.14, 0, 0x0c0c10, 0); // main legs, down from the wing
+    b.addBox(1.35, 0.48, -0.9, 0.14, 1.46, 0.14, 0, 0x0c0c10, 0);
+    b.addBox(-1.35, -0.25, -0.9, 0.26, 0.5, 0.56, 0, 0x16161c, 0); // main wheels
+    b.addBox(1.35, -0.25, -0.9, 0.26, 0.5, 0.56, 0, 0x16161c, 0);
   }), sharedVertexLambert());
   g.add(mesh);
   // nose light + spinning prop
@@ -1201,7 +1208,8 @@ GAME.vehicles = (function () {
     var dist = U.dist(car.pos.x, car.pos.z, car.jumpX || car.pos.x, car.jumpZ || car.pos.z);
     // earned, not stumbled into: rolling off the side of a ramp (or crawling
     // off the lip) is a fall — hang time alone doesn't pay, distance does
-    if (isPlayer && !flown && airT > 0.45 && dist > 7) {
+    // (nothing paid or found on the first day: story.js)
+    if (isPlayer && !flown && airT > 0.45 && dist > 7 && !GAME.firstDay()) {
       var spins = Math.floor(Math.abs(car.jumpSpin || 0) / (Math.PI * 2));
       var cash = Math.round(airT * 120 + dist * 6 + spins * 400);
       var label = spins > 0 ? (spins > 1 ? spins + 'x SPIN!' : '360 SPIN!')

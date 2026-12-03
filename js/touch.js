@@ -240,7 +240,7 @@ GAME.touch = (function () {
       '<circle cx="11" cy="5" r="1.2" fill="#fff7c8"/></svg>';
     // and Lola beside that, while her tips are on: the pause screen was the
     // only way a touchscreen could reach her (lola.js)
-    btns.lola = mkBtn('📟', 0, 0, 46, { press: function () { if (GAME.lola) GAME.lola.open(); } });
+    btns.lola = mkBtn('📟', 0, 0, 46, { press: function () { if (GAME.lola) GAME.lola.call(); } });
     btns.lola.style.right = ''; btns.lola.style.bottom = '';
     btns.lola.style.left = '314px'; btns.lola.style.top = '12px';
     btns.lola.style.fontSize = '18px';
@@ -396,12 +396,20 @@ GAME.touch = (function () {
   // Lola's button sits in the top row while her tips are on; fullscreen keeps
   // the last slot of the row either way, so it steps along when she is there
   function stepLola() {
-    var on = !!(GAME.lola && GAME.lola.tips);
+    var on = !!(GAME.lola && GAME.lola.tips && (!GAME.lola.known || GAME.lola.known()));
     if (on === lolaShown) return;
     lolaShown = on;
     show(btns.lola, on);
     var fsb = document.getElementById('fs-btn');
     if (fsb) fsb.style.left = 'calc(' + (on ? 368 : 314) + 'px + env(safe-area-inset-left, 0px))';
+  }
+  // and the cheats button, out of the row on the first day (story.js)
+  var cheatsShown = true;
+  function stepCheats() {
+    var on = !GAME.firstDay();
+    if (on === cheatsShown) return;
+    cheatsShown = on;
+    show(btns.cheats, on);
   }
 
   function update() {
@@ -409,6 +417,7 @@ GAME.touch = (function () {
     var T = GAME.input.touch;
     var P = GAME.player;
     stepLola();
+    stepCheats();
     // hide all controls behind menus / death screens
     var playing = !GAME.paused && !GAME.mapOpen && P.state === 'alive' && !P.parachuting;
     setDisplay(layer, 'block');

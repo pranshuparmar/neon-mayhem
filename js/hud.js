@@ -47,27 +47,23 @@ GAME.hud = (function () {
     // personal best on file, out of how many exist — "Best runs saved: 7"
     // answered a question nobody asked. While the channel is still closed,
     // the same count doubles as the road to the island, so say that too.
-    var bests = GAME.bests || {};
-    var defs = (GAME.missions && GAME.missions.DEFS) || [];
-    var beaten = 0;
-    for (var di = 0; di < defs.length; di++) if (bests[defs[di].id] !== undefined) beaten++;
-    if (beaten) {
-      var bl = 'Missions beaten: ' + beaten + ' of ' + defs.length;
-      if (GAME.isla && !GAME.isla.isOpen()) {
-        var need = GAME.isla.required || 4;
-        bl += '  ·  ' + Math.min(beaten, need) + ' of ' + need + ' toward the bridges';
-      }
+    // (and where the story has got to: story.js)
+    var named = GAME.missions ? GAME.missions.named : { done: 0, total: 0 }, beaten = named.done, Sy = GAME.story;
+    if (beaten || (Sy && Sy.step > 1)) {
+      var bl = 'Missions beaten: ' + beaten + ' of ' + named.total;
+      if (Sy && Sy.enabled) bl += Sy.complete ? '  ·  Story complete' : '  ·  Story: Act ' + ['I', 'II', 'III'][Sy.actOf(Sy.next())] + ', next ' + Sy.name(Sy.next());
       el['title-best'].textContent = bl + '  ·  Cash: $' + GAME.player.cash;
-    } else if (GAME.player.cash !== 250) {
+    } else if (GAME.player.cash !== 40) {
       el['title-best'].textContent = 'Cash: $' + GAME.player.cash;
     }
 
-    el['press-enter'].addEventListener('click', function () { GAME.startGame(); });
-    el['title-screen'].addEventListener('click', function () { GAME.startGame(); });
+    // (the prompt is on the title screen: its click is the screen's click,
+    // once — main.js titlePress, which a first press may spend on the music)
+    el['title-screen'].addEventListener('click', function () { GAME.titlePress(true); });
     // preventDefault matters: without it the browser follows the touch with a
     // synthetic mousedown ~300ms later — by then the title is hidden, the
     // click lands on the canvas, and the game opened with a punch or a shot
-    el['title-screen'].addEventListener('touchend', function (e) { e.preventDefault(); GAME.startGame(); });
+    el['title-screen'].addEventListener('touchend', function (e) { e.preventDefault(); GAME.titlePress(true); });
 
     // the in-game dialog's buttons; clicks must not fall through to whatever
     // screen is underneath (the pause screen resumes on any tap)
@@ -131,7 +127,7 @@ GAME.hud = (function () {
     pauseBtn('pause-resume', function () { if (GAME.paused) GAME.togglePause(); });
     pauseBtn('pause-map', function () { if (GAME.paused) GAME.togglePause(); api.toggleMap(true); });
     // Lola, called up (lola.js): the way a touchscreen reaches her
-    pauseBtn('pause-lola', function () { if (GAME.lola) GAME.lola.open(); });
+    pauseBtn('pause-lola', function () { if (GAME.lola) GAME.lola.call(); });
     // the cheat box (cheats.js): codes typed in
     pauseBtn('pause-cheats', function () { if (GAME.cheats) GAME.cheats.open(); });
     // walking away from a run, for the pad and the touchscreen as much as
@@ -139,7 +135,8 @@ GAME.hud = (function () {
     var abandonSure = false;
     function paintAbandon() {
       // (a stranger's favour walks away the same way: strangers.js)
-      var b = $('pause-abandon'), a = GAME.missions && (GAME.missions.active || (GAME.strangers && GAME.strangers.activeJob) || (GAME.heist && GAME.heist.activeJob));
+      var b = $('pause-abandon'), a = GAME.missions && (GAME.missions.active || (GAME.strangers && GAME.strangers.activeJob) || (GAME.heist && GAME.heist.activeJob) ||
+        (GAME.prologue && GAME.prologue.activeJob) || (GAME.guide && GAME.guide.activeJob));
       b.style.display = a ? '' : 'none';
       if (!a) return;
       var what = a.def.job ? 'CLOCK OFF' : 'ABANDON MISSION';
@@ -152,7 +149,7 @@ GAME.hud = (function () {
     pauseBtn('pause-tips', function () { if (GAME.lola) GAME.lola.setTips(!GAME.lola.tips); paintTips(); });
     paintTips();
     pauseBtn('pause-abandon', function () {
-      if (!GAME.missions || !(GAME.missions.active || (GAME.strangers && GAME.strangers.busy) || (GAME.heist && GAME.heist.busy))) return;
+      if (!GAME.missions || !(GAME.missions.active || (GAME.strangers && GAME.strangers.busy) || (GAME.heist && GAME.heist.busy) || (GAME.prologue && GAME.prologue.activeJob) || (GAME.guide && GAME.guide.activeJob))) return;
       if (!abandonSure) { abandonSure = true; paintAbandon(); return; }
       abandonSure = false;
       if (GAME.paused) GAME.togglePause();
@@ -440,6 +437,7 @@ GAME.hud = (function () {
   // ---------- toggleable legend ----------
   var HOSPITAL_HEX = '#f2f4f8', DEST_HEX = '#c6ff3d', DEPOT_HEX = '#ffe9b0';
   var LEGEND = [
+    ['#ffc21a', '★ Story', 'story'],
     ['#ff8a3d', 'Race', 'race'], ['#38e8ff', 'Courier', 'courier'], ['#ff4fa3', 'Rampage', 'rampage'], ['#ff3b3b', 'Takedown', 'takedown'],
     // no two families a near-match: armour was the courier's cyan, and the
     // hospital, the destination and the depot were three more pinks beside
@@ -584,6 +582,10 @@ GAME.hud = (function () {
     // pushed off the bottom
     var hFactor = window.innerHeight < 460 ? 0.52 : 0.68;
     var size = Math.floor(Math.min(window.innerWidth * 0.92, window.innerHeight * hFactor * MAP_W / MAP_H, 900));
+    // (a phone on its side has them in a column 260px wide beside the map
+    // instead, and the map has the rest: index.html)
+    if (window.matchMedia && window.matchMedia('(max-height:460px) and (orientation:landscape)').matches)
+      size = Math.floor(Math.max(160, Math.min(window.innerWidth - 300, (window.innerHeight - 48) * MAP_W / MAP_H, 900)));
     cv.width = size; cv.height = Math.floor(size * MAP_H / MAP_W);
     var g = cv.getContext('2d');
     mapScale = size / MAP_W;   // the whole map across the canvas: zoom 1 (times mapZoom below)
@@ -690,9 +692,11 @@ GAME.hud = (function () {
       g.textAlign = 'center'; g.textBaseline = 'middle';
       g.fillText(letter, w2mx(x), w2my(z) + 0.5);
     }
-    // weapon / health / armor pickups
+    // weapon / health / armor pickups (the city's own wait out the first
+    // day, and so does the respray: story.js)
+    var held = GAME.firstDay();
     GAME.world.pickups.forEach(function (pk) {
-      if (pk.taken || !PICKUP_BLIP[pk.type]) return;
+      if (pk.taken || !PICKUP_BLIP[pk.type] || (pk.fixed && held)) return;
       if (!catVis(pickupCat(pk.type))) return;
       g.fillStyle = PICKUP_BLIP[pk.type];
       g.beginPath();
@@ -701,7 +705,7 @@ GAME.hud = (function () {
     });
     if (catVis('hospital')) GAME.city.pois.hospitals.forEach(function (hp) { badge(hp.x, hp.z, HOSPITAL_HEX, 'H'); });
     if (catVis('police')) GAME.city.pois.stations.forEach(function (st) { badge(st.x, st.z, '#5aa0ff', 'P'); });
-    if (catVis('respray')) GAME.city.pois.resprays.forEach(function (r) { badge(r.door.x, r.door.z, '#c86bff', 'S'); });
+    if (catVis('respray') && !held) GAME.city.pois.resprays.forEach(function (r) { badge(r.door.x, r.door.z, '#c86bff', 'S'); });
     if (GAME.shops) GAME.shops.blips().forEach(function (s) {
       if (!catVis(s.home ? 'home' : 'shops')) return;
       if (!s.home) { badge(s.x, s.z, s.color, s.label); return; }
@@ -856,7 +860,11 @@ GAME.hud = (function () {
   function K(code) { return GAME.controls ? GAME.controls.label(code) : code; }
   function onPad() { return !!(GAME.controls && GAME.controls.usingPad && GAME.controls.usingPad()); }
   function titleText() {
-    el['press-enter'].textContent = GAME.isTouch ? 'TAP TO START' : onPad() ? 'PRESS A' : 'PRESS ENTER';
+    // (the first press wakes the music where the browser held it back:
+    // main.js; a pad's A can't, and starts the game)
+    var wake = !onPad() && GAME.titleWaiting && GAME.titleWaiting();
+    el['press-enter'].textContent = wake ? (GAME.isTouch ? 'TAP FOR SOUND' : 'PRESS ANY KEY') :
+      GAME.isTouch ? 'TAP TO START' : onPad() ? 'PRESS A' : 'PRESS ENTER';
   }
   // the same help for a controller, while one is what you are playing with
   var PAD_HELP = '<b>Left stick</b> move / steer &nbsp;·&nbsp; <b>Right stick</b> camera &nbsp;·&nbsp; <b>LT</b> aim lock-on &nbsp;·&nbsp; <b>RT</b> fire ' +
@@ -1101,11 +1109,12 @@ GAME.hud = (function () {
       var tn = GAME.tapes.nearby(px, pz);
       for (var tg = 0; tg < tn.length; tg++) blip(tn[tg].x, tn[tg].z, '#ffd0ea', 2.2 / zoom);
     }
-    // weapon / health / armor pickups near the player
-    var pk = GAME.world.pickups;
+    // weapon / health / armor pickups near the player (not the city's own
+    // on the first day, nor the respray: story.js)
+    var pk = GAME.world.pickups, heldR = GAME.firstDay();
     for (var pu = 0; pu < pk.length; pu++) {
       var pp = pk[pu];
-      if (pp.taken || !PICKUP_BLIP[pp.type]) continue;
+      if (pp.taken || !PICKUP_BLIP[pp.type] || (pp.fixed && heldR)) continue;
       if (!catVis(pickupCat(pp.type))) continue;
       if (U.dist2(pp.pos.x, pp.pos.z, px, pz) > 150 * 150) continue;
       blip(pp.pos.x, pp.pos.z, PICKUP_BLIP[pp.type], 2.6 / zoom);
@@ -1185,7 +1194,7 @@ GAME.hud = (function () {
     var pois = GAME.city.pois, pi;
     if (catVis('hospital')) for (pi = 0; pi < pois.hospitals.length; pi++) blip(pois.hospitals[pi].x, pois.hospitals[pi].z, HOSPITAL_HEX, 3);
     if (catVis('police')) for (pi = 0; pi < pois.stations.length; pi++) blip(pois.stations[pi].x, pois.stations[pi].z, '#5aa0ff', 3);
-    if (catVis('respray')) for (pi = 0; pi < pois.resprays.length; pi++) blip(pois.resprays[pi].door.x, pois.resprays[pi].door.z, '#c86bff', 3);
+    if (catVis('respray') && !heldR) for (pi = 0; pi < pois.resprays.length; pi++) blip(pois.resprays[pi].door.x, pois.resprays[pi].door.z, '#c86bff', 3);
     if (catVis('airport')) landmark(GAME.city.airport.apron.x, GAME.city.airport.apron.z);
     var pads = shownHelipads();
     for (pi = 0; pi < pads.length; pi++) landmark(pads[pi].x, pads[pi].z);
@@ -1413,11 +1422,12 @@ GAME.hud = (function () {
     if (!box) return;
     var rows = [], isOpen = !GAME.isla || GAME.isla.isOpen();
     rows.push(['CASH', '$' + Math.floor(GAME.player.cash).toLocaleString(), 'gold']);
-    var done = 0;
+    var done = 0, total = 0, Sy = GAME.story;
+    if (Sy && Sy.enabled) rows.push(['STORY', Sy.step + ' / ' + Sy.total + (Sy.complete ? ' ✓' : '')]);
     if (GAME.missions) {
-      var defs = GAME.missions.DEFS, bests = GAME.bests || {};
-      for (var mi = 0; mi < defs.length; mi++) if (bests[defs[mi].id] !== undefined) done++;
-      rows.push(['MISSIONS', done + ' / ' + defs.length + (done >= defs.length ? ' ✓' : '')]);
+      var nm = GAME.missions.named;
+      done = nm.done; total = nm.total;
+      rows.push(['MISSIONS', done + ' / ' + total + (done >= total ? ' ✓' : '')]);
     }
     if (GAME.strangers && GAME.strangers.total) rows.push(['STRANGERS', GAME.strangers.done + ' / ' + GAME.strangers.total]);
     if (GAME.stunts) {
@@ -1433,8 +1443,11 @@ GAME.hud = (function () {
     }).join('');
     // what the mission count is FOR while the bridges are still shut
     var pm = $('pause-missions');
-    if (pm) pm.textContent = !GAME.missions ? '' : isOpen ? (done >= GAME.missions.DEFS.length ? 'Every mission done.' : '')
-      : Math.min(done, 4) + ' of 4 missions to open the bridges to Isla Verde.';
+    if (pm) pm.textContent = !GAME.missions ? '' : Sy && Sy.enabled
+      ? (Sy.complete ? (done >= total ? 'Every mission done.' : 'The story is done — the side work is still out there.')
+        : 'Next in the story: ' + Sy.name(Sy.next()) + (isOpen ? '' : '  ·  The bridges open with the story.'))
+      : isOpen ? (done >= total ? 'Every mission done.' : '')
+        : Math.min(done, 4) + ' of 4 missions to open the bridges to Isla Verde.';
     var sj = $('pause-stunts');
     if (sj) sj.textContent = GAME.stunts && GAME.stunts.complete ? 'Every stunt jump found.' : '';
   }
@@ -1477,16 +1490,21 @@ GAME.hud = (function () {
   // the only guidance there was.
   var tipT = 0, TIPS = [
     { at: 7, text: function () {
+      if (GAME.story && GAME.story.enabled) return 'The gold ring is the story — what the Señora wants next. Stop in it to start it. ' +
+        (GAME.isTouch ? 'Tap the radar for the map.' : 'P opens the map.');
       return 'The coloured rings are missions — races, deliveries, rampages and takedowns. Stop in one to start it. ' +
         (GAME.isTouch ? 'Tap the radar for the map.' : 'P opens the map.');
     } },
     { at: 17, text: function () {
+      if (GAME.story && GAME.story.enabled) return GAME.isla && !GAME.isla.isOpen() ? 'The other colours are side work, and more of it opens as the story goes. The bridges east open with the story.' : '';
       return GAME.isla && !GAME.isla.isOpen() ? 'Pass any 4 of them and the bridges east to Isla Verde open.' : '';
     } }
   ];
   function stepTips(dt) {
     var pr = GAME.prefs || {};
     if (pr.tipsSeen || !GAME.started) return;
+    // (the flight in and the ride with Teo first: prologue.js)
+    if (GAME.prologue && GAME.prologue.pending) return;
     // Lola's welcome (guide.js) covers both, in her own words and her order
     if (pr.guide) { pr.tipsSeen = true; return; }
     // a save with missions in it already knows all this
@@ -1527,13 +1545,15 @@ GAME.hud = (function () {
   // card of its own up in the corner, so a line of story never shoves a
   // MISSION PASSED out of the message stack. One page at a time; the rest
   // wait their turn.
-  var pages = [], pageT = 0, paging = false, gapT = 0;
+  var pages = [], pageT = 0, paging = false, gapT = 0, aloud = false;
   function nextPage() {
     var p = pages.shift();
     if (!p || !el.pager) { paging = false; if (el.pager) el.pager.classList.remove('on'); return; }
     paging = true;
     pageT = p.dur;
-    el['pager-from'].textContent = '📟 ' + p.from;
+    aloud = p.spoken;
+    // (somebody beside you in the car says it out loud: no pager, no beep)
+    el['pager-from'].textContent = (p.spoken ? '💬 ' : '📟 ') + p.from;
     el['pager-text'].textContent = p.text;
     // and who it is from, by their face (cast.js)
     var id = GAME.cast && GAME.cast.idFor(p.from);
@@ -1541,11 +1561,23 @@ GAME.hud = (function () {
     // under the radar on a phone, where it moves up into this corner
     el.pager.style.top = GAME.isTouch ? '152px' : '';
     el.pager.classList.add('on');
-    if (GAME.audio.pagerBeep) GAME.audio.pagerBeep();
+    if (p.spoken) { if (id && GAME.cast) GAME.cast.say(id, p.text, 1.6); }
+    else if (GAME.audio.pagerBeep) GAME.audio.pagerBeep();
   }
-  function pager(from, text, dur) {
-    pages.push({ from: from, text: String(text), dur: dur || Math.max(5, Math.min(10, String(text).length * 0.065)) });
+  function pager(from, text, dur, spoken) {
+    // (nothing from Lola before she has said hello: lola.js)
+    if (from === 'LOLA' && GAME.lola && GAME.lola.known && !GAME.lola.known()) return false;
+    pages.push({ from: from, text: String(text), dur: dur || Math.max(5, Math.min(10, String(text).length * 0.065)), spoken: !!spoken });
     if (!paging && gapT <= 0) nextPage();
+    return true;
+  }
+  // A scene: what somebody beside you was saying out loud is over by the end
+  // of it, and they may not be beside you then. Teo's "Pull up out front"
+  // as you reached the Neon Tide came back on after the Señora's scene, when
+  // he had gone into the bar. A page waits, as a page does (scenes.js).
+  function hush() {
+    for (var i = pages.length - 1; i >= 0; i--) if (pages[i].spoken) pages.splice(i, 1);
+    if (paging && aloud && el.pager) { el.pager.classList.remove('on'); paging = false; gapT = 0; }
   }
   function stepPager(dt) {
     if (paging) {
@@ -1696,6 +1728,7 @@ GAME.hud = (function () {
       if (c) c.onpointerdown = on && onSkip ? function (e) { e.preventDefault(); onSkip(); } : null;
     },
     pager: pager,
+    hush: hush,
     enterHint: function (text) {
       var e = el['enter-hint'];
       if (!e) return;
@@ -1705,6 +1738,7 @@ GAME.hud = (function () {
     get pagerText() { return paging && el['pager-text'] ? el['pager-text'].textContent : ''; },
     get pagerFrom() { return paging && el['pager-from'] ? el['pager-from'].textContent : ''; },
     get pagerFace() { return paging && el['pager-face'] ? el['pager-face'].innerHTML : ''; },
+    get pagerQueued() { return pages.length; },
     // the huge centre numeral for mission countdowns. Callers repeat it every
     // frame while the count runs; it lets go of the screen on its own once
     // they stop (which is how "GO!" gets its moment and then clears itself)
@@ -1797,11 +1831,20 @@ GAME.hud = (function () {
     },
     // the raw dimmer, for rituals that keep their own time (mission starts
     // count the blackout in game ticks, so pausing pauses it)
-    fadeSet: function (v) { el['fade-layer'].style.opacity = v; },
+    // (to black or back over so many seconds: 0 is at once, none is half a second)
+    fadeSet: function (v, secs) {
+      var f = el['fade-layer'];
+      f.style.transition = secs === 0 ? 'none' : 'opacity ' + (secs || 0.5) + 's';
+      f.style.opacity = v;
+    },
     titleReady: function () {
       var pe = el['press-enter'];
       pe.classList.remove('loading');
       titleText();
+    },
+    // the prompt again, once the title's music is up (main.js)
+    titleRefresh: function () {
+      if (!el['press-enter'].classList.contains('loading')) titleText();
     },
     hideTitle: function () {
       el['title-screen'].style.display = 'none';
@@ -1811,6 +1854,12 @@ GAME.hud = (function () {
     setPaused: function (p) {
       el['pause-screen'].style.display = p ? 'flex' : 'none';
       if (api.paintAbandon) api.paintAbandon(true);
+      // ASK LOLA and her tips, once she has said hello (lola.js)
+      var met = !GAME.lola || !GAME.lola.known || GAME.lola.known();
+      $('pause-lola').style.display = met ? '' : 'none';
+      $('pause-tips').style.display = met ? '' : 'none';
+      // and the cheats, after the first day (story.js)
+      $('pause-cheats').style.display = GAME.firstDay() ? 'none' : '';
       if (p) { pauseZone = 'tabs'; pauseSel = 0; showPausePanel('pp-stats'); paintPauseSel(); }
       // a phone has no Esc and no arrow keys to mention (and a touchscreen
       // laptop can go back to its mouse between pauses)

@@ -26,10 +26,37 @@ GAME.strangers = (function () {
   function P() { return GAME.player; }
   function prefs() { GAME.prefs = GAME.prefs || {}; return GAME.prefs; }
   function done(id) { var s = prefs().strangers || {}; return !!s[id]; }
-  function doneCount() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (done(DEFS[i].id)) n++; return n; }
+  // (Lola's evening off is the story's, not a favour: nobody counts her)
+  function counted(d) { return !d.story; }
+  function doneCount() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (counted(DEFS[i]) && done(DEFS[i].id)) n++; return n; }
   // the island's six are there once the bridges are
-  function avail(d) { return !d.isla || !!(GAME.isla && GAME.isla.isOpen()); }
-  function reachable() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (avail(DEFS[i])) n++; return n; }
+  // (and in the story, nobody asks a favour of somebody who has not done
+  // their first job yet: they are about once BEACH RUN is passed)
+  function avail(d) {
+    // AFTER HOURS: out when it is what the story is waiting on, and only then
+    if (d.story) return !!(GAME.story && GAME.story.enabled && GAME.story.next() === d.story);
+    if (GAME.firstDay()) return false;
+    return !d.isla || !!(GAME.isla && GAME.isla.isOpen());
+  }
+  function reachable() { var n = 0; for (var i = 0; i < DEFS.length; i++) if (counted(DEFS[i]) && avail(DEFS[i])) n++; return n; }
+  // Each of them keeps their own hours (DEFS: from, to on the town clock,
+  // to not included, round midnight if it comes first): the salesman with a
+  // plane to catch is out in the morning, the stargazer at night. Out of
+  // them their spot is empty, and anyone stood on it as their hours end
+  // walks off. A favour done is done: that one never asks again.
+  function hourNow() { return (((GAME.dayPhase || 0) % 1) + 1) % 1 * 24; }
+  var allHours = false;   // (headless: the suites meet them at any hour)
+  function onHours(d) {
+    if (allHours || !d.hours) return true;
+    // (with the clock pinned, Lola does not keep you waiting for a day that never comes)
+    if (d.story && GAME.timeMode && GAME.timeMode !== 'auto') return true;
+    var h = hourNow(), a = d.hours[0], b = d.hours[1];
+    return a <= b ? h >= a && h < b : h >= a || h < b;
+  }
+  function hoursText(d) {
+    var f = function (h) { h = h % 24; return h === 0 ? 'midnight' : h === 12 ? 'noon' : h < 12 ? h + 'am' : (h - 12) + 'pm'; };
+    return f(d.hours[0]) + '–' + f(d.hours[1]);
+  }
   function onIsla(x, z) { return !!(GAME.isla && GAME.isla.contains(x, z)); }
   function say(t, s) { GAME.hud.message(t, s || 3.5); }
   function dist(a, x, z) { return Math.sqrt(U.dist2(a.x, a.z, x, z)); }
@@ -97,7 +124,8 @@ GAME.strangers = (function () {
     cookie: { shirt: 0xf7a8c4, pants: 0xf0f0e8, skin: 0x8a6848, hair: 'afro', hairCol: 0x2e2018 },
     gus: { shirt: 0x8fd0f0, pants: 0x3a4a68, skin: 0x6a4c34, hair: 'crew', hairCol: 0x1c1a18 },
     lupe: { shirt: 0xe86a8a, pants: 0x2a2a34, skin: 0xc89878, hair: 'ponytail', hairCol: 0x1c1a18 },
-    walt: { shirt: 0x9fe8d8, pants: 0x684a3a, skin: 0xf0d8c0, hair: 'flattop', hairCol: 0x8a8a90 }
+    walt: { shirt: 0x9fe8d8, pants: 0x684a3a, skin: 0xf0d8c0, hair: 'flattop', hairCol: 0x8a8a90 },
+    lola: { shirt: 0xff4fa3, pants: 0xf2eee4, skin: 0xc8916a, hair: 'afro', hairCol: 0x24160f }
   };
   // The body is the portrait. Each stranger was drawn twice — a portrait for
   // the talking-head card (cast.js) and a body for the street and the scenes
@@ -120,43 +148,54 @@ GAME.strangers = (function () {
     }
   })();
   var DEFS = [
-    { id: 'ray', who: 'RAY', title: 'AIRPORT RUSH', pay: 400, where: [262, -40],
+    { id: 'ray', hours: [6, 11], who: 'RAY', title: 'AIRPORT RUSH', pay: 400, where: [262, -40],
       ask: 'My flight leaves in a couple of minutes and the cab never came. The airport — please! It\'s worth your while.',
       begin: rayBegin, step: rayStep },
-    { id: 'dani', who: 'DANI', title: 'FOLLOW THAT CAR', pay: 350, where: [60, -205],
+    { id: 'dani', hours: [18, 23], who: 'DANI', title: 'FOLLOW THAT CAR', pay: 350, where: [60, -205],
       ask: 'My husband says he\'s working late. That\'s his car — the white one. Follow him, and for God\'s sake don\'t let him see you.',
       begin: daniBegin, step: daniStep },
-    { id: 'tito', who: 'TITO', title: 'STOLEN BIKE', pay: 300, where: [-250, 150],
+    { id: 'tito', hours: [14, 19], who: 'TITO', title: 'STOLEN BIKE', pay: 300, where: [-250, 150],
       ask: 'Some creep just took my bike — the red one! There he goes! Get it back for me? Please?',
       begin: titoBegin, step: titoStep },
-    { id: 'rosa', who: 'MRS. ALBESCU', title: 'BISCUIT', pay: 200, where: [-150, -300],
+    { id: 'rosa', hours: [7, 12], who: 'MRS. ALBESCU', title: 'BISCUIT', pay: 200, where: [-150, -300],
       ask: 'Have you seen my Biscuit? Little brown dog, this high. He slipped his lead and ran off. He\'ll come to anybody kind.',
       begin: rosaBegin, step: rosaStep },
-    { id: 'vince', who: 'VINCE', title: 'THE NO-SHOW', pay: 1200, where: [150, 250],
+    { id: 'vince', hours: [10, 15], who: 'VINCE', title: 'THE NO-SHOW', pay: 1200, where: [150, 250],
       ask: 'Our driver never showed, and the job\'s on. The bank\'s round the corner. Wait outside with the engine running, then get us out of there.',
       begin: vinceBegin, step: vinceStep },
-    { id: 'marco', who: 'MARCO', title: 'A DATE IN STYLE', pay: 500, where: [340, 160],
+    { id: 'marco', hours: [19, 24], who: 'MARCO', title: 'A DATE IN STYLE', pay: 500, where: [340, 160],
       ask: 'I\'ve a date with the girl of my dreams and my car\'s in the shop. Pick her up in something classy — a limo, something fast — and get her to the casino. Gently.',
       begin: marcoBegin, step: marcoStep },
     // Isla Verde, once the bridges are open: placed off its own landmarks
-    { id: 'nina', who: 'NINA', title: 'THE LIGHTHOUSE SHOT', pay: 450, isla: true, near: function (I) { return [I.lighthouse.x - 70, I.lighthouse.z - 40]; },
+    { id: 'nina', hours: [16, 20], who: 'NINA', title: 'THE LIGHTHOUSE SHOT', pay: 450, isla: true, near: function (I) { return [I.lighthouse.x - 70, I.lighthouse.z - 40]; },
       ask: 'I\'m on assignment for a travel magazine and my camera\'s just died on me. You\'ve got one? Get me the lighthouse — the whole tower, in the frame. I\'ll buy it off you.',
       begin: ninaBegin, step: ninaStep },
-    { id: 'sal', who: 'SAL', title: 'STARGAZER', pay: 500, isla: true, near: function (I) { return [I.police.x + 30, I.police.z + 40]; },
+    { id: 'sal', hours: [20, 2], who: 'SAL', title: 'STARGAZER', pay: 500, isla: true, near: function (I) { return [I.police.x + 30, I.police.z + 40]; },
       ask: 'Forty years I\'ve waited for this comet and my bus broke down. The observatory, up the hill — it\'s low in the sky and sinking. Please.',
       begin: salBegin, step: salStep },
-    { id: 'cookie', who: 'COOKIE', title: 'MELTDOWN', pay: 400, isla: true, near: function (I) { return [I.factory.x - 40, I.factory.z - 30]; },
+    { id: 'cookie', hours: [11, 16], who: 'COOKIE', title: 'MELTDOWN', pay: 400, isla: true, near: function (I) { return [I.factory.x - 40, I.factory.z - 30]; },
       ask: 'The freezer van\'s dead and there\'s a beach full of kids at the cove waiting on this cooler. Get it there before it\'s soup — and gently, it\'s packed in ice.',
       begin: cookieBegin, step: cookieStep },
-    { id: 'gus', who: 'GUS', title: 'MAN OVERBOARD', pay: 550, isla: true, near: function (I) { return [I.marina.x + 10, I.marina.z - 45]; },
+    { id: 'gus', hours: [8, 14], who: 'GUS', title: 'MAN OVERBOARD', pay: 550, isla: true, near: function (I) { return [I.marina.x + 10, I.marina.z - 45]; },
       ask: 'My brother took the dinghy out and the engine\'s quit on him — he\'s drifting out past the point. Take a boat off the jetty and bring him in?',
       begin: gusBegin, step: gusStep },
-    { id: 'lupe', who: 'LUPE', title: 'NO PICTURES', pay: 600, isla: true, near: function (I) { return [I.hospital.x - 40, I.hospital.z + 30]; },
+    { id: 'lupe', hours: [13, 18], who: 'LUPE', title: 'NO PICTURES', pay: 600, isla: true, near: function (I) { return [I.hospital.x - 40, I.hospital.z + 30]; },
       ask: 'Don\'t look — that man with the camera has been on me since the marina. I\'m supposed to be on a set in Hollywood, not here. Drive me somewhere and lose him.',
       begin: lupeBegin, step: lupeStep },
-    { id: 'walt', who: 'WALT', title: 'WHAT HE OWES', pay: 450, isla: true, near: function (I) { return [I.container.x - 20, I.container.z + 55]; },
+    { id: 'walt', hours: [9, 14], who: 'WALT', title: 'WHAT HE OWES', pay: 450, isla: true, near: function (I) { return [I.container.x - 20, I.container.z + 55]; },
       ask: 'A fella down at the container yard has owed me for a boat engine since spring. He\'ll run when he sees you coming. Bring me back my money.',
-      begin: waltBegin, step: waltStep }
+      begin: waltBegin, step: waltStep },
+    // AFTER HOURS — the last of the story (story.js), not a favour: Lola, off
+    // the switchboard, outside her lock-up from one till five; the pin on her
+    // map, the lighthouse on the island's south-west point, before the sun
+    // goes down; and the sunset, and the credits (credits.js)
+    { id: 'lola', story: 'afterhours', hours: [13, 17], who: 'LOLA', title: 'AFTER HOURS', pay: 0, spot: lolaSpot,
+      ask: 'The lighthouse on Isla Verde, before the sun goes down. You promised.',
+      pitch: function () { return [['lola', 'You came.', 'happy'], ['you', 'You said one till five.', 'warm'],
+        ['lola', 'First afternoon off I can remember. Nobody can page me — I\'d have to page myself.', 'happy'],
+        ['lola', 'You promised me a lighthouse. The pin on my map. Before the sun goes down.', 'shy']]; },
+      yes: '✓ GET IN', no: '✗ NOT YET',
+      begin: lolaBegin, step: lolaStep, finale: lolaFinale }
   ];
   function def(id) { for (var i = 0; i < DEFS.length; i++) if (DEFS[i].id === id) return DEFS[i]; return null; }
 
@@ -168,22 +207,22 @@ GAME.strangers = (function () {
   var PHONE = { dani: true, nina: true };
   // what they say when it is done
   var THANKS = {
-    ray: function () { return [['ray', 'The airport — with time to spare! I don\'t believe it.'], ['you', 'Go on. Run.'], ['ray', 'For the ride. And the driving — don\'t ever change.']]; },
+    ray: function () { return [['ray', 'The airport — with time to spare! I don\'t believe it.', 'happy'], ['you', 'Go on. Run.', 'happy'], ['ray', 'For the ride. And the driving — don\'t ever change.']]; },
     dani: function (j, line) {
       return /motel/i.test(line || '')
-        ? [['dani', 'Well? Where did he go?'], ['you', 'A motel. Off the boulevard.'], ['dani', 'Of course it\'s a motel. ... Thank you. Really. I\'ll wire you the money.']]
-        : [['dani', 'Well? Where did he go?'], ['you', 'Round in circles, mostly. Nowhere.'], ['dani', 'Nowhere. Well — that\'s a relief. I think. I\'ll wire you the money.']];
+        ? [['dani', 'Well? Where did he go?'], ['you', 'A motel. Off the boulevard.'], ['dani', 'Of course it\'s a motel. ... Thank you. Really. I\'ll wire you the money.', 'sad']]
+        : [['dani', 'Well? Where did he go?'], ['you', 'Round in circles, mostly. Nowhere.', 'smug'], ['dani', 'Nowhere. Well — that\'s a relief. I think. I\'ll wire you the money.', 'warm']];
     },
-    tito: function () { return [['tito', 'My bike! Not a scratch on her — well, hardly.'], ['you', 'That creep won\'t be taking anything else today.'], ['tito', 'You\'re the best, man. Here — and I\'m buying a better lock.']]; },
-    rosa: function () { return [['rosa', 'Biscuit! Oh, you naughty, naughty boy.'], ['rosa', 'Thank you, dear. No, I insist — he\'d have been halfway to the harbour by now.']]; },
-    vince: function () { return [['vince', 'Clean as a whistle. You drive like you were born behind the wheel.'], ['you', 'Just don\'t ask me again.'], ['vince', 'Your cut. Same time next year?']]; },
-    marco: function () { return [['marco', 'There she is. Gina, you look — wow.'], ['marco', 'And you: not a scratch, right on time. I owe you one, friend.']]; },
-    nina: function () { return [['nina', 'I\'m looking at it now — the whole tower, the light just right.'], ['nina', 'That\'s the cover. The money\'s yours. If you ever want a job, call the magazine.']]; },
-    sal: function () { return [['sal', 'Look — there! Just over the ridge. Forty years.'], ['you', 'I see it.'], ['sal', 'Thank you, my friend. Thank you.']]; },
-    cookie: function () { return [['cookie', 'Still frozen! Listen to them — a beach full of happy kids.'], ['cookie', 'You\'re a hero to every one of them. Here — and a cone on me.']]; },
-    gus: function () { return [['gus', 'You brought him back! Soaked through and grinning like an idiot.'], ['gus', 'Thank you. I\'m keeping the dinghy keys myself from now on.']]; },
-    lupe: function () { return [['lupe', 'Gone. Not a single picture. Darling, you\'re wasted on this island.'], ['lupe', 'Something for your trouble. And if anybody asks — you never saw me.']]; },
-    walt: function () { return [['walt', 'Every cent? Let me count it. ... Every cent.'], ['walt', 'Been after that fella since spring. Your share — and then some.']]; }
+    tito: function () { return [['tito', 'My bike! Not a scratch on her — well, hardly.', 'happy'], ['you', 'That creep won\'t be taking anything else today.', 'smug'], ['tito', 'You\'re the best, man. Here — and I\'m buying a better lock.']]; },
+    rosa: function () { return [['rosa', 'Biscuit! Oh, you naughty, naughty boy.', 'happy'], ['rosa', 'Thank you, dear. No, I insist — he\'d have been halfway to the harbour by now.', 'warm']]; },
+    vince: function () { return [['vince', 'Clean as a whistle. You drive like you were born behind the wheel.', 'happy'], ['you', 'Just don\'t ask me again.', 'stern'], ['vince', 'Your cut. Same time next year?', 'smug']]; },
+    marco: function () { return [['marco', 'There she is. Gina, you look — wow.', 'surprised'], ['marco', 'And you: not a scratch, right on time. I owe you one, friend.', 'happy']]; },
+    nina: function () { return [['nina', 'I\'m looking at it now — the whole tower, the light just right.', 'happy'], ['nina', 'That\'s the cover. The money\'s yours. If you ever want a job, call the magazine.']]; },
+    sal: function () { return [['sal', 'Look — there! Just over the ridge. Forty years.', 'happy'], ['you', 'I see it.', 'warm'], ['sal', 'Thank you, my friend. Thank you.', 'warm']]; },
+    cookie: function () { return [['cookie', 'Still frozen! Listen to them — a beach full of happy kids.', 'happy'], ['cookie', 'You\'re a hero to every one of them. Here — and a cone on me.']]; },
+    gus: function () { return [['gus', 'You brought him back! Soaked through and grinning like an idiot.', 'happy'], ['gus', 'Thank you. I\'m keeping the dinghy keys myself from now on.']]; },
+    lupe: function () { return [['lupe', 'Gone. Not a single picture. Darling, you\'re wasted on this island.', 'happy'], ['lupe', 'Something for your trouble. And if anybody asks — you never saw me.', 'smug']]; },
+    walt: function () { return [['walt', 'Every cent? Let me count it. ... Every cent.', 'surprised'], ['walt', 'Been after that fella since spring. Your share — and then some.', 'happy']]; }
   };
   // and then they go about their business
   var AFTER = {
@@ -244,20 +283,31 @@ GAME.strangers = (function () {
   };
 
   // ---------- the people on the pavement ----------
+  // Who stands where. A spot of its own that is not there yet (Lola's, off
+  // the lock-up, which heist.js builds on its first tick — after this one's)
+  // is looked for again each tick until it is, and she joins them then.
+  var missing = false;
   function setup() {
     var I = GAME.city.islaPois;
-    people = DEFS.filter(function (d) { return !d.isla || I; }).map(function (d) {
-      var w = d.isla ? d.near(I) : d.where;
-      return { def: d, at: pavement(w[0], w[1]), ped: null, mark: null, asked: false };
+    people = people || [];
+    missing = false;
+    DEFS.forEach(function (d) {
+      if (people.some(function (q) { return q.def === d; })) return;
+      if (d.isla && !I) return;
+      var at = null;
+      if (d.spot) { at = d.spot(); if (!at) { missing = true; return; } }
+      else { var w = d.isla ? d.near(I) : d.where; at = pavement(w[0], w[1]); }
+      people.push({ def: d, at: at, ped: null, mark: null, asked: false });
     });
   }
-  var markGeo = null, markMat = null;
-  function markMesh() {
+  var markGeo = null, markMat = null, markPink = null;
+  function markMesh(d) {
     if (!markGeo) {
       markGeo = new THREE.OctahedronGeometry(0.32, 0); markGeo.userData.shared = true;
       markMat = new THREE.MeshBasicMaterial({ color: 0xc86bff }); markMat.userData.shared = true;
+      markPink = new THREE.MeshBasicMaterial({ color: 0xff6fb8 }); markPink.userData.shared = true;
     }
-    var m = new THREE.Mesh(markGeo, markMat);
+    var m = new THREE.Mesh(markGeo, d && d.story ? markPink : markMat);
     GAME.scene.add(m);
     return m;
   }
@@ -265,7 +315,7 @@ GAME.strangers = (function () {
     var ped = GAME.peds.spawnPed(p.at.x, p.at.z, { look: LOOK[p.def.id] });
     if (!ped) return;
     ped.jobPed = true; ped.state = 'wait'; ped.speed = 0; ped.stranger = p.def.id;
-    p.ped = ped; p.mark = markMesh();
+    p.ped = ped; p.mark = markMesh(p.def);
   }
   function takeIn(p) {
     if (p.ped && !p.ped.gone && !p.ped.dead) GAME.peds.removePed(p.ped);
@@ -276,7 +326,8 @@ GAME.strangers = (function () {
     var f = GAME.focus();
     for (var i = 0; i < people.length; i++) {
       var p = people[i], d2 = U.dist2(p.at.x, p.at.z, f.x, f.z);
-      var gone = done(p.def.id) || !avail(p.def) || (job && job.def === p.def && job.away);
+      var off = !onHours(p.def) && !(job && job.def === p.def);
+      var gone = done(p.def.id) || !avail(p.def) || off || (job && job.def === p.def && job.away);
       // killed (or cleared away): the spot stays empty until you have left
       // it, not refilled the next frame beside the body — a copy of somebody
       // you just shot getting up off the pavement
@@ -288,7 +339,8 @@ GAME.strangers = (function () {
       else if (p.ped && (gone || d2 > KEEP_R * KEEP_R)) {
         // done, and stood there in front of you: off about their business on
         // foot, not out of the world
-        if (done(p.def.id) && d2 < KEEP_R * KEEP_R) release(p); else takeIn(p);
+        // (and so is somebody whose hours are up)
+        if ((done(p.def.id) || off) && d2 < KEEP_R * KEEP_R) release(p); else takeIn(p);
       }
       if (p.ped && p.mark) {
         p.mark.visible = !job && !GAME.onJob();
@@ -319,7 +371,7 @@ GAME.strangers = (function () {
     var p = P(), at = p.inCar ? p.car.pos : p.pos, r = p.inCar ? CAR_TALK_R : TALK_R;
     for (var i = 0; i < people.length; i++) {
       var q = people[i];
-      if (!q.ped || q.asked || done(q.def.id) || !avail(q.def)) continue;
+      if (!q.ped || q.asked || done(q.def.id) || !avail(q.def) || !onHours(q.def)) continue;
       if (dist(q.ped.pos, at.x, at.z) > r) continue;
       q.asked = true;
       ask(q);
@@ -328,7 +380,7 @@ GAME.strangers = (function () {
   }
   function ask(q) {
     var d = q.def;
-    face(d.id, q.ped ? spotSet(q.ped.pos.x, q.ped.pos.z) : 'here', pitch(d), function () { offer(q); }, [q.ped, q.mark]);
+    face(d.id, q.ped ? spotSet(q.ped.pos.x, q.ped.pos.z) : 'here', d.pitch ? d.pitch() : pitch(d), function () { offer(q); }, [q.ped, q.mark]);
   }
   function offer(q) {
     var d = q.def;
@@ -338,10 +390,10 @@ GAME.strangers = (function () {
       face: d.id,
       say: d.ask,
       top: true,
-      escSays: 'to walk on',
+      escSays: d.story ? 'for not yet' : 'to walk on',
       list: [
-        { label: '✓ I\'LL DO IT', fn: function () { GAME.lola.close(); begin(q); } },
-        { label: '✗ NOT RIGHT NOW', fn: function () { GAME.lola.close(); } }
+        { label: d.yes || '✓ I\'LL DO IT', fn: function () { GAME.lola.close(); begin(q); } },
+        { label: d.no || '✗ NOT RIGHT NOW', fn: function () { GAME.lola.close(); } }
       ]
     });
   }
@@ -352,7 +404,7 @@ GAME.strangers = (function () {
     job = { def: d, who: q, t: 0, phase: '', target: null, timer: null, away: false, bits: [] };
     GAME.hud.missionStart(d.title, '');
     GAME.audio.pickup();
-    if (GAME.track) GAME.track('stranger-started');
+    if (GAME.track) GAME.track(d.story ? 'story-started-' + d.story : 'stranger-started');
     d.begin(job);
   }
   function objective(t) { if (job) { job.obj = t; GAME.hud.missionObjective(t); } }
@@ -382,12 +434,25 @@ GAME.strangers = (function () {
     j.ending = true;
     target(null);
     GAME.hud.missionTimer && GAME.hud.missionTimer(null);
+    if (d.finale) { d.finale(j, function () { paid(j, line); }); return; }
     var set = PHONE[d.id] ? null : d.id === 'gus' ? spotSet(j.who.at.x, j.who.at.z) : 'here';
     var ls = THANKS[d.id] ? THANKS[d.id](j, line) : [[d.id, 'Thank you.']];
     face(d.id, set, ls, function () { paid(j, line); }, PHONE[d.id] ? [] : [j.who.ped, j.who.mark]);
   }
   function paid(j, line) {
     if (job !== j) return;
+    // the story's own: no pay and no tally — the chain moves on, and the
+    // credits roll (credits.js); the town is yours after them
+    if (j.def.story) {
+      var st = j.def.story;
+      if (GAME.track) GAME.track('stranger-done-' + j.def.id);
+      tidy();
+      if (GAME.story) GAME.story.advance(st);
+      if (GAME.save) GAME.save();
+      var back = function () { if (j.pinned) GAME.setTimeMode(GAME.timeMode); };
+      if (!(GAME.credits && GAME.credits.roll(back))) back();
+      return;
+    }
     if (AFTER[j.def.id]) AFTER[j.def.id](j);
     var d = job.def, s = prefs();
     s.strangers = s.strangers || {};
@@ -400,7 +465,7 @@ GAME.strangers = (function () {
     GAME.save();
     tidy();
     // every one of them, both islands: the papers have heard about you
-    if (doneCount() === DEFS.length && GAME.herald) GAME.herald.front('samaritan');
+    if (doneCount() === DEFS.filter(counted).length && GAME.herald) GAME.herald.front('samaritan');
   }
   function fail(reason) {
     var j = job, car = (P().inCar && P().car) || (j.car && !j.car.gone ? j.car : null);
@@ -412,7 +477,7 @@ GAME.strangers = (function () {
     }
     if (j.away) j.who.hold = true;
     GAME.audio.sting('wasted');
-    say('FAVOUR FAILED — ' + reason + '  ·  they may ask again', 4);
+    say(j.def.story ? j.def.title + ' — ' + reason + '  ·  she\'ll be outside the lock-up again, one till five' : 'FAVOUR FAILED — ' + reason + '  ·  they may ask again', 4);
     var q = job.who;
     tidy();
     if (q) q.asked = true;   // (not again until you have walked off and come back)
@@ -460,6 +525,8 @@ GAME.strangers = (function () {
     var f = GAME.focus(), nodes = GAME.nav.roadPath(f.x, f.z, to.x, to.z), len = 0;
     for (var i = 1; i < nodes.length; i++) len += Math.sqrt(U.dist2(nodes[i].x, nodes[i].z, nodes[i - 1].x, nodes[i - 1].z));
     j.timer = Math.max(70, Math.round(len / (o.pace || 13) + 30));
+    // (before the sun goes down: until then, if that is longer)
+    if (o.sunset && GAME.timeMode === 'auto') j.timer = Math.max(j.timer, Math.round((o.sunset - hourNow()) * (GAME.DAY_SECONDS || 720) / 24));
     j.to = to; j.phase = 'drive'; j.car = inLand(); j.hp0 = j.car.hp;
     objective(o.go);
     target(to.x, to.z);
@@ -518,6 +585,128 @@ GAME.strangers = (function () {
       there: 'A beach full of kids cheers the cooler in.' });
   }
   function cookieStep(j, dt) { ferryStep(j, dt); }
+
+  // ---------- AFTER HOURS: Lola, the lighthouse, the sun going down ----------
+  // Where she waits: a pace off her lock-up's door toward the road, where she
+  // stands in the scenes (heist.js has the shed)
+  var lolaAt = null;
+  function lolaSpot() {
+    if (lolaAt) return lolaAt;
+    var sh = GAME.heist && GAME.heist.shed ? GAME.heist.shed() : null;
+    if (!sh) return null;
+    var d = sh.door, rp = GAME.city.nearestRoadPoint(d.x, d.z), nx = rp.x - d.x, nz = rp.z - d.z, nl = Math.hypot(nx, nz) || 1;
+    var r = GAME.resolveCircle(d.x + nx / nl * 3.2, d.z + nz / nl * 3.2, 0.5);
+    lolaAt = { x: r.x, z: r.z };
+    return lolaAt;
+  }
+  // Where they watch it: off the lighthouse toward the nearest open sea, a
+  // few paces short of the water — and which way the water is
+  var viewAt = null;
+  function viewpoint() {
+    if (viewAt) return viewAt;
+    var C = GAME.city, L = C.islaPois && C.islaPois.lighthouse, best = null;
+    if (!L) return null;
+    for (var a = 0; a < 32; a++) {
+      var ang = a / 32 * Math.PI * 2, dx = Math.sin(ang), dz = Math.cos(ang);
+      for (var r = 10; r < 140; r += 2) {
+        if (C.isInWater(L.x + dx * r, L.z + dz * r)) { if (!best || r < best.r) best = { r: r, dx: dx, dz: dz }; break; }
+      }
+    }
+    if (!best) return null;
+    var st = Math.max(11, best.r - 7), x = L.x + best.dx * st, z = L.z + best.dz * st;
+    for (var k = 0; k < 10 && C.isInWater(x, z); k++) { x -= best.dx * 1.5; z -= best.dz * 1.5; }
+    var rr = GAME.resolveCircle(x, z, 0.6);
+    viewAt = { x: rr.x, z: rr.z, fx: best.dx, fz: best.dz, back: Math.max(6, st - 6) };
+    return viewAt;
+  }
+  function lighthouseRoad() { var L = GAME.city.islaPois.lighthouse, rp = GAME.city.nearestRoadPoint(L.x, L.z); return { x: rp.x, z: rp.z }; }
+  function lolaBegin(j) {
+    ferryBegin(j, { to: lighthouseRoad, pace: 12, sunset: 19.5,
+      needCar: 'Get a car — a nice one. Lola is coming with you.',
+      aboard: 'Lola gets in and kicks off her shoes. "The pin on my map. Drive."',
+      go: 'Get Lola to the lighthouse on Isla Verde before the sun goes down.',
+      left: 'Lola takes a cab home. "Tomorrow, then."', wreck: 'Lola climbs out of the wreck. "Tomorrow. Something with all its doors."',
+      late: 'The sun\'s gone. "Tomorrow," she says. "Same time."', there: '' });
+  }
+  function lolaStep(j, dt) { ferryStep(j, dt); }
+  // the sun, low over the water out there: a glow on the horizon and its
+  // road across the sea (the sky has no sun of its own)
+  var sunTex = null;
+  function sunGlow() {
+    if (sunTex) return sunTex;
+    var cv = document.createElement('canvas'); cv.width = cv.height = 128;
+    var g = cv.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.16, 'rgba(255,214,120,1)'); gr.addColorStop(0.3, 'rgba(255,140,70,0.75)');
+    gr.addColorStop(0.6, 'rgba(255,80,90,0.22)'); gr.addColorStop(1, 'rgba(255,60,120,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+    sunTex = new THREE.CanvasTexture(cv);
+    return sunTex;
+  }
+  function sunset(v) {
+    return function () {
+      var tex = sunGlow();
+      var sun = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      sun.position.set(v.x + v.fx * 700, 16, v.z + v.fz * 700);
+      sun.scale.set(190, 190, 1);
+      var road = new THREE.Mesh(new THREE.PlaneGeometry(34, 640), new THREE.MeshBasicMaterial({ map: tex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, opacity: 0.5 }));
+      road.rotation.order = 'YXZ'; road.rotation.y = Math.atan2(v.fx, v.fz); road.rotation.x = -Math.PI / 2;
+      road.position.set(v.x + v.fx * 360, 0.06, v.z + v.fz * 360);
+      return [sun, road];
+    };
+  }
+  // the camera behind them and off to one side, easing back and up as the
+  // sun goes, out over the water
+  function drift(v) {
+    return function (t) {
+      var k = Math.min(1, t / 12), e = k * k * (3 - 2 * k), y0 = GAME.city.groundY(v.x, v.z);
+      var a = Math.atan2(-v.fx, -v.fz) + 0.42, d = 3.6 + (v.back - 3.6) * e;
+      return { pos: { x: v.x + Math.sin(a) * d, y: y0 + 1.9 + 1.6 * e, z: v.z + Math.cos(a) * d },
+        look: { x: v.x + v.fx * 60, y: y0 + 3.2, z: v.z + v.fz * 60 }, fov: 46 };
+    };
+  }
+  // what Danny tells her: nobody else hears it, and neither do you — his
+  // voice, his hands, and not a word on the screen
+  function confess() {
+    var acc = 0;
+    return function (dt, t, who) {
+      var m = who('you');
+      if (!m) return;
+      var talking = t > 0.5 && t < 5.8;
+      // (scenes.js does the hands and the mouth for somebody talking)
+      m.userData.talk = talking;
+      m.userData.flap = talking && Math.sin(t * 23) > 0;
+      acc += dt;
+      if (talking && acc > 0.12 && GAME.audio && GAME.audio.babble && GAME.cast) { acc = 0; GAME.audio.babble(GAME.cast.voice('you'), 'aeiourlmnst'.charAt(Math.floor(Math.random() * 11))); }
+    };
+  }
+  function lolaFinale(j, then) {
+    var v = viewpoint(), car = inLand();
+    if (car) { car.speed = 0; car.vx = 0; car.vz = 0; }
+    // sundown, wherever the clock had got to on the way (and a pinned clock
+    // goes back to its pin once the credits are done: paid)
+    j.pinned = GAME.timeMode !== 'auto';
+    var h = hourNow();
+    if (h < 18 || h > 18.8) GAME.dayPhase = 18.5 / 24;
+    GAME.applyTimeOfDay(0.5 - 0.5 * Math.cos(GAME.dayPhase * Math.PI * 2));
+    if (!v || !GAME.scenes) { then(); return; }
+    var set = function () { return { x: v.x, z: v.z, nx: -v.fx, nz: -v.fz }; };
+    var ok = GAME.scenes.play({ id: 'after-hours', shots: [
+      { set: set, cast: ['lola', 'you'], delay: 0.8, lines: [
+        ['lola', 'So this is what it looks like from here.', 'happy'],
+        ['you', 'Worth the pin?', 'warm'],
+        ['lola', 'Ask me when the sun\'s down.', 'smug'],
+        ['lola', 'The Señora asked you once what you were running from. You never told her.', 'warm'],
+        ['lola', 'Tell me.', 'worried']] },
+      { set: set, cast: ['lola', 'you'], minT: 6.4, act: confess(), moods: { you: 'sad', lola: 'worried' }, lines: [['you', '…']] },
+      { set: set, cast: ['lola', 'you'], fadeOut: 1.1, lines: [
+        ['lola', 'Oh.', 'surprised'],
+        ['lola', '…That was a bit of a surprise.', 'surprised'],
+        ['lola', 'But whatever the case is — I\'m always with you.', 'warm', { you: 'shy' }]] },
+      { set: set, cast: ['you', 'lola'], side: { fx: v.fx, fz: v.fz }, hands: true, moods: { you: 'happy' }, props: sunset(v), view: drift(v), delay: 4.5, minT: 8,
+        lines: [['lola', 'Drive me home the long way.', 'happy']] }
+    ] }, function () { then(); });
+    if (!ok) then();
+  }
 
   // ---------- DANI: follow that car ----------
   function daniBegin(j) {
@@ -1137,7 +1326,7 @@ GAME.strangers = (function () {
   function update(dt) {
     if (!GAME.started) return;
     if (!enabled) { if (people) { if (job) tidy(); people.forEach(takeIn); } return; }
-    if (!people) setup();
+    if (!people || missing) setup();
     tend(dt);
     stepLeavers(dt);
     if (!job) { listen(); return; }
@@ -1170,8 +1359,9 @@ GAME.strangers = (function () {
     if (people && !job && !GAME.onJob()) {
       for (var i = 0; i < people.length; i++) {
         var q = people[i];
-        if (done(q.def.id) || !avail(q.def)) continue;
-        if (U.dist2(q.at.x, q.at.z, f.x, f.z) < 220 * 220) put(q.at.x, q.at.z, '#c86bff', 3.5);
+        if (done(q.def.id) || !avail(q.def) || !onHours(q.def)) continue;
+        if (q.def.story) put(q.at.x, q.at.z, '#ff6fb8', 4.5);   // (Lola: wherever you are)
+        else if (U.dist2(q.at.x, q.at.z, f.x, f.z) < 220 * 220) put(q.at.x, q.at.z, '#c86bff', 3.5);
       }
     }
     if (job && job.husband && !job.husband.gone) put(job.husband.pos.x, job.husband.pos.z, '#f0f0f4', 3.5);
@@ -1186,24 +1376,40 @@ GAME.strangers = (function () {
     get busy() { return !!job; },
     get enabled() { return enabled; },
     set enabled(v) { enabled = !!v; },
+    get allHours() { return allHours; },
+    set allHours(v) { allHours = !!v; },
     get job() { return job; },
     // the pause screen's ABANDON button, and the map's route and marker
     get activeJob() { return job ? { def: { job: false, name: job.def.title } } : null; },
     route: function () { return job && job.target ? route : null; },
     target: function () { return job ? job.target : null; },
     get done() { return doneCount(); },
+    // who is still to be helped, and when they are about (Lola's TELL ME
+    // ABOUT…), and whether one of them is out right now
+    hours: function () {
+      return DEFS.filter(function (d) { return counted(d) && avail(d) && !done(d.id); }).map(function (d) {
+        return { id: d.id, who: d.who, title: d.title, hours: d.hours.slice(), text: hoursText(d), out: onHours(d) };
+      });
+    },
+    onHours: function (id) { var d = def(id); return !!d && onHours(d); },
+    isDone: function (id) { return done(id); },
+    // where Lola waits for AFTER HOURS, and where the two of them watch the sun go down
+    lolaSpot: function () { return lolaSpot(); },
+    // (headless: her spot forgotten, as on a fresh boot before the lock-up is built)
+    testForgetSpot: function () { lolaAt = null; },
+    viewpoint: function () { return viewpoint(); },
     // how each of them looks in the street, for the scenes (cast.js)
     look: function (id) { return LOOK[id] || null; },
     get leavers() { return leavers.length; },
     // as many as can be reached: the mainland's, and the island's once it is open
     get total() { return reachable(); },
     // headless: who is where, and asking one of them straight away
-    people: function () { if (!people) setup(); return people; },
+    people: function () { if (!people || missing) setup(); return people; },
     ask: function (id) { if (!people) setup(); for (var i = 0; i < people.length; i++) if (people[i].def.id === id) { begin(people[i]); return true; } return false; },
     // headless: the favour under way, done (its thanks and its going)
     finish: function (line) { if (job && !job.ending) { win(line || ''); return true; } return false; },
     reset: function () {
-      if (job) tidy(); if (people) people.forEach(takeIn); people = null;
+      if (job) tidy(); if (people) people.forEach(takeIn); people = null; missing = false;
       leavers.forEach(function (L) { GAME.scene.remove(L.mesh); disposeTree(L.mesh); }); leavers = [];
     }
   };

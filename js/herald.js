@@ -33,7 +33,7 @@ GAME.herald = (function () {
       function () { return { head: 'THE STRANGER WHO HELPS STRANGERS', sub: 'A missed flight, a stolen bike, a lost dog, a date — Costa Rosa is full of people with a story about the same kind soul. Nobody got a name.' }; }
     ],
     rico: [
-      function () { return { head: 'SALAZAR\'S LAST RIDE ENDS AT THE MARINA', sub: 'Rico Salazar, long said to run the harbour, is gone at high tide. The strip, they say, belongs to Lola Reyes now.' }; }
+      function () { return { head: 'SALAZAR\'S LAST RIDE ENDS AT THE MARINA', sub: 'Rico Salazar, long said to run the harbour, is gone at high tide. The strip, they say, belongs to Celeste Navarro now.' }; }
     ],
     heist: [
       function (o) { return { head: 'SAVINGS & LOAN CLEANED OUT', sub: o.alarm
@@ -72,6 +72,7 @@ GAME.herald = (function () {
   function front(kind, o) {
     var list = STORIES[kind];
     if (!list) return false;
+    if (GAME.firstDay()) return false;   // (no papers on the first day: story.js)
     var n = runs(kind);
     if (ONCE[kind] && n > 0) return false;
     if (!ONCE[kind] && GAME.time - lastT < COOLDOWN) return false;

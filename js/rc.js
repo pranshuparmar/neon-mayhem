@@ -154,6 +154,8 @@ GAME.rc = (function () {
     if (!ring) build();
     if (!ring) return;
     if (run) { hint = ''; step(dt); return; }
+    // (no race on the first day: story.js)
+    if (GAME.firstDay()) { ring.visible = false; hint = ''; return; }
     var P = GAME.player, s = site;
     ring.material.opacity = 0.5 + 0.2 * Math.sin(GAME.time * 3);
     ring.visible = !GAME.onJob();

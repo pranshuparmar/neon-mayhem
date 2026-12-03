@@ -1,4 +1,7 @@
 // Lola, as the voice in your ear and not only the one with work for you.
+// She runs the Señora's phones — Celeste Navarro's — from a switchboard in
+// the lock-up on the harbour road: every page is hers, and so is the answer
+// when you ask what something is, where it is, or what to do next.
 //
 // The first time something happens that the game never explains — a cassette
 // picked up off the pavement, a ramp that pays, a star, a boat — nobody said
@@ -7,12 +10,26 @@
 // first shift on offer, the first night in hospital. Each line is said once
 // for the life of the save, and TIPS on the pause screen turns them off for
 // anybody who knows the town already.
+//
+// In the story you have never heard of her until she pages to say hello,
+// out front of the Neon Tide (guide.js). Until then there is no Lola at all:
+// no page from her (hud.js drops them), no tip (it waits, unsaid, for the
+// first time after), no L, and no ASK LOLA or TIPS on the pause screen.
+// (Busted on the way in from the airport, and she paged about it before you
+// knew her name.)
 GAME.lola = (function () {
   function K(code) { return GAME.controls ? GAME.controls.label(code) : code.replace(/^Key/, ''); }
   function onPad() { return !!(GAME.controls && GAME.controls.usingPad && GAME.controls.usingPad()); }
   function touch() { return !!GAME.isTouch; }
   // the lines, written as she talks; a function where it names a control
   var TIPS = {
+    // (who is left, and their hours: strangers.js)
+    strangers: function () {
+      var S = GAME.strangers, left = S && S.hours ? S.hours() : [];
+      var intro = 'People round town with a favour to ask — a ? over their head. Each keeps their own hours, so if a spot\'s empty, come back later. Help one out and that\'s that: they won\'t need you again.';
+      if (!left.length) return intro + (S && S.done ? ' And there\'s nobody left who needs you — every one of them sorted.' : '');
+      return intro + ' Still to help: ' + left.map(function (h) { return h.who.toLowerCase().replace(/\b[a-z]/g, function (c) { return c.toUpperCase(); }) + ', ' + h.text + (h.out ? ' (out now)' : ''); }).join('; ') + '.';
+    },
     tape: 'That\'s a lost tape. A pirate DJ broadcast off the end of the pier till they shut him down, and his mixtapes went everywhere — thirty of them, both islands. Each one pays; the radar glints when you\'re close. Find them all and he\'s back on the air.',
     stunt: 'Unique stunt jump! Every ramp in town pays the first time you clear it — the faster the better. Find them all and it\'s worth your while.',
     islaJump: 'Isla Verde keeps its own ten jumps, on a tally of their own — and a prize of its own when you\'ve cleared them all.',
@@ -40,13 +57,26 @@ GAME.lola = (function () {
   function prefs() { GAME.prefs = GAME.prefs || {}; return GAME.prefs; }
   function seen() { var p = prefs(); return p.lolaSeen || (p.lolaSeen = {}); }
   function tipsOn() { return !prefs().tipsOff; }
+  // whether she has said hello yet: always, outside the story; in it, from
+  // her first page (and a save from before this was kept had her already
+  // once it had her first job going, or anything past it)
+  function known() {
+    var pr = prefs(), S = GAME.story;
+    if (pr.lolaMet || !S || !S.enabled) return true;
+    return !!pr.guide || S.step > 1 || S.legacy;
+  }
+  function meet() {
+    if (prefs().lolaMet) return;
+    prefs().lolaMet = true;
+    if (GAME.save) GAME.save();
+  }
 
   // The first time `key` comes up: say it (if tips are on) and remember it
   // was said either way, so switching tips back on later does not bring a
   // backlog of everything that happened while they were off.
   function first(key) {
     var line = TIPS[key];
-    if (!line) return false;
+    if (!line || !known()) return false;   // (kept for after she has said hello)
     var s = seen();
     if (s[key]) return false;
     s[key] = true;
@@ -95,7 +125,7 @@ GAME.lola = (function () {
     });
     return best;
   }
-  function locs(kind) { return GAME.shops && GAME.shops.locations ? GAME.shops.locations().filter(function (l) { return l.kind === kind && l.at; }) : []; }
+  function locs(kind) { return GAME.shops && GAME.shops.locations ? GAME.shops.locations().filter(function (l) { return l.kind === kind && l.at && !(GAME.shops.hidden && GAME.shops.hidden(l)); }) : []; }
   function mark(x, z, what) {
     return { label: '📍 MARK IT ON MY MAP', fn: function () {
       if (GAME.nav) GAME.nav.setDest(x, z);
@@ -112,11 +142,32 @@ GAME.lola = (function () {
       return { say: 'You\'re on ' + a.def.name + ' right now: ' + (M.objectiveText() || 'see it through') +
         '. Finish it — or ' + (touch() || onPad() ? 'ABANDON on the pause screen' : K('KeyX') + ' twice') + ' if you want out.' };
     }
-    var bests = GAME.bests || {};
-    var left = M ? M.DEFS.filter(function (d) { return bests[d.id] === undefined && (!d.isla || islaOpen()); }) : [];
+    var bests = GAME.bests || {}, S = GAME.story;
+    var KIND = { race: 'a race', courier: 'a delivery', takedown: 'a takedown', rampage: 'a rampage', story: 'the Señora\'s business' };
+    // the story first: whatever the Señora wants next (story.js)
+    if (S && S.enabled && !S.complete) {
+      // (no 'arrival' here: on the way in from the airport you have not met her)
+      var nx = S.next();
+      // a night call: no ring, a time (story.js)
+      if (S.isCall && S.isCall(nx)) return { say: S.callHint() };
+      // the last of it: her, outside the lock-up, one till five (strangers.js)
+      if (nx === 'afterhours' && GAME.strangers && GAME.strangers.lolaSpot) {
+        var ls = GAME.strangers.lolaSpot();
+        return { say: 'Me. Outside the lock-up, one till five — I\'m off the switchboard. Bring a car. A nice one.',
+          acts: ls ? [mark(ls.x, ls.z, 'LOLA')] : [] };
+      }
+      if (nx === 'heist') return { say: 'The Señora\'s big score: the Savings & Loan, and Rico\'s money in it. Pick THE BIG SCORE on my menu when you\'re ready.' };
+      var sd = M && M.DEFS.filter(function (x) { return x.id === nx; })[0];
+      if (sd && sd.start && reachable(sd.start.x, sd.start.z)) {
+        return { say: sd.name + ' — ' + (KIND[sd.type] || 'a job') + ', the gold ring ' + there(sd.start.x, sd.start.z) + '. That\'s what the Señora wants next.' +
+          (islaOpen() ? '' : ' The bridges east open with the story — keep going.'), acts: [mark(sd.start.x, sd.start.z, sd.name)] };
+      }
+    }
+    var left = M ? M.DEFS.filter(function (d) { return d.start && bests[d.id] === undefined && (!d.isla || islaOpen()) && (!S || S.available(d)) && !(S && S.enabled && S.isStory(d.id)); }) : [];
     var n = nearest(left, function (d) { return d.start; });
     if (n) {
-      var d = n.it, kind = { race: 'a race', courier: 'a delivery', takedown: 'a takedown', rampage: 'a rampage' }[d.type] || 'a job';
+      var d = n.it, kind = KIND[d.type] || 'a job';
+      if (S && S.enabled) return { say: d.name + ' — ' + kind + ', ' + there(n.x, n.z) + '. Side work you haven\'t done, and it pays.', acts: [mark(n.x, n.z, d.name)] };
       var won = M.DEFS.filter(function (dd) { return bests[dd.id] !== undefined; }).length, more = Math.max(1, 4 - won);
       var shut = !islaOpen() ? ' Win ' + (more === 1 ? 'one more' : more + ' more') + ' of my jobs and they open the bridges to Isla Verde.' : '';
       return { say: d.name + ' — ' + kind + ', ' + there(n.x, n.z) + '. That\'s the closest thing on my list you haven\'t done.' + shut,
@@ -129,6 +180,11 @@ GAME.lola = (function () {
   function theLaw() {
     var w = GAME.police.wanted, acts = [];
     if (w <= 0) return { say: 'You\'re clean. Keep it that way — and remember a cruiser stopped next to you can cuff you out of a car.' };
+    // (the respray and the desk sergeant are shut on the first day: story.js)
+    if (GAME.firstDay()) {
+      return { say: (w <= 2 ? (w === 1 ? 'One star.' : 'Two stars.') + ' Break their line of sight and lie low and it fades.'
+        : w + ' stars — they know your face. Get out of sight and lie low, and keep moving till it fades.') + ' Then BEACH RUN — the job won\'t wait all day.' };
+    }
     var rs = nearest(GAME.city.pois.resprays || [], function (r) { return r.door; });
     var desk = nearest(locs('bribe'), function (l) { return l.at; });
     var home = nearest(locs('safehouse').filter(function (l) { return GAME.shops.owns(l.sh.id); }), function (l) { return l.at; });
@@ -149,10 +205,10 @@ GAME.lola = (function () {
   }
   function money() {
     var bests = GAME.bests || {}, M = GAME.missions, ST = GAME.stunts, T = GAME.tapes;
-    var left = M ? M.DEFS.filter(function (d) { return bests[d.id] === undefined && (!d.isla || islaOpen()); }).length : 0;
+    var left = M ? M.DEFS.filter(function (d) { return d.start && bests[d.id] === undefined && (!d.isla || islaOpen()) && (!GAME.story || GAME.story.available(d)); }).length : 0;
     var lines = [];
     lines.push('Jobs pay every run: get in a taxi, an ambulance or a police cruiser and press ' + (touch() ? 'JOB' : K('KeyJ')) + '.' + (islaOpen() ? ' The ice cream truck on Isla Verde has rounds too — the horn plays the chimes.' : ''));
-    if (left) lines.push(left + ' of my jobs are still waiting for you, and the first win on each pays best.');
+    if (left) lines.push(left + (left === 1 ? ' job is' : ' jobs are') + ' waiting on your map, and the first win on each pays best.');
     if (ST && ST.found < ST.total) lines.push((ST.total - ST.found) + ' stunt jumps still pay their first-time money.');
     if (T && T.found < T.total) lines.push((T.total - T.found) + ' lost tapes are out there, each worth something.');
     var B = GAME.business;
@@ -186,7 +242,8 @@ GAME.lola = (function () {
   }
   var TOPICS = [['tape', 'Lost tapes'], ['stunt', 'Stunt jumps'], ['star', 'The law'], ['job', 'Jobs in a vehicle'],
     ['shop', 'Shops'], ['home', 'A place of your own'], ['wardrobe', 'Your wardrobe'], ['casino', 'The casino'], ['derby', 'The horses'],
-    ['boat', 'Boats'], ['heli', 'Helicopters'], ['plane', 'Planes'], ['swim', 'Swimming'], ['respray', 'Resprays'], ['photo', 'Your camera']];
+    ['boat', 'Boats'], ['heli', 'Helicopters'], ['plane', 'Planes'], ['swim', 'Swimming'], ['respray', 'Resprays'], ['photo', 'Your camera'],
+    ['strangers', 'Strangers']];
   function explain() {
     return { say: 'Ask away. What do you want to know about?', list: TOPICS.map(function (t) {
       return { label: t[1].toUpperCase(), fn: function () { answer({ say: lineOf(t[0]) }); } };
@@ -199,11 +256,17 @@ GAME.lola = (function () {
   // on a first run she tells it face to face before she offers to show you
   // around (introScene, guide.js), and TELL ME ABOUT COSTA ROSA has it to
   // read any time after. Each part says where the story has got to.
-  function beat(id) { return !!(GAME.bests && GAME.bests[id] !== undefined); }
+  function beat(id) { return GAME.story ? GAME.story.passed(id) : !!(GAME.bests && GAME.bests[id] !== undefined); }
   var WORLD = [
     ['🙋 WHO ARE YOU, LOLA?', function () {
-      return 'Lola. I came to this town with one suitcase in \'79, and now the Ocean Strip is mine — the bars, the clubs, the boardwalk, and the fast cars that run up and down it. ' +
-        'Anybody who wants something done on the strip comes to me sooner or later. You want work, I have work: the rings on your map are my jobs. My people wear pink.';
+      return 'Lola Reyes. I run the Señora\'s phones — a switchboard in the lock-up on the harbour road, three phones and a map full of pins. Every pager in her crew rings through me. ' +
+        'Where something is, who somebody is, how something works — you ask me. If you\'re polite.';
+    }],
+    ['👑 WHO IS THE SEÑORA?', function () {
+      var partner = GAME.story && GAME.story.enabled && GAME.story.passed('hit2');
+      return 'Celeste Navarro. She got off a plane in \'79 with one suitcase, and now the Ocean Strip is hers — the bars, the clubs, the boardwalk, and the fast cars that run up and down it. ' +
+        'She holds court upstairs at the Neon Tide. Her people wear pink and white. She doesn\'t page anybody; that\'s what I\'m for.' +
+        (partner ? ' And she calls you her partner now. I\'ve never heard her call anybody that.' : ' If she ever calls you herself, run.');
     }],
     ['🌴 COSTA ROSA, 1986', function () {
       return 'Costa Rosa, 1986. Neon, palm trees, and money nobody asks too many questions about. Two islands: Isla Rosa, where you\'re stood — the beach, the city, the harbour — ' +
@@ -216,18 +279,20 @@ GAME.lola = (function () {
     }],
     ['🌉 ISLA VERDE', function () {
       var dorado = beat('hit2') ? 'ours now' : 'Rico\'s back yard';
-      if (!islaOpen()) return 'Over the water. The two bridges are shut, and the air over the channel with them — Rico has friends at City Hall. ' +
-        'Finish four of my jobs, or find every stunt jump on this island, and they open. Over there it\'s hills and hairpins: PUERTO DORADO, the island\'s port and ' + dorado + '; ' +
+      if (!islaOpen()) return 'Over the water. The two bridges are shut, and the air over the channel with them — closed for inspection, two years running. Rico has friends at City Hall. ' +
+        (GAME.story && GAME.story.enabled ? 'The Señora\'s working on that; stick with her and they open. ' : 'Finish four of my jobs, or find every stunt jump on this island, and they open. ') +
+        'Over there it\'s hills and hairpins: PUERTO DORADO, the island\'s port and ' + dorado + '; ' +
         'ALTA VERDE, high on the hill; and MIRADOR, with the lighthouse, the observatory and the marina.';
       return 'The bridges are open. PUERTO DORADO is the island\'s port — ' + dorado + '. ALTA VERDE is up on the hill, all switchbacks; MIRADOR has the lighthouse, the observatory and the marina. ' +
         'Ten more stunt jumps over there, and a few people who could use a hand.';
     }],
     ['🎨 THE GANGS', function () {
-      if (beat('hit2')) return 'There were two sides in this town. Rico Salazar\'s crew — plum and black, black sedans — and mine, in pink and white. Rico went down on his own marina, and his crew went with him. ' +
-        'Both islands are ours now. My people are on your side: leave them be and they\'ll leave you be.';
-      var harbour = beat('hit1') ? 'He had the harbour, Puerto Viejo, until his bookkeeper lost the ledger — that\'s ours now' : 'He holds the harbour, Puerto Viejo';
+      if (beat('hit2')) return 'There were two sides in this town. Rico Salazar\'s crew — plum and black, black sedans — and the Señora\'s, in pink and white. Rico went down on his own marina, and his crew went with him. ' +
+        'Both islands are hers now — and yours. Her people are on your side: leave them be and they\'ll leave you be.';
+      var harbour = beat('hit1') ? 'He had the harbour, Puerto Viejo, until his bookkeeper lost his books — that\'s ours now' : 'He holds the harbour, Puerto Viejo';
+      var crossed = GAME.story && GAME.story.enabled ? beat('tide') : beat('rampage1');
       return 'Two sides in this town. Rico SALAZAR\'s crew: plum and black, black sedans, a lot of guns. ' + harbour + ', and Puerto Dorado on the island — and he wants the strip. ' +
-        'My people wear pink and white and drive pink sports cars; they\'re on your side. Cross Rico ' + (beat('rampage1') ? '— and you have — ' : 'enough ') + 'and his boys shoot on sight in his streets. Learn the colours.';
+        'The Señora\'s people wear pink and white and drive pink sports cars; they\'re on your side. Cross Rico ' + (crossed ? '— and you have — ' : 'enough ') + 'and his boys shoot on sight in his streets. Learn the colours.';
     }],
     ['🚓 THE LAW', function () {
       return 'The Costa Rosa PD. Do something stupid where people can see it and you get stars — and the more stars, the more they send: cruisers, then roadblocks and spikes, then a helicopter, and at the very top the army. ' +
@@ -244,36 +309,48 @@ GAME.lola = (function () {
   function introScene(then) {
     if (!GAME.scenes) return false;
     var lines = [
-      ['lola', 'Welcome to Costa Rosa, kid. I\'m Lola — the Ocean Strip is mine. The bars, the clubs, and the fast cars that run up and down it.'],
-      ['you', 'Just got off the bus. Where am I, exactly?'],
-      ['lola', 'Costa Rosa, 1986. Neon, palm trees, and money nobody asks questions about. Two islands — this one, Isla Rosa, and Isla Verde over the water.'],
-      ['lola', 'The bridges to Isla Verde are shut, and that\'s Rico Salazar\'s doing. The island\'s his. So is the harbour — for now.'],
-      ['you', 'Who\'s Rico Salazar?'],
-      ['lola', 'The other side of this town. His crew wears plum and black and drives black sedans. My people wear pink. Learn the colours.'],
-      ['lola', 'And the police: stars on you, and they come. Lose them, drive through a paint shop, or pay off the desk sergeant at a station.'],
-      ['lola', 'Any of that again, any time — ask me. It\'s under COSTA ROSA.']
+      ['lola', 'Welcome to Costa Rosa. I\'m Lola — I run the Señora\'s phones. She runs the Ocean Strip: the bars, the clubs, and the fast cars that run up and down it.', 'happy'],
+      ['you', 'Just got off the plane. Where am I, exactly?', 'worried'],
+      ['lola', 'Costa Rosa, 1986. Neon, palm trees, and money nobody asks questions about. Two islands — this one, Isla Rosa, and Isla Verde over the water.', 'warm'],
+      ['lola', 'The bridges to Isla Verde are shut, and that\'s Rico Salazar\'s doing. The island\'s his. So is the harbour — for now.', 'stern'],
+      ['you', 'Who\'s Rico Salazar?', 'surprised'],
+      ['lola', 'The other side of this town. His crew wears plum and black and drives black sedans. The Señora\'s people wear pink. Learn the colours.', 'stern'],
+      ['lola', 'And the police: stars on you, and they come. Lose them, drive through a paint shop, or pay off the desk sergeant at a station.', 'stern'],
+      ['lola', 'Any of that again, any time — ask me. It\'s under COSTA ROSA.', 'happy']
     ];
     return GAME.scenes.play({ id: 'lola-intro', shots: [{ set: 'here', cast: ['lola', 'you'], lines: lines }] }, function () { if (then) then(); });
   }
   function howAmI() {
-    var bests = GAME.bests || {}, M = GAME.missions, ST = GAME.stunts, T = GAME.tapes, P = GAME.player, done = 0;
-    if (M) M.DEFS.forEach(function (d) { if (bests[d.id] !== undefined) done++; });
+    var M = GAME.missions, ST = GAME.stunts, T = GAME.tapes, P = GAME.player, nm = M ? M.named : { done: 0, total: 0 }, done = nm.done, Sy = GAME.story;
     var homes = GAME.shops ? locs('safehouse').filter(function (l) { return GAME.shops.owns(l.sh.id); }).length : 0;
     var g = GAME.shops && GAME.shops.garage ? GAME.shops.garage().length : 0;
     var pct = Math.round(100 * (done + (ST ? ST.found + (ST.islaFound || 0) : 0) + (T ? T.found : 0)) /
-      Math.max(1, (M ? M.DEFS.length : 0) + (ST ? ST.total + (ST.islaTotal || 0) : 0) + (T ? T.total : 0)));
-    return { say: 'Jobs on my list: ' + done + ' of ' + (M ? M.DEFS.length : 0) + '. Stunt jumps: ' + (ST ? ST.found + ' of ' + ST.total : '—') +
+      Math.max(1, nm.total + (ST ? ST.total + (ST.islaTotal || 0) : 0) + (T ? T.total : 0)));
+    var story = Sy && Sy.enabled ? (Sy.complete ? 'The story\'s done — you\'re the Señora\'s partner. ' : 'The story: ' + Sy.step + ' of ' + Sy.total + ', and next is ' + Sy.name(Sy.next()) + '. ') : '';
+    return { say: story + 'Jobs on the map: ' + done + ' of ' + nm.total + '. Stunt jumps: ' + (ST ? ST.found + ' of ' + ST.total : '—') +
       (ST && ST.islaTotal && islaOpen() ? ', and ' + ST.islaFound + ' of ' + ST.islaTotal + ' on the island' : '') + '. Lost tapes: ' + (T ? T.found + ' of ' + T.total : '—') +
       (GAME.strangers ? '. Strangers helped: ' + GAME.strangers.done + ' of ' + GAME.strangers.total : '') +
       (GAME.heist && (GAME.heist.offered() || GAME.heist.step > 0) ? '. The big score: ' + Math.min(GAME.heist.step, 4) + ' of 4 parts' : '') +
       (GAME.business && GAME.business.count ? '. Businesses: ' + GAME.business.count + ' of ' + GAME.business.total : '') +
-      '. You\'re holding $' + P.cash.toLocaleString() + ', you own ' + homes + ' of 3 places' + (g ? ' and ' + g + ' in the garage' : '') +
-      '. Call it ' + pct + '% of Costa Rosa. ' + (pct < 25 ? 'Plenty left.' : pct < 75 ? 'Getting somewhere.' : 'Nearly there, kid.') };
+      '. You\'re holding $' + P.cash.toLocaleString() + ', you own ' + homes + ' of ' + locs('safehouse').length + ' places' + (g ? ' and ' + g + ' in the garage' : '') +
+      '. Call it ' + pct + '% of Costa Rosa. ' + (pct < 25 ? 'Plenty left.' : pct < 75 ? 'Getting somewhere.' : 'Nearly there. I\'m impressed — don\'t tell anyone.') };
   }
   // the Savings & Loan: where it stands, and the next part to go and do
   function bigScore() {
     var H = GAME.heist, b = H.board();
     return { say: b.say, list: b.next ? [{ label: '▶ ' + b.next, fn: function () { close(); H.begin(); } }] : [] };
+  }
+  // the story jobs you have passed: one picked, you are at its ring and it
+  // runs — nothing in the town changes, it pays nothing, the best is kept
+  function replays() {
+    var M = GAME.missions, list = M.replays(), bests = GAME.bests || {};
+    return { say: 'Which one? It\'s a replay: nothing in town changes, nobody pays you, and your best time is kept.', list: list.map(function (d) {
+      var b = bests[d.id];
+      return { label: '↺ ' + d.name + (b !== undefined && d.type !== 'rampage' ? '  ·  best ' + b.toFixed(1) + 's' : ''), fn: function () {
+        close();
+        if (!M.replay(d.id)) GAME.hud.message('Not now — finish what you\'re doing first.', 2.5);
+      } };
+    }) };
   }
   function controlsHelp() {
     if (onPad()) return { say: 'Left stick moves, right stick looks. RT fires and LT aims on foot; in anything with an engine they are the throttle and the brake. ' +
@@ -285,6 +362,57 @@ GAME.lola = (function () {
       K('KeyC') + ' a photo (' + K('KeyV') + ' to see it), ' + K('KeyP') + ' the map, and ' + K('KeyL') + ' gets me. CONTROLS on the pause screen rebinds the lot.' };
   }
 
+  // How she says hello. She never called you kid — Teo does, and the
+  // Señora — and the further into it the two of you are, the warmer it
+  // gets (by the story's act: story.js), until it is plain she looks
+  // forward to the call.
+  function hello(late) {
+    var S = GAME.story, me = GAME.cast ? GAME.cast.first('you') : 'Danny';
+    // a new shirt or a new cut since she last saw you: she noticed
+    var lk = prefs().lolaLook;
+    if (lk && !GAME.firstDay()) {
+      prefs().lolaLook = null;
+      return 'New ' + (lk === 'hair' ? 'haircut' : lk === 'pants' ? 'trousers' : 'shirt') + '. Don\'t look at me like that — I notice everything. It\'s the job.';
+    }
+    var on = S && S.enabled;
+    // after the sunset (strangers.js: AFTER HOURS) and before it
+    if (on && S.complete) return late ? 'You again. Good — I couldn\'t sleep either.' : 'Hey, you. Same time tomorrow?';
+    if (on && S.next() === 'afterhours') return late ? 'You again. Good — I couldn\'t sleep.' : 'Hey, you. The town\'s quiet without you in it.';
+    var act = on ? S.actOf(S.next()) : 1;
+    if (act <= 0) return late ? 'Up late, ' + me + '?' : 'Hey, ' + me + '.';
+    if (act === 1) return late ? 'Can\'t sleep either?' : 'There you are.';
+    return late ? 'Up late? Me too. I was hoping it was you.' : 'Hey, you. I was hoping it was you.';
+  }
+  // the barber or THREADS (shops.js): what she will notice next time
+  function noticed(what) { if (known()) { prefs().lolaLook = what; if (GAME.save) GAME.save(); } }
+  // Back on your feet from a hospital or a cell, once Rico has a price on
+  // you and before it is over: past the first time's tip, a word that is not
+  // a tip — no more than once a day on the town clock. (That clock, like
+  // GAME.time, starts over with every load: the day she last worried is
+  // this load's, so a reload neither hushes her nor doubles her up on a
+  // day number from the time before.)
+  // (the load's own mark is the hour it started, not a roll: a roll here,
+  // before the town is laid out, would hand the town a different hand of dice)
+  var LOAD = Date.now().toString(36);
+  var WORRY = {
+    wasted: ['Hospital. Again. I had to hear it on the police band.', 'They said you walked out of there on your own. Don\'t make me hear that again.',
+      'You scared me. Don\'t do that.', 'I called every hospital on the island before they told me which. Be careful. For me.'],
+    busted: ['A cell. I had to hear it from a desk sergeant.', 'They let you go. I\'d have come and got you myself.', 'Next time you\'re in a cell, call me first. Not the Señora. Me.']
+  };
+  function worry(kind) {
+    var S = GAME.story, pr = prefs(), list = WORRY[kind];
+    if (!list || !known() || !S || !S.enabled || !S.passed('tide') || S.passed('hit2')) return false;
+    if (!seen()[kind]) return false;   // (the first time is the tip)
+    var lw = pr.lolaWorry, now = GAME.time || 0;
+    if (lw && lw.load === LOAD && now - lw.at < (GAME.DAY_SECONDS || 720)) return false;
+    var n = lw && typeof lw.n === 'number' ? lw.n + 1 : 0;
+    pr.lolaWorry = { n: n, at: now, load: LOAD };
+    if (GAME.hud && GAME.hud.pager) GAME.hud.pager('LOLA', list[n % list.length], 6);
+    if (GAME.save) GAME.save();
+    return true;
+  }
+  // (what she offers on the first day, by each line's mark)
+  var FIRST_DAY = ['🧭', '🎓', '🚨', '🌴', '📊', '🎮', '👋'];
   function topLevel() {
     var w = GAME.police && GAME.police.wanted > 0, law;
     var list = [
@@ -294,6 +422,9 @@ GAME.lola = (function () {
       GAME.guide && GAME.guide.canStart() ? { label: '🎓 SHOW ME THE ROPES', fn: function () { close(); GAME.guide.begin(); } } : null,
       // her big score, once the bridges are open (heist.js)
       GAME.heist && GAME.heist.offered() && !GAME.heist.busy ? { label: '💰 THE BIG SCORE', fn: function () { answer(bigScore()); } } : null,
+      // a story job you have passed, again, for the time (missions.js replay)
+      GAME.story && GAME.story.enabled && GAME.missions && GAME.missions.replays().length && !(GAME.missions.active) ?
+        { label: '🎬 REPLAY A STORY JOB', fn: function () { answer(replays()); } } : null,
       law = { label: w ? '🚨 I\'VE GOT THE LAW ON ME' : '🚨 HOW DO I LOSE THE LAW?', fn: function () { answer(theLaw()); } },
       { label: '💰 WHERE\'S THE MONEY?', fn: function () { answer(money()); } },
       { label: '📍 TAKE ME SOMEWHERE', fn: function () { answer(takeMe()); } },
@@ -304,9 +435,12 @@ GAME.lola = (function () {
       { label: '👋 NOTHING, THANKS', fn: close }
     ];
     list = list.filter(Boolean);
+    // On the first day there is one thing to do (story.js): the money, the
+    // places to go and the rest of the town are for after BEACH RUN
+    if (GAME.firstDay()) list = list.filter(function (o) { return FIRST_DAY.indexOf(o.label.split(' ')[0]) >= 0; });
     // with the law on you, that comes first
     if (w) { list.splice(list.indexOf(law), 1); list.unshift(law); }
-    var h = GAME.timeOfDay !== undefined && GAME.timeOfDay < 0.35 ? 'Up late, kid?' : 'Hey, kid.';
+    var h = hello(GAME.timeOfDay !== undefined && GAME.timeOfDay < 0.35);
     return { say: h + (w ? ' Sounds busy where you are.' : '') + ' What can I do for you?', list: list, top: true };
   }
 
@@ -351,8 +485,20 @@ GAME.lola = (function () {
   function answer(v) { if (GAME.audio) GAME.audio.cashTick(); show(v); }
   // a choice is an answer: whatever it does, closing after it is not a no
   function pick() { var o = opts[sel]; if (o) { onClose = null; o.fn(); } }
+  // Calling her. When the story is waiting on a night call and it is dark,
+  // this is that call — her own line, not the switchboard (story.js) — and
+  // her menu does not come up; otherwise it is the switchboard, as ever.
+  function call() {
+    if (!known() || GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
+    if (GAME.player.state !== 'alive') return false;
+    if (GAME.story && GAME.story.ringing) {
+      if (GAME.paused) GAME.togglePause();
+      if (GAME.story.ring()) return true;
+    }
+    return open();
+  }
   function open() {
-    if (GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
+    if (!known() || GAME.lolaOpen || !GAME.started || GAME.mapOpen || GAME.shopOpen || GAME.shareOpen) return false;
     if (GAME.player.state !== 'alive') return false;
     if (GAME.paused) GAME.togglePause();
     GAME.lolaOpen = true;
@@ -401,10 +547,16 @@ GAME.lola = (function () {
   return {
     first: first,
     setTips: setTips,
+    known: known,
+    meet: meet,
     introScene: introScene,
     // headless: the world as she tells it, part by part
     world: function () { return WORLD.map(function (w) { return { label: w[0], say: w[1]() }; }); },
     open: open,
+    // calling her: the night call when that is what the story waits on, or her menu
+    call: call,
+    noticed: noticed,
+    worry: worry,
     offer: offer,
     close: close,
     key: key,

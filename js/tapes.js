@@ -192,9 +192,15 @@ GAME.tapes = (function () {
     save();
   }
 
+  // (out of sight on the first day, until BEACH RUN is in: story.js)
+  var shown = true;
   function update(dt) {
-    var P = GAME.player;
-    if (P.state !== 'alive' || !list.length || P.interior) return;
+    var P = GAME.player, show = !GAME.firstDay();
+    if (show !== shown) {
+      shown = show;
+      for (var k = 0; k < list.length; k++) if (list[k].mesh) list[k].mesh.visible = show && !list[k].taken;
+    }
+    if (!show || P.state !== 'alive' || !list.length || P.interior) return;
     var f = GAME.focus(), spin = dt * 2.2, bob = Math.sin(GAME.time * 2.4) * 0.12;
     for (var i = 0; i < list.length; i++) {
       var t = list[i];
@@ -209,6 +215,7 @@ GAME.tapes = (function () {
   var nearOut = [];
   function nearby(x, z) {
     nearOut.length = 0;
+    if (!shown) return nearOut;
     for (var i = 0; i < list.length; i++) {
       var t = list[i];
       if (!t.taken && U.dist2(x, z, t.x, t.z) < GLINT_R * GLINT_R) nearOut.push(t);

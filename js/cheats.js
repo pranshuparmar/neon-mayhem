@@ -137,6 +137,8 @@ GAME.cheats = (function () {
     var code = String(text || '').toUpperCase().replace(/[^A-Z]/g, '');
     var fn = CODES[code];
     if (!fn || !GAME.started || P().state !== 'alive') return null;
+    // (none on the first day, until BEACH RUN is in: story.js)
+    if (GAME.firstDay()) { msg(GAME.story.holdText()); return null; }
     off = false;
     var said = fn();
     if (!said) return null;
@@ -472,6 +474,7 @@ GAME.cheats = (function () {
   function keyLabel() { return GAME.controls ? GAME.controls.label('Backquote') : '`'; }
   function open() {
     if (GAME.cheatOpen || !GAME.started || P().state !== 'alive') return false;
+    if (GAME.firstDay()) { msg(GAME.story.holdText()); return false; }
     if (GAME.mapOpen || GAME.shopOpen || GAME.shareOpen || GAME.lolaOpen || GAME.sceneOpen) return false;
     if (GAME.hud.dialogOpen && GAME.hud.dialogOpen()) return false;
     var box = $('cheat-box');
