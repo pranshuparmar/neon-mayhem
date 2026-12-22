@@ -100,12 +100,12 @@ Run locally (or from `file://`), the game makes no network requests at all. The 
 
 - Plain JavaScript and [three.js](https://threejs.org/) r128 (MIT, see [THREE.LICENSE](THREE.LICENSE)), vendored at `js/lib/three.min.js`. No build step; it runs from `file://` or any static host.
 - All music and sound are synthesized at runtime with the Web Audio API.
-- Every change ships only after headless verification: `test/smoke.js` and `test/regressions.js` run in CI on every push, and `test/story.js` plays the whole story through from a new game.
+- Every change ships only after headless verification: `test/smoke.js`, `test/analytics.js` and `test/regressions.js` run in CI on every push, and `test/story.js` plays the whole story through from a new game.
 - More in [Under the hood](docs/FEATURES.md#under-the-hood).
 
 ## Analytics
 
-The published site counts visits and anonymous in-game events (about eighty kinds, each sent at most once a visit) — things like a session started, the flight in begun and finished, each story job started and passed, a mission or shift finished, a stunt jump found, a wanted level reached, aircraft flown, the bridges opened, a shop purchase made, a result card saved or shared — via [GoatCounter](https://www.goatcounter.com/): cookieless, no identifier stored in the browser, and nothing about you kept. `js/analytics.js` is a thin wrapper that silently no-ops when the counter is blocked or unavailable, so the game never depends on it. Plays on a game portal that embeds the live site in a frame are counted too, with the portal as the referrer. It is skipped entirely on `file://`, `localhost` and LAN addresses — a local or offline copy makes no network request at all.
+The published site counts visits and anonymous in-game events (a few hundred kinds, each sent at most once a page load, spaced to stay inside GoatCounter's four hits a second) — things like a session started, the flight in begun and finished, each story job and side job started, passed and failed, a favour done for a stranger, a mission or shift finished, a stunt jump found, a wanted level reached, aircraft flown, the bridges opened, a shop purchase made, a result card saved or shared — via [GoatCounter](https://www.goatcounter.com/): cookieless, no identifier stored in the browser, and nothing about you kept. `js/analytics.js` is a thin wrapper that silently no-ops when the counter is blocked or unavailable, so the game never depends on it. Plays on a game portal that embeds the live site in a frame are counted too, with the portal as the referrer. It is skipped entirely on `file://`, `localhost` and LAN addresses — a local or offline copy makes no network request at all.
 
 ## Disclaimer
 

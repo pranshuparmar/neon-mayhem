@@ -728,7 +728,9 @@ var HEIST = async function () {
   var chain = await page.evaluate(function () { return GAME.story.CHAIN.slice(); });
   var want = ['started-desktop', 'prologue-begun', 'prologue-done', 'scene-last-seat', 'scene-the-senora', 'guide-offered', 'isla-unlocked',
     'heist-done', 'villa-salazar', 'story-replay', 'mission-completed-story', 'interior-home_salazar', 'scene-epilogue',
-    'scene-after-hours', 'stranger-done-lola', 'credits-rolled', 'credits-done'];
+    'scene-after-hours', 'stranger-done-lola', 'credits-rolled', 'credits-done',
+    // the big score part by part, and the side job played after it all
+    'heist-0', 'heist-1', 'heist-2', 'heist-3', 'heist-passed-0', 'heist-passed-1', 'heist-passed-2', 'side-started-hit3', 'side-passed-hit3'];
   chain.forEach(function (id) {
     want.push('story-' + id);
     if (id !== 'arrival' && id !== 'heist') want.push('story-started-' + id);
@@ -736,6 +738,9 @@ var HEIST = async function () {
   var missing = want.filter(function (t) { return tracks.indexOf(t) < 0; });
   check('analytics: every story step is counted started and passed, the flight in, the bridges, the villa and a replay — ' + want.length + ' events',
     missing.length === 0, 'missing ' + JSON.stringify(missing));
+  // (a job played again after the story, or the side work, is not a step of it)
+  var stray = tracks.filter(function (t) { var m = /^story-(?:started-|failed-)?(.+)$/.exec(t); return m && t !== 'story-replay' && chain.indexOf(m[1]) < 0; });
+  check('analytics: nothing counted as a story step that is not one', stray.length === 0, JSON.stringify(stray));
   check('analytics: no scene goes to the counter without a name', tracks.indexOf('scene-untitled') < 0, JSON.stringify(tracks.filter(function (t) { return /^scene-/.test(t); })));
   console.log('  info  ' + tracks.length + ' kinds of event counted on the way');
   // (STORY_DUMP=file writes what was said and shown, in order, to read through)

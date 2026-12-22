@@ -318,7 +318,7 @@ GAME.prologue = (function () {
       say('Let\'s try that again, rookie. You drive, I vouch. That\'s the deal.', 6);
       return;
     }
-    if (GAME.track) GAME.track('prologue-begun');
+    if (GAME.track) GAME.track('prologue-begun', 'Story started: THE LAST SEAT');
     makePlane();
     var go = function () { dropPlane(); if (teo && !teo.gone) teo.mesh.visible = true; obj('Get in Teo\'s car — ' + getInKey()); };
     // (up out of the black the game started in: cue())
@@ -511,7 +511,7 @@ GAME.prologue = (function () {
     GAME.hud.missionEnd();
     if (P().state === 'alive') GAME.audio.sting('wasted');
     GAME.hud.message('THE LAST SEAT FAILED — ' + reason.charAt(0).toUpperCase() + reason.slice(1), 4);
-    if (GAME.track) GAME.track('prologue-failed');
+    if (GAME.track) GAME.track('prologue-failed', 'Story failed: THE LAST SEAT');
   }
   // ---------- the club, and the Señora ----------
   function meetScene() {

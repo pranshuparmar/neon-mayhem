@@ -140,7 +140,7 @@ GAME.heist = (function () {
     job = { step: n, t: 0, phase: '', target: null, bits: [], t0: GAME.time };
     GAME.hud.missionStart('THE BIG SCORE — ' + STEPS[n], '');
     GAME.audio.pickup();
-    if (GAME.track) GAME.track('heist-' + n);
+    if (GAME.track) GAME.track('heist-' + n, 'The Big Score started: ' + STEPS[n]);
     [caseBegin, earBegin, wheelsBegin, jobBegin][n](job);
     return true;
   }
@@ -162,6 +162,7 @@ GAME.heist = (function () {
   function done(line) {
     var n = job.step, s = prefs();
     s.step = n + 1;
+    if (GAME.track) GAME.track('heist-passed-' + n, 'The Big Score passed: ' + STEPS[n]);
     GAME.audio.sting('win');
     if (GAME.haptics && GAME.haptics.win) GAME.haptics.win();
     say('THE BIG SCORE — ' + STEPS[n] + ': DONE' + (line ? '  ·  ' + line : ''), 5);
@@ -175,6 +176,7 @@ GAME.heist = (function () {
     if (next) lola(next, 9);
   }
   function fail(reason) {
+    if (GAME.track) GAME.track('heist-failed-' + job.step, 'The Big Score failed: ' + STEPS[job.step]);
     GAME.audio.sting('wasted');
     say('THE BIG SCORE — ' + STEPS[job.step] + ' is off: ' + reason + '  ·  call Lola to go again', 4.5);
     tidy();
@@ -498,7 +500,7 @@ GAME.heist = (function () {
         ]
       });
     }
-    if (GAME.track) GAME.track('heist-done');
+    if (GAME.track) GAME.track('heist-done', 'The Big Score passed: ' + STEPS[3]);
     tidy();
     // in the story, it is Rico's money — and the police were there too soon
     if (GAME.story && GAME.story.enabled && GAME.story.next() === 'heist') {

@@ -99,7 +99,7 @@ GAME.police = (function () {
     lastSeen = 0;
     sighted();   // a witness puts them back on you
     var after = stars();
-    if (after > before) { GAME.hud.wantedChanged(after); if (after >= 3) GAME.track('wanted-' + after); }
+    if (after > before) { GAME.hud.wantedChanged(after); countStars(after); }
   }
 
   function noteGunfire(pos) {
@@ -120,11 +120,16 @@ GAME.police = (function () {
     heat = Math.min(HEAT_CEIL, heat);
     lastSeen = 0;
     sighted();
-    if (stars() > before) GAME.hud.wantedChanged(stars());
+    if (stars() > before) { GAME.hud.wantedChanged(stars()); countStars(stars()); }
   }
 
+  // three stars and up, for the counter — however they were come by. Only a
+  // crime seen used to count, so a robbed till, the bank, the security van,
+  // the airspace and the army's six never did.
+  function countStars(n) { if (n >= 3) GAME.track('wanted-' + n, 'Wanted: ' + n + ' stars'); }
   function setWanted(n) {
     n = U.clamp(Math.floor(n), 0, MAX_STARS);
+    if (n > stars()) countStars(n);
     // (cleared by hand — busted, dead, bribed, slept off — is not an escape)
     if (n === 0) peak = 0;
     heat = n === 0 ? 0 : THRESH[n] + 25;

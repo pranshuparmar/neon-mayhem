@@ -109,6 +109,7 @@ GAME.streetlife = (function () {
       // the cruiser pulls up by it, lights going, and that is that
       if (cop && !cop.gone && cop.ai) { cop.ai.follow = null; cop.ai.desired = 0.01; ev.holdT = 8; }   // (0 reads as unset)
       if (mine) {
+        GAME.track('street-chase-stopped');
         pay(250, "CITIZEN'S ARREST — the department thanks you.");
         if (GAME.herald) GAME.herald.front('hero', { what: 'getaway' });
       }
@@ -189,6 +190,7 @@ GAME.streetlife = (function () {
       GAME.combat.dropPickup(th.pos.x, th.pos.z, 'cash', amt);
       // yours, if it was you that put him down (a passing car is not a hero)
       if (th.byPlayer) {
+        GAME.track('street-thief-stopped');
         say('Thief down — the takings are on the pavement.', 3.5);
         if (GAME.herald) GAME.herald.front('hero', { what: 'thief', shop: ev.shop.name });
       } else if (ev.near) say('Somebody\'s stopped the thief — the bag is on the pavement.', 3);
@@ -263,6 +265,7 @@ GAME.streetlife = (function () {
         if (dr) GAME.peds.startFlee(dr, f.x, f.z, 12);
       }
       GAME.police.setWanted(Math.max(GAME.police.wanted, 3));
+      GAME.track('street-van-robbed');
       say('The back doors give — three bags on the road. Every cop in town heard that.', 4);
       if (GAME.herald) GAME.herald.front('van', {});
       end();
@@ -290,6 +293,7 @@ GAME.streetlife = (function () {
         end();
         GAME.vehicles.removeCar(gone);
         GAME.hud.fadeSet(0);
+        GAME.track('street-van-delivered');
         pay(VAN_PAY, 'The Señora\'s people roll the van inside and open it up.');
         if (GAME.hud.pager) GAME.hud.pager('LOLA', 'Now THAT is a delivery. Don\'t make a habit of it where anybody can see you.');
         if (GAME.herald) GAME.herald.front('van', {});
@@ -476,6 +480,7 @@ GAME.streetlife = (function () {
       c.throttle = 0; c.steer = 0; c.handbrake = true;
       if (mine.speed > 3 && mine.controls && mine.controls.throttle > 0.5) {
         racer.state = 'race'; racer.t = 0;
+        GAME.track('street-race-started');
         say('GO!', 1.2);
         GAME.audio.pickup();
       } else if (racer.t > 6 || Math.abs(mine.speed) > 3) {
@@ -489,11 +494,13 @@ GAME.streetlife = (function () {
     if (!racer.solo) drive(r, racer.route, 30, dt);
     var f = racer.fin;
     if (U.dist2(mine.pos.x, mine.pos.z, f[0], f[1]) < FINISH_R * FINISH_R) {
+      GAME.track('street-race-won');
       pay(300, racer.solo ? 'You take the flag — they never made it.' : 'You take them at the flag.');
       dropRacer(true);
       return;
     }
     if (!racer.solo && U.dist2(r.pos.x, r.pos.z, f[0], f[1]) < FINISH_R * FINISH_R) {
+      GAME.track('street-race-lost');
       say('They take it by a length.', 3);
       dropRacer(true);
       return;

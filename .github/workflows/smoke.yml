@@ -1,6 +1,8 @@
 # The headless tests, on every push and pull request: the README's
 # verification promise held by a machine. smoke.js asks whether the game
-# still runs; regressions.js asks whether specific fixed bugs stay dead.
+# still runs; regressions.js asks whether specific fixed bugs stay dead;
+# analytics.js asks what the published site would send to the counter, and
+# how fast (it sends nothing: test/analytics.js).
 name: smoke
 on:
   push:
@@ -16,4 +18,5 @@ jobs:
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
       - run: node test/smoke.js
+      - run: node test/analytics.js
       - run: node test/regressions.js

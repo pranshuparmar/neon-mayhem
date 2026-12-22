@@ -73,6 +73,7 @@ GAME.rc = (function () {
     // back on your feet at the gate, the controller down
     P.pos.set(r.back.x, GAME.city.groundY(r.back.x, r.back.z), r.back.z);
     P.mesh.visible = true;
+    if (GAME.track) GAME.track(win ? 'rc-won' : 'rc-lost');
     if (win) {
       var pr = prefs(), first = !pr.won, t = Math.round(r.t * 10) / 10;
       var pay = first ? PAY : PAY_AGAIN;
