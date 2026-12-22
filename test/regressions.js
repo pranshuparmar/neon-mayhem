@@ -6918,8 +6918,16 @@ function withTimeout(p, ms) {
     GAME.police.clearWanted();
     GAME.test.fastForward(0.6);
     var f = GAME.focus();
+    // Just the two of them, and no traffic: a car coming by ran the first one
+    // down before he had taken a step, or somebody else's brawl got to him,
+    // in one world in twenty.
+    var traffic0 = GAME.settings.maxTraffic, peds0 = GAME.settings.maxPeds;
+    GAME.settings.maxTraffic = 0; GAME.settings.maxPeds = 0;
+    GAME.world.cars.slice().forEach(function (c) { if (!c.parkedSpot && c !== GAME.player.car) GAME.vehicles.removeCar(c); });
+    GAME.world.peds.slice().forEach(function (p) { if (!p.isCop) GAME.peds.removePed(p); });
+    function restore() { GAME.settings.maxTraffic = traffic0; GAME.settings.maxPeds = peds0; C.set(0); }
     var a = GAME.test.spawnPed(4, 0), b = GAME.test.spawnPed(6, 0);
-    if (!a || !b) { C.set(0); return { noPeds: true }; }
+    if (!a || !b) { restore(); return { noPeds: true }; }
     a.temper = 1; b.temper = 1;
     // Clear the ambient brawls first. The fight ceiling is a real cap and at
     // the top of the range the street reaches it on its own — a staged fight
@@ -6940,7 +6948,7 @@ function withTimeout(p, ms) {
                 closed: +closed.toFixed(1), aState: a.state, bState: b.state };
     if (!a.gone) GAME.peds.removePed(a);
     if (!b.gone) GAME.peds.removePed(b);
-    C.set(0);
+    restore();
     return out;
   });
   if (!brawl.noPeds) {
@@ -15798,7 +15806,8 @@ function withTimeout(p, ms) {
       var e = S.event;
       if (e) {
         var top = 0, yielded = false, ahead = false;
-        for (var i = 0; i < 60 * 3 && S.event === e && e.kind === 'chase'; i++) {
+        // (long enough to be up to speed again out of a corner)
+        for (var i = 0; i < 60 * 5 && S.event === e && e.kind === 'chase'; i++) {
           ff(1 / 60);
           var p = e.perp, c = e.cop;
           top = Math.max(top, p.speed);
@@ -16592,8 +16601,14 @@ function withTimeout(p, ms) {
         hair: m.userData.hair ? +m.userData.hair.rotation.x.toFixed(3) : null, armX: +m.userData.joints.armR.rotation.x.toFixed(2),
         face: (document.getElementById('scene-face') || {}).innerHTML || '' };
     };
-    // (to the end of the line's typing and a beat after, the face eased in)
-    var say = function () { for (var g = 0; g < 40 && SC.line && SC.line.shown !== SC.line.text; g++) ff(0.1); ff(0.5); };
+    // (to the end of the line's typing and a beat after, the face eased in —
+    // and past a blink, if one of them is in the middle of it)
+    var blinking = function () { return ['lola', 'teo'].some(function (id) { var l = look(id); return l && l.eye < 0.3; }); };
+    var say = function () {
+      for (var g = 0; g < 40 && SC.line && SC.line.shown !== SC.line.text; g++) ff(0.1);
+      ff(0.5);
+      for (var b = 0; b < 30 && blinking(); b++) ff(1 / 60);
+    };
     var next = function () { SC.advance(); ff(0.2); if (SC.line && SC.line.shown !== SC.line.text) SC.advance(); ff(0.6); };
     try {
       if (GAME.lola && GAME.lola.isOpen) GAME.lola.close();

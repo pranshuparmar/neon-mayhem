@@ -835,7 +835,9 @@
   function loop(now) {
     requestAnimationFrame(loop);
     var rawMs = now - lastT;
-    var real = Math.min(0.1, rawMs / 1000);
+    // (never less than nothing: the first frame can be stamped seconds before
+    // boot set lastT, and the clock would stand still until it had paid it back)
+    var real = U.clamp(rawMs / 1000, 0, 0.1);
     lastT = now;
     // a controller is read every frame, overlays included (Start unpauses)
     GAME.controls.poll(real);
