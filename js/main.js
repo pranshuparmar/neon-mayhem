@@ -317,9 +317,6 @@
       '<div id="import-msg"></div>' +
       '<button id="import-back" class="ibtn">BACK TO THE GAME</button></div>';
     document.body.appendChild(wrap);
-    // (no game is started on this page, so the counter is asked for here:
-    // an import on a phone was tracked and never sent)
-    GAME.analytics.start();
     var input = document.getElementById('save-file'), msg = document.getElementById('import-msg');
     function toGame() { location.replace(location.pathname + location.search); }
     document.getElementById('import-pick').addEventListener('click', function () { msg.textContent = ''; input.click(); });
@@ -450,7 +447,6 @@
   GAME.startGame = function () {
     if (GAME.started) return;
     GAME.started = true;
-    GAME.analytics.start();
     GAME.track(GAME.isTouch ? 'started-touch' : 'started-desktop');
     GAME.audio.init();
     GAME.audio.resume();   // (made at load, it may be waiting on a press)

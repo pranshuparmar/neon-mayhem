@@ -9,6 +9,9 @@
 // touches the network, so the game keeps working offline and local play does
 // not land in the numbers.
 //
+// It is asked for as the page loads, so a visit is anybody who opened the
+// page; started-desktop and started-touch are the ones who went on to play.
+//
 // count.js ignores pages shown inside an iframe unless told otherwise. Game
 // portals embed the live URL in one, so allow_frame is switched on: those
 // plays are counted, with the portal's page as the referrer. A copy a portal
@@ -35,7 +38,7 @@
 GAME.analytics = (function () {
   var ENDPOINT = 'https://neon-mayhem.goatcounter.com/count';
   var LIMIT = 4, WINDOW = 1100, GAP = 400;   // hits, and ms (a second, and some for the road)
-  var seen = {}, queue = [], sent = [], timer = null, started = false, ready = false, dead = false;
+  var seen = {}, queue = [], sent = [], timer = null, ready = false, dead = false;
 
   // Where the page was opened from does not change while it is open, and
   // track() is asked every tick in the air: the answer is worked out once.
@@ -55,8 +58,7 @@ GAME.analytics = (function () {
   }
 
   function start() {
-    if (started || isLocal()) return;
-    started = true;
+    if (isLocal()) return;
     var s = document.createElement('script');
     s.async = true;
     s.setAttribute('data-goatcounter', ENDPOINT);
@@ -111,7 +113,8 @@ GAME.analytics = (function () {
     pump();
   }
 
-  return { start: start, track: track };
+  start();
+  return { track: track };
 })();
 
 // one call site for the rest of the game; harmless everywhere

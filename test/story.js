@@ -295,6 +295,9 @@ var HEIST = async function () {
   var r = {}, P = GAME.player, C = GAME.city, H = GAME.heist, E = window.E2E, ff = E.ff;
   var wait = function (ms) { return new Promise(function (res) { setTimeout(res, ms); }); };
   async function developed() { for (var i = 0; i < 80 && GAME.photo.pending; i++) await wait(100); }
+  // (the browser letting the mouse go, a moment after a wait, is taken for an
+  // Esc and pauses the game: and a paused game takes no pictures)
+  function snap() { if (GAME.paused) GAME.togglePause(); GAME.photo.snap(); ff(0.3); }
   E.tidy(); E.out(); GAME.police.clearWanted();
   r.offered = H.offered();
   // from Lola's menu, the way a player starts it
@@ -312,12 +315,12 @@ var HEIST = async function () {
   GAME.test.teleport(b.at.x + nx * 32, b.at.z + nz * 32); ff(0.3);
   P.heading = Math.atan2(b.at.x - P.pos.x, b.at.z - P.pos.z); GAME.cam.yaw = P.heading; GAME.cam.pitch = 0.1; ff(0.5);
   await developed();
-  GAME.photo.snap(); ff(0.3);
+  snap();
   await developed();
   GAME.interiors.enter(b); ff(0.8);
   var V = rm.bank.vaultFace;
   P.pos.x = V.x; P.pos.z = V.z - 6; P.heading = 0; GAME.cam.yaw = 0; GAME.cam.pitch = 0.05; ff(0.5);
-  GAME.photo.snap(); ff(0.3);
+  snap();
   await developed();
   E.out();
   r.cased = H.step;

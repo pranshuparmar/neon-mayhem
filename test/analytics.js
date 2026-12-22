@@ -15,7 +15,7 @@
 //   2. NOT LOST    — an event from before the counter has loaded, or on the
 //                    way out of the page (a reset, an import), still goes
 //   3. ONCE        — each event once a page, however often it happens
-//   4. LEFT ALONE  — a blocked counter is a quiet no-op
+//   4. LEFT ALONE  — a visit counts from the title screen; a blocked counter is a quiet no-op
 //   5. THE EVENTS  — side jobs, favours, the big score, the docks, the toy
 //                    race and the street: begun, done and failed, by name
 var fs = require('fs');
@@ -61,7 +61,7 @@ var RECORDER = function () {
     executablePath: process.env.CHROMIUM_PATH || undefined,
     args: ['--enable-unsafe-swiftshader', '--host-resolver-rules=MAP * ~NOTFOUND']
   });
-  // o.wait: ms before the counter answers; o.block: it never does
+  // o.gate: the counter answers once this is let go; o.block: it never does
   async function open(o) {
     o = o || {};
     var ctx = await browser.newContext({ viewport: { width: 960, height: 540 }, hasTouch: !!o.touch, isMobile: !!o.touch });
@@ -72,7 +72,7 @@ var RECORDER = function () {
       if (u.hostname === 'gc.zgo.at') {
         st.asked++;
         if (o.block) return route.abort();
-        if (o.wait) await new Promise(function (r) { setTimeout(r, o.wait); });
+        if (o.gate) await o.gate;
         return route.fulfill({ contentType: 'text/javascript', body: COUNT_JS }).catch(function () { });
       }
       if (u.origin !== HOST) return route.abort();
@@ -82,7 +82,7 @@ var RECORDER = function () {
     });
     st.page = await ctx.newPage();
     st.page.on('pageerror', function (e) { st.errors.push(String(e.message).slice(0, 200)); });
-    await st.page.goto(HOST + '/' + (o.hash || ''));
+    await st.page.goto(HOST + '/' + (o.hash || ''), { waitUntil: 'domcontentloaded' });
     if (!o.hash) await booted(st.page);
     return st;
   }
@@ -114,13 +114,21 @@ var RECORDER = function () {
   for (var i = 0; i < 12; i++) BURST.push('burst-' + i);
 
   // ============ 1. THE LIMIT, 2. NOT LOST, 3. ONCE ============
-  var s = await open({ wait: 1500 }), page = s.page;
-  check('nothing is asked of the counter before the game is started', s.asked === 0, 'asked ' + s.asked);
+  var s = await open(), page = s.page;
+  await page.waitForFunction(function () { return !!sessionStorage.getItem('hits'); }, null, { timeout: 10000 });
+  check('a visit is counted from the title screen, before anybody has pressed play',
+    s.asked === 1 && names(await hits(page)).join() === '/' && !(await page.evaluate(function () { return GAME.started; })), names(await hits(page)).join());
+  await s.ctx.close();
+  // (and a counter slow enough to come after the game has begun)
+  var slow = null, gate = new Promise(function (r) { slow = r; });
+  s = await open({ gate: gate }); page = s.page;
   await page.evaluate(function (b) {
     GAME.test.hold(true);
     GAME.test.start();
     b.forEach(function (n) { GAME.track(n); GAME.track(n); });   // all in one tick, the counter not here yet
   }, BURST);
+  check('a counter that has not answered yet holds nothing up', (await hits(page)).length === 0);
+  slow();
   var l = await settle(page);
   check('the page itself is counted once, and to the right place',
     l.filter(function (h) { return !h.e; }).length === 1 && l.every(function (h) { return h.to === 'https://neon-mayhem.goatcounter.com/count'; }));
@@ -141,7 +149,7 @@ var RECORDER = function () {
   await booted(page);
   l = await hits(page);
   check('events on the way out of the page still go, inside the limit',
-    names(l).join() === 'bye-0,bye-1,bye-2' && busiest(l) <= LIMIT, names(l).join());
+    names(l).join() === 'bye-0,bye-1,bye-2,/' && busiest(l) <= LIMIT, names(l).join());
   check('no errors in the page', s.errors.length === 0, s.errors[0]);
   await s.ctx.close();
 
