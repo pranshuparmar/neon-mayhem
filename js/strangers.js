@@ -399,12 +399,20 @@ GAME.strangers = (function () {
   }
 
   // ---------- a favour under way ----------
+  // For the counter: each favour by who asked it — and AFTER HOURS, which is
+  // the story's, along with the rest of the story
+  function countFavour(d, what) {
+    if (!GAME.track) return;
+    if (d.story) GAME.track('story-' + what + '-' + d.story, 'Story ' + what + ': ' + d.title);
+    else GAME.track('stranger-' + what + '-' + d.id, 'Favour ' + what + ': ' + d.who + ', ' + d.title);
+  }
   function begin(q) {
     var d = q.def;
     job = { def: d, who: q, t: 0, phase: '', target: null, timer: null, away: false, bits: [] };
     GAME.hud.missionStart(d.title, '');
     GAME.audio.pickup();
-    if (GAME.track) GAME.track(d.story ? 'story-started-' + d.story : 'stranger-started');
+    if (!d.story && GAME.track) GAME.track('stranger-started');
+    countFavour(d, 'started');
     d.begin(job);
   }
   function objective(t) { if (job) { job.obj = t; GAME.hud.missionObjective(t); } }
@@ -462,10 +470,14 @@ GAME.strangers = (function () {
     if (GAME.haptics && GAME.haptics.win) GAME.haptics.win();
     say('FAVOUR DONE — ' + d.title + '  +$' + d.pay + (line ? '  ·  ' + line : '') + '  ·  strangers ' + doneCount() + ' of ' + reachable(), 5);
     if (GAME.track) GAME.track('stranger-done');
+    countFavour(d, 'done');
     GAME.save();
     tidy();
     // every one of them, both islands: the papers have heard about you
-    if (doneCount() === DEFS.filter(counted).length && GAME.herald) GAME.herald.front('samaritan');
+    if (doneCount() === DEFS.filter(counted).length) {
+      if (GAME.track) GAME.track('all-strangers');
+      if (GAME.herald) GAME.herald.front('samaritan');
+    }
   }
   function fail(reason) {
     var j = job, car = (P().inCar && P().car) || (j.car && !j.car.gone ? j.car : null);
@@ -476,6 +488,7 @@ GAME.strangers = (function () {
       if (j.def.id === 'marco' && j.phase === 'drive') walkOff(outOf(car, GINA, 1, 0));
     }
     if (j.away) j.who.hold = true;
+    countFavour(j.def, 'failed');
     GAME.audio.sting('wasted');
     say(j.def.story ? j.def.title + ' — ' + reason + '  ·  she\'ll be outside the lock-up again, one till five' : 'FAVOUR FAILED — ' + reason + '  ·  they may ask again', 4);
     var q = job.who;

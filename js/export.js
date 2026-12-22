@@ -164,6 +164,7 @@ GAME.exporter = (function () {
     hint = '';
     paint();
     if (GAME.track) GAME.track('export-' + type);
+    if (finished && GAME.track) GAME.track('export-list-' + (LISTS.indexOf(L) + 1), 'Export: ' + L.name + ' filled');
     if (GAME.save) GAME.save();
   }
   function stepShipping(dt) {

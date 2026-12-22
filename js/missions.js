@@ -2565,12 +2565,18 @@ GAME.missions = (function () {
     relaunch({ def: d, carType: P.inCar && P.car && !P.car.spec.heli && !P.car.spec.plane ? P.car.type : null, replay: true });
     return !!active;
   }
+  // One marked job for the counter: story-started-courier2, side-passed-race2
+  function countJob(d, what) {
+    var story = storyRing(d);
+    GAME.track((story ? 'story-' : 'side-') + what + '-' + d.id, (story ? 'Story ' : 'Side job ') + what + ': ' + d.name);
+  }
   function start(def, briefed, isReplay) {
     var P = GAME.player;
     GAME.track('mission-started-' + def.type);
     // the story's own funnel: each step started (story.js counts it passed),
-    // and a replay of one, apart
-    if (storyRing(def)) GAME.track(isReplay ? 'story-replay' : 'story-started-' + (def.orig || def).id);
+    // and a replay of one, apart; and the side work's, job by job
+    if (isReplay) GAME.track('story-replay');
+    else countJob(def, 'started');
     retry = null;
     active = {
       def: def, t: 0, cpIndex: 0, score: 0,
@@ -2829,6 +2835,7 @@ GAME.missions = (function () {
       GAME.hud.message(head + reward + (isBest ? '  ·  NEW BEST!' : '') +
         (cooled ? '  ·  your people cooled it down to two stars' : ''), 4.5);
       GAME.track('mission-completed-' + d.type);
+      if (!story) countJob(d, 'passed');   // (the story's own: story.js advance)
       // a finished run is worth showing off — the card carries the numbers
       var cardStats = [{ label: 'Reward', value: '$' + reward }];
       if (d.type === 'race') {
@@ -2858,6 +2865,7 @@ GAME.missions = (function () {
     } else {
       GAME.audio.sting('wasted');
       var tail = '', quit = reason === ABANDONED;
+      if (!d.job && !active.replay) countJob(d, 'failed');
       if (d.type === 'race' && !quit) {
         var f2 = 1 + active.racers.length;
         // abandoning the car is a DNF — don't credit a position you walked away from

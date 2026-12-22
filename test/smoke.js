@@ -15,7 +15,9 @@
 //                  request (the analytics no-op promise, enforced)
 //   4. STEADY    — heavy spawn-bubble churn leaves the live geometry count
 //                  flat: catches disposal leaks and shared-registry breaks
-//   5. ALIVE     — the clock advances and the player survives settling
+//   5. ALIVE     — the clock advances and the player survives settling,
+//                  and a second of frames is a second of game even when the
+//                  browser stamps the first one from before the page was up
 //   6. MEMORY    — after that minute the world stays inside a budget:
 //                  vertex buffers, geometry still held in JS, textures,
 //                  live WebGL contexts, the JS heap the game still holds
@@ -142,6 +144,20 @@ function serve() {
     };
   });
 
+  // and the first frame stamped a minute old. Chrome 161 stamps it seconds
+  // before performance.now() on a slow machine, and the game's clock stood
+  // still for as long; a minute, so that no title screen can pay it back.
+  await page.addInitScript(function () {
+    var raf = window.requestAnimationFrame.bind(window), first = true;
+    window.requestAnimationFrame = function (cb) {
+      return raf(function (t) {
+        var old = first && !!(window.GAME && GAME.renderer);
+        if (old) { first = false; window.__staleFrame = true; }
+        cb(old ? t - 60000 : t);
+      });
+    };
+  });
+
   var pageErrors = [], consoleErrors = [], externalRequests = [];
   page.on('pageerror', function (e) { pageErrors.push(String(e.message).slice(0, 200)); });
   page.on('console', function (m) { if (m.type() === 'error') consoleErrors.push(m.text().slice(0, 200)); });
@@ -156,7 +172,7 @@ function serve() {
   try {
     await page.goto(origin + '/index.html');
     await page.waitForFunction(function () {
-      return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0;
+      return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0 && window.__staleFrame;
     }, null, { timeout: 30000 });
   } catch (e) { booted = false; }
   check('boot: world built, test API up', booted);
@@ -175,6 +191,7 @@ function serve() {
       GAME.test.start();
       GAME.weather.setMode('clear', true);   // dry, as in the regression suite
       for (var i = 0; i < 240; i++) GAME.tick(1 / 60);
+      var second = GAME.test.frames(1 / 60, 60);
       var geo0 = GAME.renderer.info.memory.geometries;
       var t0 = GAME.time;
       // spawn-bubble churn: hop between far districts so cars and peds turn
@@ -189,7 +206,7 @@ function serve() {
       return {
         geometriesStart: geo0,
         geometriesEnd: GAME.renderer.info.memory.geometries,
-        time0: t0, time1: GAME.time,
+        time0: t0, time1: GAME.time, second: second,
         alive: GAME.player.state === 'alive'
       };
     });
@@ -211,6 +228,8 @@ function serve() {
   // 5: the simulation simulates
   check('alive: sim clock advanced', booted && churn.time1 > churn.time0 + 15);
   check('alive: player survived settling', booted && churn.alive);
+  check('alive: a second of frames is a second of game, the first frame stamped before the page was up or not',
+    booted && Math.abs(churn.second - 1) < 0.05, 'ran ' + (churn.second || 0).toFixed(2) + ' s');
 
   // 6: memory budget
   var mem = booted ? await page.evaluate(function () {

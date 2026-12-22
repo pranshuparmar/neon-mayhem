@@ -272,7 +272,7 @@ GAME.story = (function () {
     if (!id) return false;
     var s = state();
     if (id === 'call3' && !s.back) {
-      if (!s.rang && GAME.track) GAME.track('story-started-call3');
+      if (!s.rang && GAME.track) GAME.track('story-started-call3', 'Story started: ' + NAMES.call3);
       s.rang = (s.rang || 0) + 1;
       if (GAME.audio && GAME.audio.pagerBeep) GAME.audio.pagerBeep();
       GAME.hud.message(s.rang > 1 ? 'Still nothing. Her line rings until it stops.' : 'Her line rings and rings. Nobody picks up.', 3.5);
@@ -280,7 +280,7 @@ GAME.story = (function () {
       if (GAME.save) GAME.save();
       return true;
     }
-    if (GAME.track && id !== 'call3') GAME.track('story-started-' + id);
+    if (GAME.track && id !== 'call3') GAME.track('story-started-' + id, 'Story started: ' + NAMES[id]);
     var ok = GAME.scenes && GAME.scenes.play({ id: 'night-' + id, shots: [{ set: null, lines: NIGHT[id]() }] }, function () { advance(id); });
     if (!ok) {
       if (GAME.hud && GAME.hud.pager) GAME.hud.pager('LOLA', NIGHT_PAGE[id], 9);
@@ -331,7 +331,7 @@ GAME.story = (function () {
     var s = state();
     s.step++;
     if (s.legacy) while (s.step < CHAIN.length && didBefore(CHAIN[s.step])) s.step++;
-    if (GAME.track) GAME.track('story-' + id);
+    if (GAME.track) GAME.track('story-' + id, 'Story passed: ' + GAME.story.name(id));
     // what the step opened: side work, named once
     var opened = [];
     for (var k in SIDE) if (SIDE[k] === id && bests()[k] === undefined) opened.push(k);
