@@ -7518,8 +7518,8 @@ function withTimeout(p, ms) {
     var P = GAME.player, Cs = GAME.controls, r = {};
     var fake = { connected: true, axes: [0, 0, 0, 0], buttons: [] };
     for (var i = 0; i < 17; i++) fake.buttons.push({ pressed: false, value: 0 });
-    var gp0 = navigator.getGamepads;
-    navigator.getGamepads = function () { return [fake]; };
+    var gp0 = navigator.getGamepads, pads = [fake];
+    navigator.getGamepads = function () { return pads; };
     function down(b) { fake.buttons[b].pressed = true; fake.buttons[b].value = 1; Cs.poll(1 / 60); }
     function up(b) { fake.buttons[b].pressed = false; fake.buttons[b].value = 0; Cs.poll(1 / 60); }
     function tap(b) { down(b); up(b); }
@@ -7670,6 +7670,16 @@ function withTimeout(p, ms) {
       tap(9);
       r.resumedAgain = !GAME.paused;
 
+      // Unplug the pad holding R3 while a second pad without R3 is still there.
+      pads[1] = { connected: true, axes: [], buttons: fake.buttons.slice(0, 8) };
+      down(11);
+      r.hornHeld = GAME.key('KeyG') && GAME.keyPressed('KeyG');
+      pads[0] = null; Cs.poll(1 / 60);
+      r.hornLetGo = !GAME.key('KeyG');
+      pads = [fake]; down(11);
+      r.hornAgain = GAME.key('KeyG') && GAME.keyPressed('KeyG');
+      up(11);
+
       // the TALON's guns: RB the chin gun, LB the rockets (the triggers fly it)
       var gs = GAME.test.spawnCar('gunship', 6, 0);
       GAME.seatInCar(gs);
@@ -7765,6 +7775,7 @@ function withTimeout(p, ms) {
   check('pad: where it is one, it goes straight to full screen', pad.fsStraight, JSON.stringify(pad.fsDbg));
   check('pad: A answers a dialog in the world', pad.dialogAnswered);
   check('pad: a button held through a pause lets go of its own key', pad.spaceHeld && pad.spaceLetGo && pad.resumedAgain);
+  check('pad: switching to a pad without R3 releases KeyG for the next press', pad.hornHeld && pad.hornLetGo && pad.hornAgain);
   check('pad: the TALON fires its chin gun on RB and rockets on LB', pad.chinGun && pad.rockets && pad.lmbLetGo);
   check('pad: A carries on from WASTED', pad.continued && pad.keyRLetGo);
   check('pad: back on the keyboard the prompts say keys', padAfter.keyLabel === 'F' && padAfter.alive, JSON.stringify(padAfter));
