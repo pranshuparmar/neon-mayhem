@@ -17193,6 +17193,132 @@ function withTimeout(p, ms) {
   check('roads: no building or prop stands in a mainland carriageway (the strip infill stays off the street)', inRoad.main.length === 0, JSON.stringify(inRoad.main.slice(0, 8)));
   check('roads: nothing stands in a carriageway on Isla Verde (the spur\'s link included)', inRoad.isla.length === 0, JSON.stringify(inRoad.isla.slice(0, 8)));
 
+  // ---------- 64: where you left off — on a bridge, and with the car ----------
+  // A session started where the last was left, but the spot kept no height:
+  // one left on the beach under a bridge came back up on the deck over it.
+  // And the car you quit at the wheel of was gone — you started beside an
+  // empty road. The spot keeps the height it was stood at now, and the car
+  // you last drove waits where you left it (as long as you were still by it).
+  var bctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+  var bpage = await bctx.newPage();
+  var bErrors = [];
+  bpage.on('pageerror', function (e) { bErrors.push(String(e.message).slice(0, 200)); });
+  var bUp = function () {
+    return bpage.waitForFunction(function () {
+      return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0 && !GAME.started;
+    }, null, { timeout: 90000 });
+  };
+  var bStart = function () {
+    return bpage.evaluate(function () {
+      GAME.story.enabled = false;
+      if (GAME.strangers) GAME.strangers.enabled = false;
+      if (GAME.heist) GAME.heist.enabled = false;
+      if (GAME.scenes) GAME.scenes.enabled = false;
+      if (GAME.gangs) GAME.gangs.enabled = false;
+      GAME.dj.enabled = false;
+      GAME.test.hold(true); GAME.test.start(); GAME.test.fastForward(0.5);
+      var P = GAME.player, C = GAME.city, mine = null, bd = 1e9;
+      GAME.world.cars.forEach(function (c) {
+        var d = Math.hypot(c.pos.x - P.pos.x, c.pos.z - P.pos.z);
+        if (!c.ai && !c.parkedSpot && d < bd) { bd = d; mine = c; }
+      });
+      return { x: +P.pos.x.toFixed(1), y: +P.pos.y.toFixed(2), z: +P.pos.z.toFixed(1), swimming: !!P.swimming, inCar: P.inCar,
+        open: GAME.isla.isOpen(), deck: C.crossingY(P.pos.x, P.pos.z), car: mine && bd < 6 ? { type: mine.type, color: mine.color, d: +bd.toFixed(1), y: +mine.pos.y.toFixed(2) } : null };
+    });
+  };
+  var bQuit = async function (fn, arg) {
+    var r = await bpage.evaluate(fn, arg);
+    await bpage.evaluate(function () { if (!GAME.paused) GAME.togglePause(); document.getElementById('pause-exit').click(); });
+    await bUp();
+    return r;
+  };
+  var bb = {};
+  try {
+    await bpage.goto(origin + '/index.html', { timeout: 90000 });
+    await bUp();
+    // a save with the bridges open (four of the old jobs passed)
+    await bpage.evaluate(function () {
+      localStorage.setItem('neonMayhemSave', JSON.stringify({ cash: 9000, bests: { race0: 60, race1: 60, courier0: 60, rampage0: 3000 },
+        prefs: { safehouses: ['dock'], lastHome: 'dock', guide: 'done', lolaMet: true, storyIntro: true, tipsSeen: true } }));
+    });
+    await bpage.reload(); await bUp();
+    bb.first = await bStart();
+    // on foot, mid-span on the North Bridge, over the water
+    bb.deck = await bQuit(function () {
+      var span = GAME.city.isla.spans.filter(function (s) { return s.id === 'north'; })[0], p = span.pointAt(0.5);
+      GAME.test.teleport(p[0], p[1]); GAME.test.fastForward(1);
+      var P = GAME.player;
+      return { x: P.pos.x, y: P.pos.y, z: P.pos.z, sea: GAME.city.isInWater(P.pos.x, P.pos.z), deck: GAME.city.crossingY(P.pos.x, P.pos.z, P.pos.y) };
+    });
+    bb.deckBack = await bStart();
+    // on the beach under the South Bridge's deck
+    bb.under = await bQuit(function () {
+      var C = GAME.city, span = C.isla.spans.filter(function (s) { return s.id === 'south'; })[0], at = null;
+      for (var t = 0; t <= 0.3 && !at; t += 0.005) {
+        var p = span.pointAt(t), y = span.deckY(p[0], p[1]);
+        if (y !== null && y > 4 && C.isOnSand(p[0], p[1]) && !C.isInWater(p[0], p[1])) at = p;
+      }
+      var P = GAME.player;
+      P.pos.set(at[0], C.groundY(at[0], at[1], 0), at[1]); GAME.test.fastForward(1);
+      return { x: P.pos.x, y: P.pos.y, z: P.pos.z, deck: span.deckY(P.pos.x, P.pos.z) };
+    });
+    bb.underBack = await bStart();
+    // at the wheel of a sports car, mid-span on the South Bridge, a colour of its own
+    bb.drove = await bQuit(function () {
+      var span = GAME.city.isla.spans.filter(function (s) { return s.id === 'south'; })[0], p = span.pointAt(0.55), q = span.pointAt(0.56);
+      var h = Math.atan2(q[0] - p[0], q[1] - p[1]);
+      GAME.test.teleport(p[0], p[1]); GAME.test.fastForward(0.3);
+      var c = GAME.vehicles.spawnCar('sports', p[0], p[1], h, { color: 0x30d0a0 });
+      c.pos.y = span.deckY(p[0], p[1]);
+      GAME.seatInCar(c); GAME.test.fastForward(1);
+      return { x: c.pos.x, y: c.pos.y, z: c.pos.z, inCar: GAME.player.inCar, type: c.type, color: c.color };
+    });
+    bb.droveBack = await bStart();
+    // and quit again at once, stood beside it: it is still there next time
+    bb.again = await bQuit(function () { GAME.test.fastForward(1); return { x: GAME.player.pos.x, z: GAME.player.pos.z }; });
+    bb.againBack = await bStart();
+    // and once out of it and walked off, it is not brought back again
+    bb.walked = await bQuit(function () {
+      GAME.test.teleport(-120, -40); GAME.test.fastForward(1);
+      return { x: GAME.player.pos.x, z: GAME.player.pos.z };
+    });
+    bb.walkedBack = await bStart();
+    // at the wheel on the strip, an autosave, then into the sea with it: it
+    // went under, and is not brought back up
+    bb.sunk = await bQuit(function () {
+      GAME.test.teleport(356, -20); GAME.test.fastForward(0.3);
+      var c = GAME.vehicles.spawnCar('sedan', 359, -20, 0, { color: 0xd04030 });
+      GAME.seatInCar(c); GAME.test.fastForward(1);
+      GAME.save();
+      var had = !!(JSON.parse(localStorage.getItem('neonMayhemSave')).spot || {}).car;
+      var sx = GAME.city.shoreline(-20) + 30;
+      c.pos.set(sx, 0, -20); c.speed = 0;
+      GAME.test.fastForward(6);
+      return { had: had, sinking: !!c.sinking, swimming: !!GAME.player.swimming, inCar: GAME.player.inCar };
+    });
+    bb.sunkBack = await bStart();
+  } catch (e) { bb.error = String(e).slice(0, 300); }
+  await bctx.close();
+  var bNear = function (a, b, d) { return !!a && !!b && Math.hypot(a.x - b.x, a.z - b.z) < d; };
+  check('next session: left on foot mid-span on a bridge, it starts there, up on the deck',
+    bb.first && bb.first.open && bb.deck && bb.deck.deck !== null && bNear(bb.deckBack, bb.deck, 1.5) && Math.abs(bb.deckBack.y - bb.deck.y) < 0.6 && !bb.deckBack.swimming,
+    JSON.stringify({ first: bb.first, deck: bb.deck, back: bb.deckBack, error: bb.error }));
+  check('next session: left on the beach under a bridge, it starts under it — not up on the deck',
+    bb.under && bNear(bb.underBack, bb.under, 1.5) && bb.underBack.y < bb.under.deck - 3, JSON.stringify([bb.under, bb.underBack]));
+  check('next session: quit at the wheel, and the car is there beside you — the same car, the same paint, on the deck where it stopped',
+    bb.drove && bb.drove.inCar && bNear(bb.droveBack, bb.drove, 4) && !bb.droveBack.inCar && bb.droveBack.car &&
+    bb.droveBack.car.type === 'sports' && bb.droveBack.car.color === 0x30d0a0 && Math.abs(bb.droveBack.car.y - bb.drove.y) < 0.6 && Math.abs(bb.droveBack.y - bb.drove.y) < 0.6,
+    JSON.stringify([bb.drove, bb.droveBack]));
+  check('next session: quit again stood beside it, and it is there again the time after',
+    bb.againBack && bb.againBack.car && bb.againBack.car.type === 'sports' && bb.againBack.car.color === 0x30d0a0 && bNear(bb.againBack, bb.again, 1),
+    JSON.stringify([bb.again, bb.againBack]));
+  check('next session: walked away from it, and it is not brought back',
+    bb.walkedBack && bNear(bb.walkedBack, bb.walked, 1) && !bb.walkedBack.car, JSON.stringify([bb.walked, bb.walkedBack]));
+  check('next session: a car saved at the wheel and then driven into the sea is not brought back up',
+    bb.sunk && bb.sunk.had && bb.sunk.sinking && !bb.sunk.inCar && bb.sunkBack && !bb.sunkBack.car && !bb.sunkBack.swimming,
+    JSON.stringify([bb.sunk, bb.sunkBack]));
+  check('next session (bridges, car): no page errors along the way', !bErrors.length, bErrors.join(' / '));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands

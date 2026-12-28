@@ -71,7 +71,15 @@ function loadSave() {
     var s = JSON.parse(localStorage.getItem('neonMayhemSave') || '{}');
     var P = GAME.player;
     var sp = s.spot;
-    if (sp && isFinite(sp.x) && isFinite(sp.z)) savedSpot = { x: +sp.x, z: +sp.z, h: isFinite(sp.h) ? +sp.h : 0 };
+    if (sp && isFinite(sp.x) && isFinite(sp.z)) {
+      savedSpot = { x: +sp.x, z: +sp.z, h: isFinite(sp.h) ? +sp.h : 0 };
+      if (isFinite(sp.y)) savedSpot.y = +sp.y;
+      var sc = sp.car;
+      if (sc && typeof sc.t === 'string' && isFinite(sc.x) && isFinite(sc.z)) {
+        savedSpot.car = { t: sc.t, c: isFinite(sc.c) ? +sc.c : undefined, f: isFinite(sc.f) ? +sc.f : undefined, own: !!sc.own,
+          x: +sc.x, z: +sc.z, y: isFinite(sc.y) ? +sc.y : undefined, h: isFinite(sc.h) ? +sc.h : 0 };
+      }
+    }
     if (typeof s.cash === 'number') P.cash = s.cash;
     GAME.bests = s.bests || {};
     GAME.prefs = s.prefs || {};
@@ -119,35 +127,83 @@ function standingSpot() {
     d = GAME.interiors && GAME.interiors.door;
     return d ? { x: d.x, z: d.z, h: P.heading } : null;
   }
+  // (and the height it is at: on a bridge, the deck and the beach under it
+  // are the same spot on the map)
   if (P.inCar) {
     var c = P.car;
     if (!c || c.spec.boat || Math.abs(c.pos.y - C.groundY(c.pos.x, c.pos.z, c.pos.y)) > 0.8) return null;
     var side = c.heading - Math.PI / 2;
-    return { x: c.pos.x + Math.sin(side) * 2.2, z: c.pos.z + Math.cos(side) * 2.2, h: c.heading };
+    var at = { x: c.pos.x + Math.sin(side) * 2.2, y: c.pos.y, z: c.pos.z + Math.cos(side) * 2.2, h: c.heading };
+    // ...and the car, to be waiting there: anything on wheels you had picked
+    // for yourself (not a job's car, nothing that flies, nor the army's)
+    lastRide = c;
+    if (rideKept(c)) at.car = rideOf(c);
+    return at;
   }
   if (P.swimming || P.airborne || Math.abs(P.pos.y - C.groundY(P.pos.x, P.pos.z, P.pos.y)) > 0.8) return null;
-  return { x: P.pos.x, z: P.pos.z, h: P.heading };
+  var foot = { x: P.pos.x, y: P.pos.y, z: P.pos.z, h: P.heading }, r = lastRide;
+  // (got out and stood by it, it is still yours: it is kept as long as you
+  // are, within a few strides of it, and nobody else has taken it)
+  if (r && rideKept(r) && !r.occupied && GAME.world.cars.indexOf(r) >= 0 &&
+      Math.hypot(r.pos.x - P.pos.x, r.pos.z - P.pos.z) < 12) foot.car = rideOf(r);
+  return foot;
 }
+var lastRide = null;
+function rideKept(c) {
+  var sp = c.spec;
+  return !c.dead && !c.sinking && !c.stow && !c.mission && !sp.boat && !sp.heli && !sp.plane && !sp.rc && !sp.army;
+}
+function rideOf(c) {
+  return { t: c.type, c: c.color, f: c.factoryColor, own: !!c.ownPaint, x: c.pos.x, y: c.pos.y, z: c.pos.z, h: c.heading };
+}
+// (main.js: the car put back where it was left is the one you last drove)
+GAME.keepRide = function (c) { lastRide = c; };
 // ...and on the way back in: that spot, out of any wall it was pressed into,
 // if it is still dry land; null for the bed or the strip instead
 GAME.leftOff = function () {
   var s = savedSpot, C = GAME.city;
   if (!s || !C) return null;
-  var dry = function (x, z) { return C.isOnPier(x, z) || !C.isInWater(x, z); };
+  // the ground at the height it was stood at: left on the beach under a
+  // bridge, it is the beach, not the deck over it (a save from before the
+  // height was kept gets the top, as it always did)
+  var dry = function (x, z) { return C.isOnPier(x, z) || C.crossingY(x, z, s.y) !== null || !C.isInWater(x, z); };
   if (!dry(s.x, s.z)) return null;
   var rp = GAME.resolveCircle(s.x, s.z, 0.45);
   if (Math.hypot(rp.x - s.x, rp.z - s.z) > 6 || !dry(rp.x, rp.z)) return null;
-  return { x: rp.x, y: C.groundY(rp.x, rp.z), z: rp.z, heading: s.h };
+  var out = { x: rp.x, y: C.groundY(rp.x, rp.z, s.y), z: rp.z, heading: s.h };
+  // the car you were at the wheel of, where it stopped — if nothing has come
+  // to stand there since (VEHICLES: a type this build still has)
+  var k = s.car;
+  if (k && VEHICLES[k.t] && dry(k.x, k.z)) {
+    var kp = GAME.resolveCircle(k.x, k.z, 1.6), ky = C.groundY(k.x, k.z, k.y);
+    var taken = GAME.world.cars.some(function (o) {
+      return !o.dead && (!o.ai || o.ai.mode === 'parked') && Math.abs(o.pos.y - ky) < 3 && Math.hypot(o.pos.x - k.x, o.pos.z - k.z) < 3.5;
+    });
+    if (!taken && Math.hypot(kp.x - k.x, kp.z - k.z) < 0.5) {
+      out.car = { type: k.t, color: k.c, factory: k.f, own: k.own, x: k.x, y: ky, z: k.z, heading: k.h };
+    }
+  }
+  return out;
 };
 // (held once a reset or an import has rewritten the storage and the page is
 // on its way out: a save on the way — a tab hidden, main.js — would put the
 // life just wiped or replaced straight back)
 GAME.saveHeld = false;
+function spotOut(s) {
+  var o = { x: +s.x.toFixed(2), z: +s.z.toFixed(2), h: +s.h.toFixed(3) };
+  if (isFinite(s.y)) o.y = +s.y.toFixed(2);
+  var k = s.car;
+  if (k) o.car = { t: k.t, c: k.c, f: k.f, own: k.own || undefined, x: +k.x.toFixed(2), y: isFinite(k.y) ? +k.y.toFixed(2) : undefined, z: +k.z.toFixed(2), h: +k.h.toFixed(3) };
+  return o;
+}
 GAME.save = function () {
   if (GAME.saveHeld) return;
   try {
     var P = GAME.player, f = standingSpot();
     if (f) savedSpot = f;
+    // (nowhere to stand now — swimming, say — keeps the last spot; but not
+    // the car in it, if that has since gone under, burnt or been taken away)
+    else if (savedSpot && savedSpot.car && lastRide && (!rideKept(lastRide) || GAME.world.cars.indexOf(lastRide) < 0)) delete savedSpot.car;
     // the loadout, minus fists (Infinity has no JSON form and needs none)
     var loadout = {};
     for (var w in P.weapons) {
@@ -157,7 +213,7 @@ GAME.save = function () {
       cash: P.cash, bests: GAME.bests || {}, prefs: GAME.prefs || {},
       health: Math.round(P.health), armor: Math.round(P.armor),
       loadout: loadout, currentWeapon: P.currentWeapon,
-      spot: savedSpot ? { x: +savedSpot.x.toFixed(2), z: +savedSpot.z.toFixed(2), h: +savedSpot.h.toFixed(3) } : undefined
+      spot: savedSpot ? spotOut(savedSpot) : undefined
     }));
   } catch (e) { }
 };

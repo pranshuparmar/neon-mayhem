@@ -463,6 +463,17 @@
     if (left) {
       P.pos.set(left.x, left.y, left.z);
       P.heading = left.heading;
+      // and the car you quit at the wheel of, where you left it
+      if (left.car) {
+        var lc = GAME.vehicles.spawnCar(left.car.type, left.car.x, left.car.z, left.car.heading,
+          left.car.color !== undefined ? { color: left.car.color } : {});
+        lc.pos.y = left.car.y;
+        // (its own paint, or the street's: a paint cheat turned off later
+        // takes it back to what it came out of the factory in)
+        lc.ownPaint = !!left.car.own;
+        if (left.car.factory !== undefined) lc.factoryColor = left.car.factory;
+        GAME.keepRide(lc);
+      }
     } else if (home) {
       P.pos.set(home.x, GAME.city.groundY(home.x, home.z), home.z);
       P.heading = home.heading;   // toward town, camera out over the pavement (shops.js)
