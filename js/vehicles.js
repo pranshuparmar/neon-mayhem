@@ -876,7 +876,13 @@ GAME.vehicles = (function () {
   function fwdZ(car) { return Math.cos(car.heading); }
 
   function surfaceGrip(car) {
-    if (GAME.city.isOnSand(car.pos.x, car.pos.z)) return 0.45;
+    var C = GAME.city;
+    // Up on a bridge deck it is tarmac, whatever is under it: where the
+    // island bridges cross the beach, the sand below held a car on the deck
+    // to 55% of its top speed, climbing and coming down — the speed it
+    // carried over the top bled away on a downhill
+    if (C.crossings.length && C.crossingY(car.pos.x, car.pos.z, car.pos.y) !== null) return 1;
+    if (C.isOnSand(car.pos.x, car.pos.z)) return 0.45;
     return 1;
   }
 

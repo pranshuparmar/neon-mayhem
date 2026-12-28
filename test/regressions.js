@@ -17044,6 +17044,69 @@ function withTimeout(p, ms) {
     sp.reset === null, String(sp.reset).slice(0, 200));
   check('next session: no page errors along the way', !spotErrors.length, spotErrors.join(' / '));
 
+  // ---------- 61: a bridge over the beach is a road, not the sand ----------
+  // Where the island bridges cross the mainland beach, the deck went by the
+  // sand under it: a car on it was held to 55% of its top speed and its grip,
+  // climbing and — the giveaway — coming down, where the speed it carried off
+  // the top bled away on a downhill. Up on the deck it is tarmac; the sand is
+  // under it. (And a step up there sounded like the beach.)
+  var br = await page.evaluate(function () {
+    var ff = GAME.test.fastForward, P = GAME.player, I = GAME.isla, r = {};
+    var wasOpen = I.isOpen();
+    if (P.inCar) GAME.exitCar();
+    GAME.police.clearWanted();
+    I.setOpen(true);
+    var span = GAME.city.isla.spans.filter(function (s) { return s.id === 'south'; })[0];
+    var a = span.pts[0], b = span.pts[span.pts.length - 1];
+    // full throttle, steered down the middle; the slowest speed over the beach
+    function run(from, to) {
+      var c = GAME.vehicles.spawnCar('sports', from[0], from[1], Math.atan2(to[0] - from[0], to[1] - from[1]), {});
+      GAME.test.enterNearestCar(c); ff(0.3);
+      var top = 0, overSand = null, sandSeen = false;
+      for (var i = 0; i < 60 * 22; i++) {
+        var want = Math.atan2(to[0] - c.pos.x, to[1] - c.pos.z), err = Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading));
+        GAME.input.keys['KeyW'] = true; GAME.input.keys['KeyA'] = err > 0.02; GAME.input.keys['KeyD'] = err < -0.02;
+        ff(1 / 60);
+        top = Math.max(top, c.speed);
+        // once up to speed, over the beach on the deck
+        if (top > c.spec.maxSpeed * 0.95 && GAME.city.isOnSand(c.pos.x, c.pos.z) && span.deckY(c.pos.x, c.pos.z) !== null) {
+          sandSeen = true;
+          overSand = overSand === null ? c.speed : Math.min(overSand, c.speed);
+        }
+        if (Math.hypot(c.pos.x - to[0], c.pos.z - to[1]) < 10) break;
+      }
+      GAME.input.keys = {};
+      var out = { max: +c.spec.maxSpeed.toFixed(1), top: +top.toFixed(1), overSand: overSand === null ? null : +overSand.toFixed(1), sandSeen: sandSeen };
+      GAME.exitCar(); GAME.vehicles.removeCar(c);
+      return out;
+    }
+    try {
+      r.down = run(b, a);   // off the island: over the top and down onto the beach
+      // a step on the deck over the beach, and one on the sand beside it
+      var mid = null;
+      for (var t = 0; t <= 1 && !mid; t += 0.005) {
+        var p = span.pointAt(t), y = span.deckY(p[0], p[1]);   // ([x, z])
+        if (y !== null && y > 3 && GAME.city.isOnSand(p[0], p[1])) mid = { x: p[0], z: p[1], y: y };
+      }
+      if (mid) {
+        P.pos.set(mid.x, mid.y, mid.z);
+        r.stepDeck = GAME.ambience.surfaceAt(mid.x, mid.z);
+        P.pos.set(mid.x, GAME.city.groundY(mid.x, mid.z, 0), mid.z);
+        r.stepUnder = GAME.ambience.surfaceAt(mid.x, mid.z);
+      }
+    } finally {
+      GAME.input.keys = {};
+      if (P.inCar) GAME.exitCar();
+      if (!wasOpen) I.setOpen(false);
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  check('bridge: off the island at full throttle, the deck over the beach keeps your speed — no sand up there',
+    br.down && br.down.sandSeen && br.down.overSand > br.down.max * 0.95, JSON.stringify(br.down));
+  check('bridge: a step on the deck over the beach is a hard road; under it, the sand is still sand',
+    br.stepDeck === 'hard' && br.stepUnder === 'sand', JSON.stringify({ deck: br.stepDeck, under: br.stepUnder }));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands
