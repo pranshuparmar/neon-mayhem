@@ -17107,6 +17107,92 @@ function withTimeout(p, ms) {
   check('bridge: a step on the deck over the beach is a hard road; under it, the sand is still sand',
     br.stepDeck === 'hard' && br.stepUnder === 'sand', JSON.stringify({ deck: br.stepDeck, under: br.stepUnder }));
 
+  // ---------- 62: the route on the map keeps to the roads ----------
+  // Two ways the lane graph sent the route (and the traffic) off the tarmac.
+  // Every node of a bridge deck was stitched to any road within 60 m of it,
+  // so at the island end of the North Bridge the route cut off the deck in
+  // mid-span, through the railing, to the coast road below. And two island
+  // roads stopped short of anything — the hill spur forty metres below the
+  // Mirador climb, the promenade a dozen metres off the last quay street —
+  // so the graph's seam across the gap ran over the grass: up a bank and
+  // into the palms on it, where the traffic stuck.
+  var rg = await page.evaluate(function () {
+    var C = GAME.city, I = C.isla, r = { midSpan: [], offRoad: [], seams: 0 };
+    C.nodes.forEach(function (a) {
+      a.nb.forEach(function (b) {
+        if (a.id > b.id) return;
+        // a bridge meets the ground at its two ends and nowhere else
+        if (a.span !== b.span) {
+          var s = a.span ? a : b;
+          if (!s.spanEnd) r.midSpan.push([Math.round(s.x), Math.round(s.z)]);
+          return;
+        }
+        if (!a.isla || !b.isla) return;
+        // and every step of the island's graph is on a road, end to end
+        var L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(2, Math.ceil(L / 2)), off = 0;
+        for (var k = 1; k < n; k++) if (!I.onRoad(a.x + (b.x - a.x) * k / n, a.z + (b.z - a.z) * k / n, 1)) off++;
+        if (off) r.offRoad.push([Math.round(a.x), Math.round(a.z), Math.round(b.x), Math.round(b.z), off]);
+      });
+    });
+    // the routes over the old gaps, on the map: tarmac all the way
+    function onTarmac(ax, az, bx, bz) {
+      var p = GAME.nav.roadPath(ax, az, bx, bz), off = 0;
+      for (var i = 1; i < p.length; i++) {
+        var L = Math.hypot(p[i].x - p[i - 1].x, p[i].z - p[i - 1].z), n = Math.max(1, Math.ceil(L / 2));
+        for (var k = 0; k <= n; k++) {
+          var x = p[i - 1].x + (p[i].x - p[i - 1].x) * k / n, z = p[i - 1].z + (p[i].z - p[i - 1].z) * k / n;
+          if (I.contains(x, z) && !I.onRoad(x, z, 1) && C.crossingY(x, z, 50) === null) off++;
+        }
+      }
+      return { nodes: p.length, off: off };
+    }
+    var wasOpen = GAME.isla.isOpen();
+    GAME.isla.setOpen(true);
+    r.spur = onTarmac(1200, -10, 1160, -175);
+    r.prom = onTarmac(1000, 250, 870, 190);
+    r.northBridge = onTarmac(855, -249, 300, -350);
+    if (!wasOpen) GAME.isla.setOpen(false);
+    return r;
+  });
+  check('map route: a bridge joins the roads at its two ends only — no cutting off the deck in mid-span',
+    rg.midSpan.length === 0, JSON.stringify(rg.midSpan));
+  check('map route: every link of the island\'s road graph runs on a road, end to end (no seams over the grass)',
+    rg.offRoad.length === 0, JSON.stringify(rg.offRoad.slice(0, 6)));
+  check('map route: up the hill spur, onto the quays off the promenade, and off the island over the North Bridge — on tarmac all the way',
+    rg.spur.nodes > 3 && rg.spur.off === 0 && rg.prom.nodes > 3 && rg.prom.off === 0 && rg.northBridge.nodes > 10 && rg.northBridge.off === 0,
+    JSON.stringify({ spur: rg.spur, prom: rg.prom, north: rg.northBridge }));
+
+  // ---------- 63: nothing stands in a road ----------
+  // The strip's first infill plot (city.js reserved) ran right up to the
+  // middle of the road north of it, and the building put up in it, centred on
+  // the plot, stood 2.25 m out into the lane a block from the beach — the same
+  // building in every world, rolled from its own fixed stream. And five palms
+  // stood where the island's hill spur now runs on to meet the Mirador climb.
+  var inRoad = await page.evaluate(function () {
+    var C = GAME.city, I = C.isla, A = C.airport, Rr = [-450, -350, -250, -150, -50, 50, 150, 250, 350], H = C.ROAD_HALF || 6, out = { main: [], isla: [] };
+    function mainRoad(x, z) {
+      for (var i = 0; i < Rr.length; i++) {
+        var nsEnd = Rr[i] + H > A.fx0 && Rr[i] - H < A.fx1 ? A.fz0 - 1 : 480;   // (north-south roads stop at the airport fence)
+        if (Math.abs(x - Rr[i]) < H - 0.2 && z > -480 && z < nsEnd) return true;
+        if (Math.abs(z - Rr[i]) < H - 0.2 && x > -480 && x < 352) return true;
+      }
+      return false;
+    }
+    C.hash.queryInto(-60, 0, 760, []).forEach(function (b) {
+      if (b.minY !== undefined && b.minY > 3) return;   // (overhead: a sign, a gantry)
+      var cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
+      var pts = [[cx, cz], [b.minX + 0.05, b.minZ + 0.05], [b.maxX - 0.05, b.minZ + 0.05], [b.minX + 0.05, b.maxZ - 0.05], [b.maxX - 0.05, b.maxZ - 0.05]];
+      var tag = (b.tag || '?') + '@' + Math.round(cx) + ',' + Math.round(cz);
+      if (I && I.contains(cx, cz)) {
+        if (C.crossingY(cx, cz, 50) !== null) return;
+        if (pts.some(function (p) { return I.onRoad(p[0], p[1], -1.5); })) out.isla.push(tag);
+      } else if (cx < 352 && b.tag !== 'fence' && pts.some(function (p) { return mainRoad(p[0], p[1]); })) out.main.push(tag);
+    });
+    return out;
+  });
+  check('roads: no building or prop stands in a mainland carriageway (the strip infill stays off the street)', inRoad.main.length === 0, JSON.stringify(inRoad.main.slice(0, 8)));
+  check('roads: nothing stands in a carriageway on Isla Verde (the spur\'s link included)', inRoad.isla.length === 0, JSON.stringify(inRoad.isla.slice(0, 8)));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands
