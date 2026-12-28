@@ -17319,6 +17319,146 @@ function withTimeout(p, ms) {
     JSON.stringify([bb.sunk, bb.sunkBack]));
   check('next session (bridges, car): no page errors along the way', !bErrors.length, bErrors.join(' / '));
 
+  // ---------- 65: a hill is a hill: faster down it, slower up it ----------
+  // There was no slope in the driving at all. A car went down off a bridge or
+  // an island hill exactly as it went along the flat — no quicker at full
+  // throttle, and no quicker rolling with the pedals up — and up one the
+  // same. Gravity pulls along the grade under the wheels now: downhill the
+  // engine runs on past its top speed on the flat, back on the level that
+  // comes off again, uphill a weak engine is held back, and a car stopped on
+  // a slope with nobody on the pedals stays where it is. A stunt ramp's deck
+  // is left to the jump it was tuned for.
+  var hl = await page.evaluate(function () {
+    var ff = GAME.test.fastForward, P = GAME.player, I = GAME.isla, C = GAME.city, r = {};
+    var wasOpen = I.isOpen();
+    if (P.inCar) GAME.exitCar();
+    GAME.police.clearWanted();
+    I.setOpen(true);
+    var span = C.isla.spans.filter(function (s) { return s.id === 'south'; })[0];
+    // down the line of the span from t0 to t1, steered down the middle
+    function run(type, t0, t1, opts) {
+      opts = opts || {};
+      var sgn = t1 > t0 ? 1 : -1, p0 = span.pointAt(t0), p1 = span.pointAt(t0 + sgn * 0.01);
+      var c = GAME.vehicles.spawnCar(type, p0[0], p0[1], Math.atan2(p1[0] - p0[0], p1[1] - p0[1]), { color: 0xffffff });
+      c.pos.y = C.groundY(p0[0], p0[1], 50);
+      GAME.seatInCar(c); ff(0.2);
+      if (opts.speed) c.speed = opts.speed;
+      if (opts.stage) { c.stage = opts.stage; c.hp = c.spec.hp * 0.1; c.fireFuse = 1e9; }   // (burning, not yet going up)
+      var back = 0, peak = c.pos.y;
+      var e1 = span.pointAt(t1), e0 = span.pointAt(t1 - sgn * 0.02), el = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]);
+      var endDir = [(e1[0] - e0[0]) / el, (e1[1] - e0[1]) / el], past = false;
+      var K = GAME.input.keys, t = t0, climbMin = null, descMax = 0, lastY = c.pos.y, flatT = 0, flatEnd = null;
+      for (var i = 0; i < 60 * 40; i++) {
+        while (true) {
+          var q = span.pointAt(t);
+          if (Math.hypot(q[0] - c.pos.x, q[1] - c.pos.z) > 14 || t === t1) break;
+          t = sgn > 0 ? Math.min(1, t + 0.002) : Math.max(0, t - 0.002);
+        }
+        var tg = span.pointAt(t);
+        // off the end, straight on down the street it lands on
+        if (t === t1 && Math.hypot(tg[0] - c.pos.x, tg[1] - c.pos.z) < 14) past = true;
+        if (past) tg = [e1[0] + endDir[0] * 300, e1[1] + endDir[1] * 300];
+        var want = Math.atan2(tg[0] - c.pos.x, tg[1] - c.pos.z);
+        var err = Math.atan2(Math.sin(want - c.heading), Math.cos(want - c.heading));
+        K['KeyW'] = true; K['KeyA'] = err > 0.02; K['KeyD'] = err < -0.02;
+        ff(1 / 60);
+        var dy = c.pos.y - lastY; lastY = c.pos.y;
+        peak = Math.max(peak, c.pos.y);
+        if (c.speed < -0.05) back++;
+        if (dy > 0.005) climbMin = climbMin === null ? c.speed : Math.min(climbMin, c.speed);
+        if (dy < -0.005) descMax = Math.max(descMax, c.speed);
+        // and on the level again after the way down: three seconds of it
+        if (descMax > 0 && Math.abs(dy) < 0.001 && Math.abs(c.grade || 0) < 0.005) { flatT += 1 / 60; if (flatT >= 3 && flatEnd === null) flatEnd = c.speed; }
+        else flatT = 0;
+        if (opts.climbOnly && dy < -0.005) break;
+        if (flatEnd !== null || i > 60 * 30) break;
+      }
+      GAME.input.keys = {};
+      var out = { peak: +peak.toFixed(1), back: back, max: c.spec.maxSpeed, climbMin: climbMin === null ? null : +climbMin.toFixed(1), descMax: +descMax.toFixed(1), flatEnd: flatEnd === null ? null : +flatEnd.toFixed(1), hp: c.spec.hp - c.hp };
+      GAME.exitCar(); GAME.vehicles.removeCar(c); ff(0.2);
+      return out;
+    }
+    try {
+      // off the island at full throttle, and on along the beach road beyond
+      r.sportsDown = run('sports', 1, 0);
+      // a van onto the bridge at its top speed, up the climb
+      r.vanUp = run('van', 0, 1, { speed: 23, climbOnly: true });
+      // the weakest thing on wheels, smoking, from a standstill at the foot
+      r.icecream = run('icecream', 0, 1, { stage: 2, climbOnly: true });
+      r.deckTop = C.crossingY(span.pointAt(0.5)[0], span.pointAt(0.5)[1]);
+      // on the flat: a sports car down a mainland street, as fast as it ever was
+      var c = GAME.vehicles.spawnCar('sports', -440, -250, Math.PI / 2, {});
+      GAME.seatInCar(c); ff(0.2);
+      var top = 0;
+      for (var i = 0; i < 60 * 8; i++) { GAME.input.keys = { KeyW: true }; ff(1 / 60); top = Math.max(top, c.speed); }
+      GAME.input.keys = {};
+      r.flatTop = +top.toFixed(2);
+      GAME.exitCar(); GAME.vehicles.removeCar(c); ff(0.2);
+      // stopped on the climb, pedals up: stays put; turned to face down it and
+      // let go at walking pace: rolls on faster
+      var at = null;
+      for (var t = 0; t < 0.3 && !at; t += 0.002) {
+        var p = span.pointAt(t), y = span.deckY(p[0], p[1]);
+        if (y !== null && y > 3 && y < 6) at = [p, span.pointAt(t + 0.01), y];
+      }
+      c = GAME.vehicles.spawnCar('sedan', at[0][0], at[0][1], Math.atan2(at[1][0] - at[0][0], at[1][1] - at[0][1]), {});
+      c.pos.y = at[2]; GAME.seatInCar(c); ff(0.5);
+      var x0 = c.pos.x, z0 = c.pos.z;
+      ff(3);
+      r.hold = { moved: +Math.hypot(c.pos.x - x0, c.pos.z - z0).toFixed(3), grade: +(c.grade || 0).toFixed(3) };
+      c.heading += Math.PI; c.speed = 5; ff(1.5);
+      r.coast = { speed: +c.speed.toFixed(2), grade: +(c.grade || 0).toFixed(3) };
+      // and got out of it, still rolling: nobody in it, it does not run off
+      GAME.exitCar();
+      var left = c.speed; ff(2);
+      r.left = { at: +left.toFixed(2), after: +c.speed.toFixed(2), grade: +(c.grade || 0).toFixed(3), empty: !c.occupied };
+      GAME.vehicles.removeCar(c); ff(0.2);
+      // the beach's camber down to the sea is no hill: Costa Rosa is flat
+      var bx = (370 + C.shoreline(60)) / 2;
+      c = GAME.vehicles.spawnCar('sedan', bx, 60, Math.PI / 2, {});
+      GAME.seatInCar(c); GAME.input.keys = { KeyW: true }; ff(0.25); GAME.input.keys = {};
+      r.beach = { sand: C.isOnSand(c.pos.x, c.pos.z), camber: +(C.groundY(c.pos.x - 2, 60) - C.groundY(c.pos.x + 2, 60)).toFixed(3), grade: c.grade };
+      GAME.exitCar(); GAME.vehicles.removeCar(c); ff(0.2);
+      // a stunt ramp's deck reads level, whatever its pitch
+      var rp = C.ramps.filter(function (q) { return !q.boost && !q.cap; })[0];
+      if (rp) {
+        c = GAME.vehicles.spawnCar('sedan', rp.x, rp.z, rp.rot, {});
+        var ry = C.rampAt(rp.x, rp.z);
+        c.pos.y = ry ? ry.y : C.groundY(rp.x, rp.z);
+        GAME.seatInCar(c); GAME.input.keys = { KeyW: true }; ff(1 / 60); ff(1 / 60);
+        GAME.input.keys = {};
+        r.ramp = { onRamp: !!C.rampAt(c.pos.x, c.pos.z), grade: c.grade };
+        GAME.exitCar(); GAME.vehicles.removeCar(c); ff(0.2);
+      }
+    } finally {
+      GAME.input.keys = {};
+      if (P.inCar) GAME.exitCar();
+      if (!wasOpen) I.setOpen(false);
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  check('hills: off the South Bridge at full throttle, faster coming down than the car goes on the flat',
+    hl.sportsDown && hl.sportsDown.descMax > hl.sportsDown.max * 1.12 && hl.sportsDown.hp === 0, JSON.stringify(hl.sportsDown));
+  check('hills: ...and three seconds on the level after, back to its own top speed',
+    hl.sportsDown && hl.sportsDown.flatEnd !== null && hl.sportsDown.flatEnd <= hl.sportsDown.max + 0.5 && hl.sportsDown.flatEnd > hl.sportsDown.max * 0.9, JSON.stringify(hl.sportsDown));
+  check('hills: a van up onto the bridge at full throttle is held back by the climb, but keeps going',
+    hl.vanUp && hl.vanUp.climbMin !== null && hl.vanUp.climbMin < hl.vanUp.max * 0.95 && hl.vanUp.climbMin > hl.vanUp.max * 0.6, JSON.stringify(hl.vanUp));
+  check('hills: an ice-cream truck on fire still gets up the bridge from a standstill, and never rolls back',
+    hl.icecream && hl.deckTop !== null && hl.icecream.peak > hl.deckTop - 0.5 && hl.icecream.back === 0, JSON.stringify([hl.icecream, hl.deckTop]));
+  check('hills: on the flat, a sports car tops out where it always did',
+    hl.flatTop > 39.5 && hl.flatTop <= 40, String(hl.flatTop));
+  check('hills: stopped on the climb with the pedals up, it stays put',
+    hl.hold && hl.hold.grade > 0.05 && hl.hold.moved < 0.05, JSON.stringify(hl.hold));
+  check('hills: let go facing down it at walking pace, it rolls on faster',
+    hl.coast && hl.coast.grade < -0.05 && hl.coast.speed > 6.5, JSON.stringify(hl.coast));
+  check('hills: ...but get out of it rolling, and with nobody in it it slows down, not off down the hill',
+    hl.left && hl.left.empty && hl.left.grade < -0.05 && hl.left.after < hl.left.at, JSON.stringify(hl.left));
+  check('hills: the beach running down to the sea is no hill — the mainland drives as it always did',
+    hl.beach && hl.beach.sand && hl.beach.camber > 0.02 && hl.beach.grade === 0, JSON.stringify(hl.beach));
+  check('hills: a stunt ramp\'s deck pulls on nobody — the jumps are as they were tuned',
+    hl.ramp && hl.ramp.onRamp && hl.ramp.grade === 0, JSON.stringify(hl.ramp));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands
