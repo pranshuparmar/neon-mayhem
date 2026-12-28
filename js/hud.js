@@ -337,7 +337,9 @@ GAME.hud = (function () {
             ok: 'WIPE THE SAVE', danger: true,
             onOk: function () {
               GAME.track('progress-reset');
-              // (the game's keys only: the origin is shared with other pages)
+              // (the game's keys only: the origin is shared with other pages;
+              // and no save after it, on the way out — player.js)
+              GAME.saveHeld = true;
               try { (GAME.SAVE_KEYS || ['neonMayhemSave', 'nm_chaos']).forEach(function (k) { localStorage.removeItem(k); }); } catch (e) { }
               // ...and the photo album with it, before the page goes
               if (GAME.photo && GAME.photo.wipe) GAME.photo.wipe(function () { location.reload(); });
@@ -354,13 +356,15 @@ GAME.hud = (function () {
       var rd = new FileReader();
       rd.onload = function () {
         var r = GAME.importSave(String(rd.result));
-        if (r.ok) { GAME.track('save-imported'); location.reload(); }
+        if (r.ok) { GAME.saveHeld = true; GAME.track('save-imported'); location.reload(); }   // (player.js)
         else dialog({ title: 'IMPORT FAILED', body: r.why, ok: 'OK', cancel: false });
       };
       rd.onerror = function () { dialog({ title: 'IMPORT FAILED', body: 'Could not read that file.', ok: 'OK', cancel: false }); };
       rd.readAsText(f);
     });
-    pauseBtn('pause-exit', function () { location.reload(); });
+    // (saved on the way out: the last autosave could be ten seconds back, and
+    // a sleep just taken, or the spot you are stood on, went with them)
+    pauseBtn('pause-exit', function () { if (GAME.player.state === 'alive') GAME.save(); location.reload(); });
     // death screens: tap to skip the wait
     ['wasted-screen', 'busted-screen'].forEach(function (id) {
       ['click', 'touchend'].forEach(function (ev) {

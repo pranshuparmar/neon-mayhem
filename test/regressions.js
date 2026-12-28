@@ -16918,6 +16918,132 @@ function withTimeout(p, ms) {
   check('credits: M and T are not theirs (the sound and the screen switches go on through)',
     rv.creditsKey && rv.creditsKey.m === false && rv.creditsKey.t === false, JSON.stringify(rv.creditsKey));
 
+  // ---------- 60: a new session starts where the last one was left ----------
+  // Every session started at the bed you last slept in, or the first one you
+  // bought, wherever you had got to; and a sleep was not saved until the next
+  // autosave, ten seconds on, so sleeping and then quitting kept the old bed.
+  // It starts where you were now — on foot, on the spot, beside the car you
+  // were driving, at the door of the room — and at the bed only when that was
+  // nowhere to stand. Sleeping, EXIT TO TITLE and a tab put away save then and
+  // there; and a RESET is not undone by a save on the way out. (Its own page:
+  // every case is a reload.)
+  var sctx = await browser.newContext({ viewport: { width: 1000, height: 600 } });
+  var spage = await sctx.newPage();
+  var spotErrors = [];
+  spage.on('pageerror', function (e) { spotErrors.push(String(e.message).slice(0, 200)); });
+  var spotUp = function () {
+    return spage.waitForFunction(function () {
+      return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0 && !GAME.started;
+    }, null, { timeout: 90000 });
+  };
+  // the game from the title, as the main page has it, and where you stand
+  var spotStart = function () {
+    return spage.evaluate(function () {
+      GAME.story.enabled = false;
+      if (GAME.strangers) GAME.strangers.enabled = false;
+      if (GAME.heist) GAME.heist.enabled = false;
+      if (GAME.scenes) GAME.scenes.enabled = false;
+      if (GAME.gangs) GAME.gangs.enabled = false;
+      GAME.dj.enabled = false;
+      var said = [], m0 = GAME.hud.message;
+      GAME.hud.message = function (t) { said.push(String(t)); return m0.apply(GAME.hud, arguments); };
+      GAME.test.hold(true); GAME.test.start(); GAME.test.fastForward(0.5);
+      GAME.hud.message = m0;
+      var P = GAME.player;
+      return { x: +P.pos.x.toFixed(1), z: +P.pos.z.toFixed(1), wet: GAME.city.isInWater(P.pos.x, P.pos.z), inCar: P.inCar, said: said.join(' | ') };
+    });
+  };
+  // something done in the game, then EXIT TO TITLE off the pause screen
+  var spotQuit = async function (fn) {
+    var r = await spage.evaluate(fn);
+    await spage.evaluate(function () { if (!GAME.paused) GAME.togglePause(); document.getElementById('pause-exit').click(); });
+    await spotUp();
+    return r;
+  };
+  var sp = {};
+  try {
+    await spage.goto(origin + '/index.html', { timeout: 90000 });
+    await spotUp();
+    // a save from before the spot was kept: two homes, the condo slept in last
+    await spage.evaluate(function () {
+      localStorage.setItem('neonMayhemSave', JSON.stringify({ cash: 9000, bests: { race0: 60, rampage0: 3000 },
+        prefs: { safehouses: ['dock', 'condo'], lastHome: 'condo', guide: 'done', lolaMet: true, storyIntro: true, tipsSeen: true } }));
+    });
+    await spage.reload(); await spotUp();
+    sp.homes = await spage.evaluate(function () {
+      var o = {};
+      GAME.shops.locations().forEach(function (l) { if (l.kind === 'safehouse') o[l.sh.id] = { x: l.at.x, z: l.at.z }; });
+      return o;
+    });
+    sp.old = await spotStart();
+    // on foot downtown, and quit
+    sp.walked = await spotQuit(function () {
+      GAME.test.teleport(-120, -40); GAME.test.fastForward(0.5);
+      return { x: GAME.player.pos.x, z: GAME.player.pos.z };
+    });
+    sp.walkedBack = await spotStart();
+    // a sleep at the dock, and quit as you wake
+    sp.slept = await spotQuit(function () {
+      var L = GAME.shops.locations().filter(function (l) { return l.id === 'home_dock'; })[0];
+      GAME.test.teleport(L.at.x, L.at.z); GAME.test.fastForward(0.5);
+      GAME.shops.open(L); GAME.shops.buy('rest');
+      var saved = JSON.parse(localStorage.getItem('neonMayhemSave') || '{}').prefs.lastHome;   // (before any autosave)
+      GAME.test.fastForward(4);
+      return { savedAtOnce: saved };
+    });
+    sp.sleptBack = await spotStart();
+    // at the wheel on the strip, and quit
+    sp.drove = await spotQuit(function () {
+      GAME.test.teleport(356, -20); GAME.test.fastForward(0.3);
+      var c = GAME.test.spawnCar('sedan', 3, 0); GAME.test.fastForward(0.2);
+      GAME.test.enterNearestCar(c); GAME.test.fastForward(1.5);
+      return { x: c.pos.x, z: c.pos.z, inCar: GAME.player.inCar };
+    });
+    sp.droveBack = await spotStart();
+    // swimming out at sea, and quit
+    sp.swam = await spotQuit(function () {
+      GAME.test.teleport(GAME.city.shoreline(0) + 40, 0); GAME.test.fastForward(2);
+      return { swimming: GAME.player.swimming };
+    });
+    sp.swamBack = await spotStart();
+    // a save whose spot is in the sea (edited on the title, where nothing saves)
+    await spage.evaluate(function () { if (!GAME.paused) GAME.togglePause(); document.getElementById('pause-exit').click(); });
+    await spotUp();
+    await spage.evaluate(function () {
+      var s = JSON.parse(localStorage.getItem('neonMayhemSave'));
+      s.spot = { x: 900, z: -600, h: 0 };
+      localStorage.setItem('neonMayhemSave', JSON.stringify(s));
+    });
+    await spage.reload(); await spotUp();
+    sp.sea = await spotStart();
+    // RESET, both dialogs, and the page reloads with nothing saved behind it
+    await spage.evaluate(function () {
+      if (!GAME.paused) GAME.togglePause();
+      document.getElementById('pause-reset').click();
+      document.getElementById('game-modal-ok').click();
+      document.getElementById('game-modal-ok').click();
+    });
+    await spotUp();
+    sp.reset = await spage.evaluate(function () { return localStorage.getItem('neonMayhemSave'); });
+  } catch (e) { sp.error = String(e).slice(0, 300); }
+  await sctx.close();
+  var near = function (a, b, d) { return !!a && !!b && Math.hypot(a.x - b.x, a.z - b.z) < d; };
+  check('next session: a save from before the spot was kept starts at the bed slept in last, not the first one bought',
+    near(sp.old, sp.homes && sp.homes.condo, 2), JSON.stringify({ old: sp.old, homes: sp.homes, error: sp.error }));
+  check('next session: EXIT TO TITLE on foot downtown, and the next session starts on that spot',
+    near(sp.walkedBack, sp.walked, 1) && /left off/.test(sp.walkedBack.said), JSON.stringify([sp.walked, sp.walkedBack]));
+  check('next session: a sleep is saved as you lie down, and quitting as you wake starts the next session at that door',
+    sp.slept && sp.slept.savedAtOnce === 'dock' && near(sp.sleptBack, sp.homes && sp.homes.dock, 3), JSON.stringify([sp.slept, sp.sleptBack]));
+  check('next session: quit at the wheel, and it starts on foot beside where the car was',
+    sp.drove && sp.drove.inCar && near(sp.droveBack, sp.drove, 4) && !sp.droveBack.inCar && !sp.droveBack.wet, JSON.stringify([sp.drove, sp.droveBack]));
+  check('next session: quit swimming at sea, and it starts at the last place you stood, not in the water',
+    sp.swam && sp.swam.swimming && near(sp.swamBack, sp.droveBack, 1) && !sp.swamBack.wet, JSON.stringify([sp.swam, sp.swamBack]));
+  check('next session: a spot in the save nobody can stand on falls back to the bed',
+    near(sp.sea, sp.homes && sp.homes.dock, 3) && !sp.sea.wet, JSON.stringify(sp.sea));
+  check('next session: RESET stays reset — no save on the way out puts the old life back',
+    sp.reset === null, String(sp.reset).slice(0, 200));
+  check('next session: no page errors along the way', !spotErrors.length, spotErrors.join(' / '));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands

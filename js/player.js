@@ -66,9 +66,12 @@ GAME.initPlayer = function () {
 };
 
 function loadSave() {
+  savedSpot = null;
   try {
     var s = JSON.parse(localStorage.getItem('neonMayhemSave') || '{}');
     var P = GAME.player;
+    var sp = s.spot;
+    if (sp && isFinite(sp.x) && isFinite(sp.z)) savedSpot = { x: +sp.x, z: +sp.z, h: isFinite(sp.h) ? +sp.h : 0 };
     if (typeof s.cash === 'number') P.cash = s.cash;
     GAME.bests = s.bests || {};
     GAME.prefs = s.prefs || {};
@@ -98,9 +101,53 @@ GAME.starterKit = function () {
   return { fist: { have: true, ammo: Infinity }, bat: { have: true, ammo: 1 } };
 };
 GAME.player.weapons = GAME.starterKit();
+// ---------- where you left off ----------
+// The next session starts where this one was left (main.js startGame): on
+// your feet, on the spot. Only somewhere you could stand is kept — on foot
+// on the ground, or beside a car sat on its wheels; out of a room, at its
+// door. In the air, at sea, on a roof, down, or in a scene, the last such
+// place stands. (Every session started at the bed you last slept in, or the
+// first one you bought — wherever you had got to — and a sleep was not saved
+// until the next autosave, so sleeping and quitting kept the old bed.)
+var savedSpot = null;
+function standingSpot() {
+  var P = GAME.player, C = GAME.city;
+  if (!GAME.started || P.state !== 'alive' || GAME.sceneOpen || !C) return null;
+  if (GAME.prologue && (GAME.prologue.pending || GAME.prologue.phase)) return null;
+  var d;
+  if (P.interior) {
+    d = GAME.interiors && GAME.interiors.door;
+    return d ? { x: d.x, z: d.z, h: P.heading } : null;
+  }
+  if (P.inCar) {
+    var c = P.car;
+    if (!c || c.spec.boat || Math.abs(c.pos.y - C.groundY(c.pos.x, c.pos.z, c.pos.y)) > 0.8) return null;
+    var side = c.heading - Math.PI / 2;
+    return { x: c.pos.x + Math.sin(side) * 2.2, z: c.pos.z + Math.cos(side) * 2.2, h: c.heading };
+  }
+  if (P.swimming || P.airborne || Math.abs(P.pos.y - C.groundY(P.pos.x, P.pos.z, P.pos.y)) > 0.8) return null;
+  return { x: P.pos.x, z: P.pos.z, h: P.heading };
+}
+// ...and on the way back in: that spot, out of any wall it was pressed into,
+// if it is still dry land; null for the bed or the strip instead
+GAME.leftOff = function () {
+  var s = savedSpot, C = GAME.city;
+  if (!s || !C) return null;
+  var dry = function (x, z) { return C.isOnPier(x, z) || !C.isInWater(x, z); };
+  if (!dry(s.x, s.z)) return null;
+  var rp = GAME.resolveCircle(s.x, s.z, 0.45);
+  if (Math.hypot(rp.x - s.x, rp.z - s.z) > 6 || !dry(rp.x, rp.z)) return null;
+  return { x: rp.x, y: C.groundY(rp.x, rp.z), z: rp.z, heading: s.h };
+};
+// (held once a reset or an import has rewritten the storage and the page is
+// on its way out: a save on the way — a tab hidden, main.js — would put the
+// life just wiped or replaced straight back)
+GAME.saveHeld = false;
 GAME.save = function () {
+  if (GAME.saveHeld) return;
   try {
-    var P = GAME.player;
+    var P = GAME.player, f = standingSpot();
+    if (f) savedSpot = f;
     // the loadout, minus fists (Infinity has no JSON form and needs none)
     var loadout = {};
     for (var w in P.weapons) {
@@ -109,7 +156,8 @@ GAME.save = function () {
     localStorage.setItem('neonMayhemSave', JSON.stringify({
       cash: P.cash, bests: GAME.bests || {}, prefs: GAME.prefs || {},
       health: Math.round(P.health), armor: Math.round(P.armor),
-      loadout: loadout, currentWeapon: P.currentWeapon
+      loadout: loadout, currentWeapon: P.currentWeapon,
+      spot: savedSpot ? { x: +savedSpot.x.toFixed(2), z: +savedSpot.z.toFixed(2), h: +savedSpot.h.toFixed(3) } : undefined
     }));
   } catch (e) { }
 };
