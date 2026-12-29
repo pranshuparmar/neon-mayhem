@@ -125,6 +125,8 @@ GAME.ambience = (function () {
     if (P.interior) return 'hard';
     if (C.isOnPier(x, z)) return 'wood';
     if (C.deckAt(x, z, P.pos.y) !== null) return 'hard';
+    // (and a bridge: up on the deck over the beach it is a road, not the sand under it)
+    if (C.crossings.length && C.crossingY(x, z, P.pos.y) !== null) return 'hard';
     if (I && I.contains(x, z)) {
       if (I.onRoad(x, z, 1)) return 'hard';
       return I.inland(x, z) < 0.05 ? 'sand' : 'grass';

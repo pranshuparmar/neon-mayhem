@@ -766,6 +766,7 @@ GAME.vehicles = (function () {
       vx: 0, vy: 0, vz: 0, air: 0, airVX: undefined, airVZ: undefined,
       jumpRamp: null, onRampIdx: null, jumpX: 0, jumpZ: 0, jumpSpin: 0, lastHeading: 0,
       bodyPitch: NaN, susp: null, suspSpeed: NaN,
+      grade: 0,           // the hill under its wheels, rise over run (the drive step)
       raceEdge: 0, cpIndex: 0, path: null, pathT: 0,
       lastDriver: null, riderMesh: null, fromSpot: null,
       // a job's car (missions.js): a takedown's target, locked while he is in
@@ -876,7 +877,13 @@ GAME.vehicles = (function () {
   function fwdZ(car) { return Math.cos(car.heading); }
 
   function surfaceGrip(car) {
-    if (GAME.city.isOnSand(car.pos.x, car.pos.z)) return 0.45;
+    var C = GAME.city;
+    // Up on a bridge deck it is tarmac, whatever is under it: where the
+    // island bridges cross the beach, the sand below held a car on the deck
+    // to 55% of its top speed, climbing and coming down — the speed it
+    // carried over the top bled away on a downhill
+    if (C.crossings.length && C.crossingY(car.pos.x, car.pos.z, car.pos.y) !== null) return 1;
+    if (C.isOnSand(car.pos.x, car.pos.z)) return 0.45;
     return 1;
   }
 
@@ -923,17 +930,39 @@ GAME.vehicles = (function () {
       // whatever speed you arrived with — and the boost was still there
       // waiting when the wheels came back down (see BOOST_TAIL below).
       var thr = car.boostT > 0 ? 1 : c.throttle;
+      // The hill. There was none: a car went up and down a grade exactly as
+      // it went along the flat, so it never once picked up speed coming down
+      // off a bridge or a hill. Gravity pulls along the grade under the
+      // wheels (car.grade, a step behind: see the pitch below), and downhill
+      // it lets the engine run on past its top speed on the flat (SLOPE_TOP);
+      // back on the level the extra comes off as a booster's does. Uphill
+      // the engine's top speed is what it was, and it is the pull against it
+      // that slows a car — a sports car hardly at all, a loaded van plenty.
+      // A car with nobody in it has its handbrake on: one left rolling, or
+      // shunted where it was parked, comes to rest as it always did rather
+      // than running off down the hill on its own.
+      var slopeA = car.grade && car.occupied ? -SLOPE_G * car.grade / Math.sqrt(1 + car.grade * car.grade) : 0;
+      // ...but the hill never takes more than SLOPE_GIVE of what the engine
+      // is giving against it, so nothing on wheels sits at the foot of one
+      // and rolls back: not the ice-cream truck, not a van on fire, nobody
+      // easing up the bridge with the pedal half down
+      if (thr > 0 && slopeA < 0) slopeA = Math.max(slopeA, -SLOPE_GIVE * accel * thr);
+      else if (thr < 0 && slopeA > 0 && car.speed <= 1) slopeA = Math.min(slopeA, SLOPE_GIVE * accel * 0.6 * -thr);
+      var cap = slopeA > 0 && car.speed > 0 ? maxSp + Math.min(maxSp * SLOPE_ROOM, slopeA * SLOPE_TOP) : maxSp;
       if (thr > 0) {
-        if (car.speed < maxSp) car.speed = Math.min(maxSp, car.speed + accel * thr * dt);
+        if (car.speed < cap) car.speed = Math.min(cap, car.speed + accel * thr * dt);
       } else if (thr < 0) {
         car.speed += (car.speed > 1 ? accel * 1.6 : accel * 0.6) * thr * dt;
       }
+      // (rolling, or on the pedals: stopped on a hill with your feet off
+      // them, the car stays where it is)
+      if (slopeA && (thr !== 0 || Math.abs(car.speed) > 0.5)) car.speed += slopeA * dt;
       // Over the top speed, the excess comes off over a second or so rather
       // than in one frame. A boosted launch hands the wheels back up to three
       // times what the car can do on the flat, and the hard clamp this
       // replaces took a sports car from 77 to 40 m/s on the tick it touched
       // down.
-      if (car.speed > maxSp) car.speed = maxSp + (car.speed - maxSp) * Math.exp(-OVERSPEED_BLEED * dt);
+      if (car.speed > cap) car.speed = cap + (car.speed - cap) * Math.exp(-OVERSPEED_BLEED * dt);
       car.speed = Math.max(car.speed, -maxSp * 0.4);
       car.speed *= Math.exp(-0.25 * dt);
       // Rolling backwards with nobody asking for reverse is a shunt, not a
@@ -1075,6 +1104,20 @@ GAME.vehicles = (function () {
     var fyF = GAME.city.driveSurfaceY(car.pos.x + fx * wb, car.pos.z + fz * wb, car.pos.y);
     var fyR = GAME.city.driveSurfaceY(car.pos.x - fx * wb, car.pos.z - fz * wb, car.pos.y);
     var chord = Math.atan2(fyF - fyR, wb * 2);
+    // ...and the same two samples are the grade the next step pulls along
+    // (above), where there are hills: up on a bridge and over on the island.
+    // Costa Rosa is flat (city.js groundY), and what little lies under a car
+    // there — the beach's camber down to the sea, the step up onto the
+    // boardwalk or a pier — is no hill to anybody. None on a ramp's deck or
+    // at either end of one — a stunt is tuned to the run-up it has — nor in
+    // the air, out on the SEAWAYS swell, or for the toy car, which is small
+    // enough to read a kerb as a hill.
+    var grade = 0;
+    if (!(car.air > 0.05) && !ramp && !onSea && !spec.rc && fyF !== fyR && hilly(car.pos.x, car.pos.z, car.pos.y)) {
+      grade = U.clamp((fyF - fyR) / (wb * 2), -SLOPE_MAX, SLOPE_MAX);
+      if (GAME.city.rampAt(car.pos.x + fx * wb, car.pos.z + fz * wb) || GAME.city.rampAt(car.pos.x - fx * wb, car.pos.z - fz * wb)) grade = 0;
+    }
+    car.grade = grade;
     // over the lip the front sample has already dropped past the ramp — hold
     // the nose up on the ramp's own grade until the wheels actually leave
     // negative pitches the nose up about the body's lateral axis
@@ -1277,6 +1320,28 @@ GAME.vehicles = (function () {
   // 1.4 s from the last tick on the deck, which outlived the flight off the
   // shorter ramps and fired the boost into the road on landing.
   var BOOST_TAIL = 0.2;
+  // The pull of a hill (see the drive step): the same gravity a car falls
+  // with off a lip, along the grade under its wheels — which is read no
+  // steeper than SLOPE_MAX, so a kerb or the edge of a roof under one axle
+  // is no cliff. Downhill the engine may run on past its top speed on the
+  // flat by what the hill gives in SLOPE_TOP seconds, up to SLOPE_ROOM of
+  // it: about 5 m/s more down the island's steepest roads (8.5%), and the
+  // whole quarter off a bridge (16%) — a sports car comes down at 49 m/s.
+  var SLOPE_G = 24;
+  // (where the land has any: a bridge's deck, or an island with relief)
+  function hilly(x, z, y) {
+    var C = GAME.city;
+    if (C.crossings.length && C.crossingY(x, z, y) !== null) return true;
+    for (var i = 1; i < C.islands.length; i++) {
+      var isl = C.islands[i];
+      if (isl.groundY && isl.contains(x, z)) return true;
+    }
+    return false;
+  }
+  var SLOPE_MAX = 0.3;
+  var SLOPE_TOP = 2.5;
+  var SLOPE_ROOM = 0.25;
+  var SLOPE_GIVE = 0.6;
 
   // What comes back off a wall: the same share of the closing speed as ever,
   // but never more than MAX_BOUNCE of it.
@@ -2586,7 +2651,12 @@ GAME.vehicles = (function () {
     var throttle;
     if (hard) throttle = car.speed > 0.5 ? -1 : 0;
     else if (blocked) throttle = car.speed > desired * 0.4 ? -0.4 : 0.15;
-    else throttle = car.speed < desired ? (mad ? 1 : 0.55) : 0;
+    // (up a hill, short of his pace, he puts his foot down: the pedal half
+    // down that holds it on the level has a van crawling up the bridge)
+    else throttle = car.speed < desired ? (mad || car.grade > 0.02 ? 1 : 0.55)
+      // (downhill, lifting off is not enough: the hill would run him on
+      // past the pace he wants, and into the bend at the bottom too fast)
+      : car.grade < -0.02 && car.speed > desired + 1.5 ? -0.3 : 0;
     // pulling out round a stopped car: creep round it rather than wait for
     // a gap that is already there
     if (ai.passT > 0 && !hard && car.speed < 5) throttle = Math.max(throttle, 0.45);

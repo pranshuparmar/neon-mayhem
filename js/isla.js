@@ -150,10 +150,11 @@ GAME.isla = (function () {
       var wx = tx(px), wz = tz(pz);
       return contains(wx, wz) && inland(wx, wz) > 0.055;
     }
+    var quay = {};
     [-40, 30, 100, 170].forEach(function (gz) {
       var x0 = 768;
       while (x0 < 860 && !firmGround(x0, gz)) x0 += 3;
-      iroad([[x0, gz], [930, gz]], 13, 'port');
+      quay[gz] = iroad([[x0, gz], [930, gz]], 13, 'port');
     });
     // two north-south streets, not three: the westmost one ran alongside the
     // coast road for its whole length and served the same buildings
@@ -178,7 +179,8 @@ GAME.isla = (function () {
     ALTA.push(iroad(spiral(940, -160, 20, 4, TAU * 0.63, TAU * 0.30), 11, 'hill'));
 
     // Mirador — the same shape at a gentler pitch, plus a level resort ring
-    iroad(spiral(1150, 120, 150, 92, TAU * 0.52, TAU * 0.96), 11, 'hill');
+    var mirador = spiral(1150, 120, 150, 92, TAU * 0.52, TAU * 0.96);
+    iroad(mirador, 11, 'hill');
     iroad(spiral(1150, 120, 92, 44, TAU * 0.96, TAU * 0.44), 11, 'hill');
     iroad(spiral(1150, 120, 44, 8, TAU * 0.44, TAU * 0.86), 11, 'hill');
     // The plan drew a resort ring road round this hill. It is gone: a ring at a
@@ -189,12 +191,12 @@ GAME.isla = (function () {
     // Costa Sur promenade, just inside the ring along the south shore
     var prom = [];
     for (i = 0; i <= 40; i++) prom.push(ringPt(TAU * (0.10 + 0.30 * i / 40), 0.70));
-    road(prom, 12, 'prom');
+    var promRoad = road(prom, 12, 'prom');
 
     // connectors that tie it all together
     iroad(roundCorners([[930, 100], [988, 68], [1016, 52]], 26), 12, 'port');
     iroad([[930, -40], [900, -100]], 11, 'hill');
-    iroad(arcp(1030, -20, 118, TAU * 0.80, TAU * 0.98), 11, 'hill');
+    var spur = iroad(arcp(1030, -20, 118, TAU * 0.80, TAU * 0.98), 11, 'hill');
 
     // Cul-de-sacs through the villa belts. Each one starts on the road it
     // branches off — a lane that begins forty metres from anything is a lane
@@ -228,6 +230,30 @@ GAME.isla = (function () {
     });
 
     trimSeaTails();
+
+    // Two roads ran out short of anything. The hill spur was drawn to the
+    // resort ring, and when the ring went it was left ending on a grass bank
+    // forty metres below the Mirador climb; the promenade stopped on the lawn
+    // a dozen metres off the last quay street. The lane graph seamed each gap
+    // anyway, so the route on the map, and the traffic, went across: up the
+    // bank and into the palms on it, where they stuck. Each is carried on now
+    // to meet its road. (Last, and kept out of the layout's own rolls — see
+    // LINK — so nothing else on the island moves, and no stunt jump changes
+    // its number: a saved game knows a found jump by it.)
+    link(spur, mirador.map(T), 11, 'hill');
+    link(promRoad, quay[170].pts, 12, 'prom');
+  }
+
+  // a short road from the open end of `from` to the nearest point of `onto`
+  function link(from, onto, w, kind) {
+    var e = from.pts[from.pts.length - 1], best = null, bd = 1e18;
+    for (var i = 1; i < onto.length; i++) {
+      var a = onto[i - 1], b = onto[i], dx = b[0] - a[0], dz = b[1] - a[1];
+      var t = U.clamp(((e[0] - a[0]) * dx + (e[1] - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      var q = [a[0] + dx * t, a[1] + dz * t], d = U.dist2(e[0], e[1], q[0], q[1]);
+      if (d < bd) { bd = d; best = q; }
+    }
+    road([[e[0], e[1]], best], w, kind).link = true;
   }
 
   // No street runs on past its last junction to die on the beach: an end
@@ -585,15 +611,30 @@ GAME.isla = (function () {
     return U.lerp(base, ysum / wsum, Math.min(1, wsum));
   }
 
-  function onRoad(x, z, pad) {
+  function onRoad(x, z, pad, noLinks) {
     var list = cellAt(x, z);
     if (!list) return false;
     for (var i = 0; i < list.length; i += 2) {
       var s = NET[list[i]];
+      if (noLinks && s.link) continue;
       if (edgeClosest(s, list[i + 1], x, z) < s.w / 2 + (pad || 0)) return true;
     }
     return false;
   }
+  // LINK: the island's houses, trees and parked cars are rolled as they were
+  // before the link roads (above) were laid, so not one of them moves — the
+  // rolls ask onRoad(..., true) — and then whatever the roll put down on a
+  // link is left out, its draws from the stream spent all the same
+  function onLink(x, z, pad) {
+    var list = cellAt(x, z);
+    if (!list) return false;
+    for (var i = 0; i < list.length; i += 2) {
+      var s = NET[list[i]];
+      if (s.link && edgeClosest(s, list[i + 1], x, z) < s.w / 2 + (pad || 0)) return true;
+    }
+    return false;
+  }
+  var SINK = { addBox: function () {} };
   // nearest point on the network, for anything that needs to put something on a
   // road over here the way nearestRoadPoint does on the mainland
   function nearestRoadPoint(x, z) {
@@ -1228,7 +1269,7 @@ GAME.isla = (function () {
       var bandName = bandAt(ox, oz), band = BANDS[bandName];
       var w = U.randRange(rng, band.sx[0], band.sx[1]);
       var d = U.randRange(rng, band.sz[0], band.sz[1]);
-      if (onRoad(ox, oz, 6 + Math.max(w, d) / 2)) continue;
+      if (onRoad(ox, oz, 6 + Math.max(w, d) / 2, true)) continue;
       if (nearSpan(ox, oz, 12 + Math.max(w, d) / 2)) continue;
       var clear = true;
       for (var p = 0; p < placed.length; p++) {
@@ -1525,7 +1566,7 @@ GAME.isla = (function () {
     for (var r2 = 0; r2 < 5; r2++) {
       for (var c2 = 0; c2 < 6; c2++) {
         var bx2 = POI.container.x - 33 + c2 * 14, bz2 = POI.container.z - 26 + r2 * 12;
-        if (onRoad(bx2, bz2, 12) || nearSpan(bx2, bz2, 14) || inland(bx2, bz2) < 0.05) continue;
+        if (onRoad(bx2, bz2, 12, true) || nearSpan(bx2, bz2, 14) || inland(bx2, bz2) < 0.05) continue;
         var cy = groundY(bx2, bz2);
         var stack = 1 + ((r2 * 3 + c2 * 5) % 3);
         for (var st = 0; st < stack; st++) {
@@ -1536,7 +1577,7 @@ GAME.isla = (function () {
     }
     for (var cr = 0; cr < 2; cr++) {
       var crx = POI.container.x - 26, crz = POI.container.z - 44 + cr * 88;
-      if (onRoad(crx + 12, crz, 34) || nearSpan(crx + 12, crz, 40) || inland(crx, crz) < 0.06) continue;
+      if (onRoad(crx + 12, crz, 34, true) || nearSpan(crx + 12, crz, 40) || inland(crx, crz) < 0.06) continue;
       var gy2 = groundY(crx, crz);
       b.addBox(crx, gy2 + 14, crz, 2.4, 28, 2.4, 0, 0xd8a030, 0);
       b.addBox(crx + 24, gy2 + 14, crz, 2.4, 28, 2.4, 0, 0xd8a030, 0);
@@ -1765,7 +1806,7 @@ GAME.isla = (function () {
       var q = ringPt(a, rr * 0.97);
       var x = q[0], z = q[1];
       if (!contains(x, z) || inland(x, z) < 0.012) continue;
-      if (onRoad(x, z, 4)) continue;
+      if (onRoad(x, z, 4, true)) continue;
       if (nearSpan(x, z, 14)) continue;
       if (nearReserved(x, z, 16)) continue;
       var y = groundY(x, z), hit = false;
@@ -1774,22 +1815,24 @@ GAME.isla = (function () {
       }
       if (hit) continue;
       n++;
-      city.addSolid(x, z, 0.9, 0.9, y + 5, 'prop', true);
+      // (one rolled onto a link road is not planted — LINK)
+      var tb = onLink(x, z, 2) ? SINK : b;
+      if (tb === b) city.addSolid(x, z, 0.9, 0.9, y + 5, 'prop', true);
       if (y < 5) {
         // palm: a leaning trunk and four fronds
         var s = U.randRange(rng, 0.85, 1.3), th = 6.2 * s;
-        b.addBox(x, y + th / 2, z, 0.34 * s, th, 0.34 * s, 0, 0x6a4c34, 0);
+        tb.addBox(x, y + th / 2, z, 0.34 * s, th, 0.34 * s, 0, 0x6a4c34, 0);
         for (var f = 0; f < 4; f++) {
           var fa = f / 4 * TAU + rng();
-          b.addBox(x + Math.cos(fa) * 1.5 * s, y + th - 0.2, z + Math.sin(fa) * 1.5 * s,
+          tb.addBox(x + Math.cos(fa) * 1.5 * s, y + th - 0.2, z + Math.sin(fa) * 1.5 * s,
             3.4 * s, 0.16, 0.7 * s, -fa, 0x2f8a4a, 0);
         }
       } else {
         // cypress: a dark spike, the thing that makes a hillside read as a hill
         var ch = U.randRange(rng, 5, 11);
-        b.addBox(x, y + 0.7, z, 0.4, 1.4, 0.4, 0, 0x5a4230, 0);
-        b.addBox(x, y + 1.4 + ch * 0.34, z, 2.1, ch * 0.7, 2.1, rng(), 0x1f5c33, 0);
-        b.addBox(x, y + 1.4 + ch * 0.82, z, 1.2, ch * 0.42, 1.2, rng(), 0x246a3a, 0);
+        tb.addBox(x, y + 0.7, z, 0.4, 1.4, 0.4, 0, 0x5a4230, 0);
+        tb.addBox(x, y + 1.4 + ch * 0.34, z, 2.1, ch * 0.7, 2.1, rng(), 0x1f5c33, 0);
+        tb.addBox(x, y + 1.4 + ch * 0.82, z, 1.2, ch * 0.42, 1.2, rng(), 0x246a3a, 0);
       }
     }
   }
@@ -1817,7 +1860,7 @@ GAME.isla = (function () {
         var ox = p[0] + Math.cos(ang) * (s.w / 2 + 1.4) * side;
         var oz = p[1] - Math.sin(ang) * (s.w / 2 + 1.4) * side;
         // a lamp set off one road can land in the middle of the next one
-        if (onRoad(ox, oz, 1)) continue;
+        if (onRoad(ox, oz, 1, true)) continue;
         if (nearSpan(ox, oz, 7)) continue;
         var y = groundY(ox, oz);
         var pole = b.addBox(ox, y + 3, oz, 0.28, 6, 0.28, 0, 0x3a3a46, 0);
@@ -2091,8 +2134,8 @@ GAME.isla = (function () {
       }
     }
     // The proximity rule stitches junctions, but it cannot reach a road that
-    // never comes near another: the promenade runs a full block off the
-    // street grid, and the hill spur dies out short of the ring road. A
+    // never comes near another (the promenade and the hill spur both used to
+    // die out short of one: both are linked now, in defineNetwork). A
     // stranded road strands the router — ask it for a path into a piece it
     // cannot reach and it answers with a straight line through the
     // buildings. So: flood the graph, and while more than one piece remains,
@@ -2138,6 +2181,7 @@ GAME.isla = (function () {
       for (var k = 0; k <= n; k++) {
         var p = segPointAt(s, k / n);
         var nd = { x: p[0], z: p[1], nb: [], span: true };
+        if (k === 0 || k === n) nd.spanEnd = true;   // (only these meet a road: city.js)
         out.push(nd); run.push(nd);
       }
       for (var j = 1; j < run.length; j++) { run[j - 1].nb.push(run[j]); run[j].nb.push(run[j - 1]); }

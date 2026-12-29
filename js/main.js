@@ -329,6 +329,7 @@
       rd.onload = function () {
         var r = GAME.importSave(String(rd.result));
         if (!r.ok) { msg.textContent = r.why; msg.className = 'bad'; return; }
+        GAME.saveHeld = true;   // (nothing of the life it replaced saved on the way: player.js)
         GAME.track('save-imported');
         msg.textContent = 'Imported. Loading your game…'; msg.className = 'good';
         setTimeout(toGame, 600);
@@ -455,9 +456,25 @@
     var P = GAME.player;
     P.pos.set(356, 0.18, 40);
     P.heading = Math.PI;
-    // a save with a bed in it starts at that bed, not on the strip
-    var home = GAME.shops && GAME.shops.startSpawn();
-    if (home) {
+    // where the last session was left (player.js), or failing that the bed
+    // you last slept in, not the strip
+    var left = GAME.leftOff ? GAME.leftOff() : null;
+    var home = !left && GAME.shops ? GAME.shops.startSpawn() : null;
+    if (left) {
+      P.pos.set(left.x, left.y, left.z);
+      P.heading = left.heading;
+      // and the car you quit at the wheel of, where you left it
+      if (left.car) {
+        var lc = GAME.vehicles.spawnCar(left.car.type, left.car.x, left.car.z, left.car.heading,
+          left.car.color !== undefined ? { color: left.car.color } : {});
+        lc.pos.y = left.car.y;
+        // (its own paint, or the street's: a paint cheat turned off later
+        // takes it back to what it came out of the factory in)
+        lc.ownPaint = !!left.car.own;
+        if (left.car.factory !== undefined) lc.factoryColor = left.car.factory;
+        GAME.keepRide(lc);
+      }
+    } else if (home) {
       P.pos.set(home.x, GAME.city.groundY(home.x, home.z), home.z);
       P.heading = home.heading;   // toward town, camera out over the pavement (shops.js)
     }
@@ -484,7 +501,7 @@
     // (a brand new story opens on the plane in, from black, before a frame of
     // the strip is drawn: prologue.js says its own hello)
     if (GAME.prologue && GAME.prologue.pending && GAME.prologue.cue) GAME.prologue.cue();
-    if (!(GAME.prologue && GAME.prologue.pending)) GAME.hud.message(home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
+    if (!(GAME.prologue && GAME.prologue.pending)) GAME.hud.message(left ? 'Back where you left off.' : home ? 'Back at ' + home.name + '.' : 'Welcome to Costa Rosa. Steal a ride and see the strip.', 4);
   };
 
   // attract mode: the live city plays behind the title with spectator cuts.
@@ -604,6 +621,9 @@
   // audio. Pausing no longer suspends the context (the pads play on), so a
   // hidden tab always suspends explicitly here.
   function onHide() {
+    // (a tab put away may never come back: the save as it stands, and where
+    // you are in it — player.js)
+    if (GAME.started && GAME.player.state === 'alive') GAME.save();
     if (GAME.started && !GAME.paused && !GAME.mapOpen && !GAME.shareOpen && !GAME.shopOpen && !GAME.lolaOpen && GAME.player.state === 'alive') GAME.togglePause();
     GAME.audio.suspend();
   }

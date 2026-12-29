@@ -168,9 +168,10 @@ GAME.shops = (function () {
     return door + Math.max(-HOME_TURN, Math.min(HOME_TURN, dd));
   }
 
-  // Where a new session starts: the bed you last slept in (or bought), else
-  // any you own. It was always the strip, so owning a place changed nothing
-  // about coming back to the game.
+  // Where a new session starts when the last one left nowhere to stand
+  // (player.js GAME.leftOff — at sea, say, or a save from before it kept the
+  // spot): the bed you last slept in (or bought), else any you own. It was
+  // always the strip, so owning a place changed nothing about coming back.
   function startSpawn() {
     var unlocked = !GAME.isla || GAME.isla.isOpen();
     var last = GAME.prefs && GAME.prefs.lastHome, pick = null;
@@ -417,7 +418,8 @@ GAME.shops = (function () {
       // no sleeping on the clock: a fare in the back seat or a race half
       // run does not pause for a nap
       if (GAME.missions && GAME.missions.active) { note('No sleeping on the clock.'); return; }
-      GAME.prefs.lastHome = loc.sh.id;   // and the next load starts here (startSpawn)
+      GAME.prefs.lastHome = loc.sh.id;   // the bed a load falls back on (startSpawn)
+      GAME.save();   // (now: a sleep and then a quit kept the bed before it)
       close();
       GAME.hud.fade(function () {
         if (GAME.drunk) GAME.drunk.sober();     // and you wake up with a clear head
@@ -448,6 +450,7 @@ GAME.shops = (function () {
           : 'Eight hours later. Rested, forgotten by the law, good as new.')
           + (unpinned ? ' The sky is back on the clock.' : ''), 5);
         GAME.track('safehouse-rest');
+        GAME.save();   // and the eight hours with it
       });
       return;
     }

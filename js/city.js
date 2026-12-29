@@ -1220,7 +1220,19 @@ GAME.city = (function () {
       var r = reserved[i];
       if (!r.infill) continue;
       var w = U.randRange(irng, 20, 25), dep = U.randRange(irng, 20, 25), h = U.randRange(irng, 14, 28);
-      var x = r.minX + 2 + w / 2, z = (r.minZ + r.maxZ) / 2;
+      // Inside its plot and off the street. The first plot runs right up to
+      // the middle of the road north of it, and the building put up in it,
+      // centred on the plot, stood two metres out into that lane — a corner
+      // of wall in the road a block from the beach. The plot is cut back to
+      // the kerb wherever a road crosses it, and the building made to fit
+      // (sized after the draws, so the stream is spent as it was).
+      var x0 = r.minX + 2, x1 = r.maxX, z0 = r.minZ, z1 = r.maxZ, m = ROAD_HALF + 1.5;
+      for (var ri = 0; ri < R.length; ri++) {
+        if (R[ri] - m < x1 && R[ri] + m > x0) { if (R[ri] > (x0 + x1) / 2) x1 = R[ri] - m; else x0 = R[ri] + m; }
+        if (R[ri] - m < z1 && R[ri] + m > z0) { if (R[ri] > (z0 + z1) / 2) z1 = R[ri] - m; else z0 = R[ri] + m; }
+      }
+      w = Math.min(w, x1 - x0); dep = Math.min(dep, z1 - z0);
+      var x = x0 + w / 2, z = (z0 + z1) / 2;
       var col = facadeShade('strip', pastel, x, z, irng);
       batches.blkStrip.addBox(x, h / 2, z, w, h, dep, 0, col, 24, true);
       addSolid(x, z, w, dep, h);
@@ -3003,8 +3015,14 @@ GAME.city = (function () {
     if (GAME.isla) {
       var isl = GAME.isla.laneNodes(), spans = GAME.isla.spanNodes();
       nodes = nodes.concat(isl, spans);
-      // stitch each bridge's end nodes into whichever graph is nearest
+      // stitch each bridge's end nodes into whichever graph is nearest — the
+      // ends only. Every node of the deck used to be stitched to whatever
+      // road lay within 60 m of it, and at the island end of the North Bridge
+      // that was the coast road beside and below it: the route on the map,
+      // and the traffic, cut off the deck in mid-span, through the railing
+      // and down the bank
       spans.forEach(function (s) {
+        if (!s.spanEnd) return;
         var best = null, bd = 60 * 60;
         for (var k = 0; k < nodes.length; k++) {
           var n = nodes[k];
@@ -3013,6 +3031,14 @@ GAME.city = (function () {
           if (d < bd) { bd = d; best = n; }
         }
         if (best) { s.nb.push(best); best.nb.push(s); }
+        // and to whatever else is right there at the mouth of it (the island's
+        // own junction rule, isla.js laneNodes), so a road passing the end
+        // turns onto the bridge where it meets it, not past it and back
+        for (k = 0; k < nodes.length; k++) {
+          var m = nodes[k];
+          if (m.span || m === best || U.dist2(s.x, s.z, m.x, m.z) > 12 * 12) continue;
+          s.nb.push(m); m.nb.push(s);
+        }
       });
     }
     for (i = 0; i < nodes.length; i++) nodes[i].id = i;
