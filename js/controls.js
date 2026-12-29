@@ -128,6 +128,7 @@ GAME.controls = (function () {
   // across a change of screen let go of some other key: A held as the
   // handbrake through a pause came up as Enter, and the handbrake stayed on.
   var held = {}, sent = {}, fireHeld = false, aimHeld = false, toldPad = false;
+  var lastButtonCount = 0;
   // Whether the pad is what you are playing with right now — the last thing
   // touched — which decides what the prompts call things.
   var lastPad = false;
@@ -204,7 +205,10 @@ GAME.controls = (function () {
     if (!fire && fireHeld) inp.lmb = false;
     if (aim !== aimHeld) inp.rmb = aim;
     fireHeld = fire; aimHeld = aim;
-    for (var b = 0; b < bt.length; b++) {
+    // A shorter pad can take over between polls. Let go of the buttons it lacks.
+    var count = Math.max(bt.length, lastButtonCount);
+    lastButtonCount = bt.length;
+    for (var b = 0; b < count; b++) {
       var down = !!(bt[b] && bt[b].pressed), was = !!held[b];
       if (down === was) continue;
       held[b] = down;
@@ -224,7 +228,7 @@ GAME.controls = (function () {
     pad.on = false;
     pad.lx = pad.ly = pad.rx = pad.ry = pad.lt = pad.rt = 0;
     for (var b in sent) if (sent[b]) keyUp(sent[b]);
-    held = {}; sent = {};
+    held = {}; sent = {}; lastButtonCount = 0;
     noteDevice(false);
     if (fireHeld) GAME.input.lmb = false;
     if (aimHeld) GAME.input.rmb = false;
