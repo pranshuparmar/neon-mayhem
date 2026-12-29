@@ -460,6 +460,31 @@ function withTimeout(p, ms) {
     if (!ok) failures.push(name);
   }
 
+  // Back on your feet, the same on every machine. A respawn runs on two
+  // real clocks: the fade back in (550 ms), and the second and a half after
+  // R takes in which R is not heard again. A fast-forward while either was
+  // running moved the world on by however many tries that clock took, which
+  // a slow runner and a fast one count differently, and from there every
+  // group met a different world (CI went red on one run of a commit and
+  // green on the next). So R is pressed only when it can take, both clocks
+  // are waited out in real time with the world held, and the player is
+  // handed back with R free again, so the next death meets the same gate
+  // on every machine.
+  async function upAgain(pg) {
+    for (var w = 0; w < 60; w++) {
+      var st = await pg.evaluate(function () {
+        var P = GAME.player;
+        if (P.respawnQueued) return 'wait';
+        if (P.state === 'alive') return 'up';
+        GAME.test.pressKey('KeyR', true); GAME.test.fastForward(0.7); GAME.test.pressKey('KeyR', false);
+        return 'wait';
+      });
+      if (st === 'up') return true;
+      await pg.waitForTimeout(150);
+    }
+    return false;
+  }
+
   var srv = await serve();
   var origin = 'http://127.0.0.1:' + srv.address().port;
   var browser = await chromium.launch({
@@ -728,15 +753,7 @@ function withTimeout(p, ms) {
   // sim clock arms the R-to-continue gate (stateT > 0.6) and calls
   // respawnAfterScreen(); its fade callback is a 550 ms setTimeout, so only
   // wall time gets us the other side of it — fastForward never would.
-  await page.evaluate(function () {
-    GAME.input.keys['KeyR'] = true;
-    GAME.test.fastForward(1.2);
-    GAME.input.keys['KeyR'] = false;
-  });
-  var revived = true;
-  try {
-    await page.waitForFunction(function () { return GAME.player.state === 'alive'; }, null, { timeout: 10000 });
-  } catch (e) { revived = false; }
+  var revived = await upAgain(page);
   var respawn = await page.evaluate(function () {
     // give a stuck glide step every chance to run and announce itself, so
     // this catches the bug instead of racing the toast off the screen
@@ -1655,21 +1672,9 @@ function withTimeout(p, ms) {
   // a slow machine (two ticks a frame at most) used to run out of tries with
   // the player still in the cells — and every group after it ran busted.
   // So the time on the screen is fast-forwarded, R is down for it, and only
-  // the fade back in (a real-clock timer) is waited for.
+  // the real clocks are waited for (upAgain).
   var comeBack = async function () {
-    for (var w = 0; w < 25; w++) {
-      var up = await page.evaluate(function () {
-        if (GAME.player.state === 'alive') return true;
-        // once R has taken, only the fade is left: another fast-forward
-        // here moved the world on by however many tries the fade's real
-        // clock took, which a slow runner and a fast one count differently
-        if (GAME.player.respawnQueued) return false;
-        GAME.test.pressKey('KeyR', true); GAME.test.fastForward(0.7); GAME.test.pressKey('KeyR', false);
-        return GAME.player.state === 'alive';
-      });
-      if (up) break;
-      await page.waitForTimeout(400);
-    }
+    await upAgain(page);
     return page.evaluate(function () {
       GAME.police.clearWanted();
       GAME.player.health = 100;
@@ -2103,14 +2108,7 @@ function withTimeout(p, ms) {
     r.carType = car.type;
     return r;
   });
-  await page.evaluate(function () {
-    GAME.input.keys['KeyR'] = true;
-    GAME.test.fastForward(1.2);
-    GAME.input.keys['KeyR'] = false;
-  });
-  try {
-    await page.waitForFunction(function () { return GAME.player.state === 'alive'; }, null, { timeout: 10000 });
-  } catch (e) { /* reported below */ }
+  await upAgain(page);   // (reported below)
   var rt2 = await page.evaluate(function () {
     var P = GAME.player, M = GAME.missions, r = {};
     var def = M.DEFS.filter(function (d) { return d.id === 'race0'; })[0];
@@ -3264,8 +3262,7 @@ function withTimeout(p, ms) {
     boat.cops && boat.cops.wet === 0 && boat.cops.launch && !boat.cops.heli && (boat.cops.aboard || boat.cops.state === 'busted'), JSON.stringify(boat.cops));
   if (boat.cops && boat.cops.state !== 'alive') {
     try {
-      await page.evaluate(function () { GAME.input.keys['KeyR'] = true; GAME.test.fastForward(1.2); GAME.input.keys['KeyR'] = false; });
-      await page.waitForFunction(function () { return GAME.player.state === 'alive'; }, null, { timeout: 10000 });
+      await upAgain(page);
       await page.evaluate(function () { GAME.police.clearWanted(); GAME.test.teleport(400, 0); GAME.test.fastForward(0.5); });
     } catch (e) { }
   }
@@ -3893,11 +3890,7 @@ function withTimeout(p, ms) {
     GAME.test.fastForward(0.5);
     return r;
   }, homeCam.toString());
-  var homeUp = true;
-  try {
-    await page.evaluate(function () { GAME.input.keys['KeyR'] = true; GAME.test.fastForward(1.2); GAME.input.keys['KeyR'] = false; });
-    await page.waitForFunction(function () { return GAME.player.state === 'alive'; }, null, { timeout: 10000 });
-  } catch (e) { homeUp = false; }
+  var homeUp = await upAgain(page);
   var woke = await page.evaluate(function (homeCamSrc) {
     var homeCam = new Function('return ' + homeCamSrc)();
     var P = GAME.player, d = GAME.shops.startSpawn();
@@ -5045,21 +5038,8 @@ function withTimeout(p, ms) {
     r.fell = { state: P.state, y: +P.pos.y.toFixed(1) };
     return r;
   });
-  // Back on your feet: R, again, until it takes. A respawn ignores R for a
-  // second and a half of real time after the last one, and the fade back in
-  // runs on a real clock too, so this waits in real time between presses.
-  async function comeRound() {
-    for (var i = 0; i < 25; i++) {
-      var up = await page.evaluate(function () {
-        if (GAME.player.state === 'alive') return true;
-        GAME.input.keys['KeyR'] = true; GAME.test.fastForward(0.7); GAME.input.keys['KeyR'] = false;
-        return GAME.player.state === 'alive';
-      });
-      if (up) return true;
-      await page.waitForTimeout(400);
-    }
-    return false;
-  }
+  // Back on your feet: R, once it can take (upAgain).
+  async function comeRound() { return upAgain(page); }
   var towerUp = await comeRound();
   var smallFall = await page.evaluate(function () {
     var P = GAME.player;
@@ -8262,9 +8242,11 @@ function withTimeout(p, ms) {
       // and a hospital bed (no home here) leaves them with you
       P.health = 100; P.armor = 0;
       GAME.playerDamage(500, 'test');
-      for (var i = 0; i < 25 && P.state !== 'alive'; i++) {
-        GAME.input.keys['KeyR'] = true; ff(0.7); GAME.input.keys['KeyR'] = false;
-        if (P.state !== 'alive') await wait(400);
+      // (R only when it can take, and the real clocks waited out with the
+      // world held: upAgain, from in here)
+      for (var i = 0; i < 60 && (P.state !== 'alive' || P.respawnQueued); i++) {
+        if (P.state !== 'alive' && !P.respawnQueued) { GAME.input.keys['KeyR'] = true; ff(0.7); GAME.input.keys['KeyR'] = false; }
+        else await wait(150);
       }
       r.alive = P.state === 'alive';
       r.keptThroughHospital = !!(P.weapons.rifle && P.weapons.rifle.have && P.weapons.smg && P.weapons.smg.have);
@@ -8360,9 +8342,18 @@ function withTimeout(p, ms) {
 
       // --- a gull, some time in a day by the sea ---
       GAME.test.teleport(sand, 60); ff(0.5);
-      var g0 = AM.levels.gull;
-      for (var t = 0; t < 45 && AM.levels.gull === g0; t += 1) ff(1);
-      r.gull = AM.levels.gull !== g0 && AM.levels.gull !== undefined;
+      // (a fixed spell, not "until one calls": the gull's wait is rolled on
+      // the sound's dice, which the music draws from on the wall clock
+      // between calls from here, so stopping at the first call moved the
+      // world on by more seconds on one runner than on another — and every
+      // group after this one met a different world. A gull is never more
+      // than 34 s off, so 45 s by the sea in the day always hears one.)
+      var g0 = AM.levels.gull, heard = false;
+      for (var t = 0; t < 45; t += 1) {
+        ff(1);
+        if (AM.levels.gull !== g0 && AM.levels.gull !== undefined) heard = true;
+      }
+      r.gull = heard;
 
       // --- a car going by on your right is heard on your right ---
       var rp2 = C.nearestRoadPoint(-150, 60);
@@ -11792,15 +11783,7 @@ function withTimeout(p, ms) {
     r.dead = { state: P.state, flag: !!T.run, lit: run.style.background !== '' };
     return r;
   });
-  var revivedRun = true;
-  try {
-    await tpage.evaluate(function () {
-      GAME.input.keys['KeyR'] = true;
-      GAME.test.fastForward(1.2);
-      GAME.input.keys['KeyR'] = false;
-    });
-    await tpage.waitForFunction(function () { return GAME.player.state === 'alive'; }, null, { timeout: 10000 });
-  } catch (e) { revivedRun = false; }
+  var revivedRun = await upAgain(tpage);
   await tpage.evaluate(function () { GAME.player.health = 100; GAME.test.fastForward(0.5); });
   check('touch: RUN latches when you press it, and stays a toggle (anchor sanity)',
     latch.found !== false && latch.held.flag === true && latch.held.lit === true && latch.reheld === true,
@@ -14102,10 +14085,7 @@ function withTimeout(p, ms) {
     GAME.test.fastForward(0.5);
     return r;
   });
-  try {
-    await page.evaluate(function () { GAME.input.keys['KeyR'] = true; GAME.test.fastForward(1.2); GAME.input.keys['KeyR'] = false; });
-    await page.waitForFunction(function () { return GAME.player.state === 'alive'; }, null, { timeout: 10000 });
-  } catch (e) { }
+  await upAgain(page);
   fw.afterDeath = await page.evaluate(function (homes0) {
     var P = GAME.player;
     GAME.test.fastForward(0.5);
