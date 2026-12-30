@@ -15,7 +15,9 @@
 // { shots: [{ set, cast: [left, right], lines: [[who, line], ...] }] }, where
 // each shot is a cut to somewhere else. A set nobody can stand on (the island
 // still shut, a lot not built) plays its lines over the frozen game instead,
-// and so does a shot with no set at all: somebody on the phone.
+// and so does a shot with no set at all: somebody on the phone. So does a
+// shot with you in it at a named place you are not at (more than AWAY off):
+// a call, not a cut that stands you somewhere you are not.
 //
 // A line can say how it is said, and how the others take it — [who, line,
 // mood, { id: mood }] — and a shot how they stand when it opens (`moods`);
@@ -48,6 +50,7 @@ GAME.scenes = (function () {
   var figs = {};            // the people who stand in them, built once each
   var played = 0;           // (headless) how many have started
   var OPEN = 0.45;          // the bars coming in before the cut
+  var AWAY = 60;            // further than this from a place, you are not at it
 
   function $(id) { return document.getElementById(id); }
   function P() { return GAME.player; }
@@ -319,6 +322,21 @@ GAME.scenes = (function () {
     clearStage();
     c.shot = n; c.line = -1; c.shotT0 = c.t;
     c.at = sh.set ? stage(sh.set) : null;
+    // You are where you are. A shot with you in it at a place of its own —
+    // Lola's lock-up, the Neon Tide — when you are nowhere near it is a
+    // call: the lines over the street where you stand, the way a shot with
+    // no set plays. It cut you to her door from the far side of the island
+    // (a job starting on Isla Verde), stood you there for the talk, and put
+    // you back. Somebody else's place with you not in it (Rico on his quay)
+    // is still a cut away, and so is a shot made for where it is: a camera
+    // of its own, something happening in it, a set that is a spot of its own.
+    var mine = (sh.cast || []).indexOf('you') >= 0;
+    if (c.at && mine && typeof sh.set === 'string' && sh.set !== 'here' && !sh.view && !sh.act && !sh.side && !c.s.cold) {
+      var f = GAME.focus();
+      if (U.dist2(f.x, f.z, c.at.x, c.at.z) > AWAY * AWAY) c.at = null;
+    }
+    // (on the phone: no set, or you in it and not there — 📞 by the name)
+    c.call = !c.at && !sh.view && (!sh.set || mine);
     if (c.at) {
       var at = c.at, rx = at.nz, rz = -at.nx;      // the camera's right, along the ground
       // Two face to face; three in a row, the one in the middle to the
@@ -414,7 +432,7 @@ GAME.scenes = (function () {
       if (!c.faces[fk]) c.faces[fk] = GAME.cast.portrait(c.who, moodOf(c.who));
       face.innerHTML = c.faces[fk];
     }
-    if (name) { name.textContent = GAME.cast.name(c.who) || String(c.who).toUpperCase(); name.style.color = GAME.cast.color(c.who); }
+    if (name) { name.textContent = (c.call ? '📞 ' : '') + (GAME.cast.name(c.who) || String(c.who).toUpperCase()); name.style.color = GAME.cast.color(c.who); }
     if (sub) { sub.classList.add('on'); sub.style.borderColor = GAME.cast.color(c.who); }
     showText();
   }
@@ -602,6 +620,9 @@ GAME.scenes = (function () {
     // headless: what is being said, how far it has typed, where it is
     get line() { return cur && cur.shot >= 0 ? { who: cur.who, text: cur.text, shown: cur.text.slice(0, Math.floor(cur.typed)), shot: cur.shot, cam: cur.cam, mood: cur.who ? moodOf(cur.who) : null } : null; },
     get on() { return cur ? cur.on.map(function (o) { return o.id; }) : []; },
+    // (headless) whether this shot is on a set, or on the phone
+    get call() { return !!(cur && cur.shot >= 0 && cur.call); },
+    get staged() { return !!(cur && cur.at); },
     // (headless) how each of them is, and the figure standing in for one
     get moods() { var r = {}; if (cur) cur.on.forEach(function (o) { r[o.id] = moodOf(o.id); }); if (cur && cur.who) r[cur.who] = moodOf(cur.who); return r; },
     mood: function (id) { return moodOf(id); },

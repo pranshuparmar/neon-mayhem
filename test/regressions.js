@@ -387,6 +387,15 @@
 //  54. A GETAWAY DRIVER STAYS PUT — banging on the getaway car does not
 //      get its driver out, so the chase is not over a junction short; and
 //      the getaway does not pull over for the cruiser chasing it.
+//  66. A CREW FIGHTS BACK — a mission crew wakes, comes at you round the
+//      buildings and shoots, is not despawned behind you, and goes back to
+//      the street when the job is given up.
+//  67. THE VAN, NOW AND THEN — one van in twenty minutes of play, and
+//      Lola's paragraph about it once; after that a line on the screen.
+//  68. OFF THE ROAD AHEAD — the front page and the radio's station and DJ
+//      lines clear the road ahead, on a desktop and on a phone.
+//  69. WHERE YOU ARE — a talk with you in it, at a place you are nowhere
+//      near, is a call over the street you are on, not a cut to her door.
 //  14. BROADPHASE     — a non-finite lookup has to return, not spin. This
 //      group runs LAST and under a timeout of its own: without the guard the
 //      page does not fail, it stops answering.
@@ -12522,6 +12531,8 @@ function withTimeout(p, ms) {
     r.playing = S.active && !M.active && S.played === played0 + 1;
     GAME.test.fastForward(0.6);   // (the bars come in, then the cut)
     r.cast = S.on.slice();
+    // (the ring is across town from her lock-up: she rings, group 69)
+    r.call = S.call;
     r.sceneOpen = !!GAME.sceneOpen;
     r.cine = document.body.classList.contains('cine');
     // the world holds still
@@ -12590,7 +12601,7 @@ function withTimeout(p, ms) {
   });
   check('scenes: switched off, the job starts as it always did', sc.offStarts, JSON.stringify(sc));
   check('scenes: a job not done yet opens on a scene, not the job', sc.playing, JSON.stringify(sc));
-  check('scenes: Lola and you in it, letterboxed', sc.cast.join() === 'lola,you' && sc.cine && sc.sceneOpen, JSON.stringify(sc));
+  check('scenes: Lola on the phone from across town, letterboxed', sc.call && sc.cast.length === 0 && sc.cine && sc.sceneOpen, JSON.stringify(sc));
   check('scenes: the world holds still while it plays', sc.frozen, JSON.stringify(sc));
   check('scenes: the line types out under her face', sc.line0 === 'lola' && sc.typing && sc.subOn, JSON.stringify(sc));
   check('scenes: a key finishes a line, and the next moves it on', sc.finished && sc.line1 === 'you', JSON.stringify(sc));
@@ -12605,6 +12616,9 @@ function withTimeout(p, ms) {
     var S = GAME.scenes, r = {}, wasOpen = GAME.isla.isOpen();
     GAME.isla.setOpen(true);
     S.enabled = true;
+    // (round the corner from her lock-up: away from it, her shot is a call)
+    var door = GAME.heist.shed().door, was = { x: GAME.player.pos.x, z: GAME.player.pos.z };
+    GAME.test.teleport(door.x + 6, door.z + 6); GAME.test.fastForward(0.3);
     var kids = GAME.scene.children.length;
     r.played = S.play({ id: 'test', shots: [
       { set: 'marina', cast: ['rico', 'manny'], lines: [['rico', 'Tell the boys.']] },
@@ -12618,6 +12632,16 @@ function withTimeout(p, ms) {
     GAME.onKeyDown('Escape');
     r.tidy = GAME.scene.children.length === kids && GAME.player.mesh.visible;
     r.fov = GAME.cameraObj.fov;
+    // across town, the same two shots: the cut to the marina, then her call
+    // back over the street you are on — you are not stood in at her door
+    GAME.test.teleport(was.x, was.z); GAME.test.fastForward(0.3);
+    S.play({ id: 'test2', shots: [
+      { set: 'marina', cast: ['rico', 'manny'], lines: [['rico', 'Tell the boys.']] },
+      { set: 'lockup', cast: ['lola', 'you'], lines: [['lola', 'This ends today.']] }] });
+    GAME.test.fastForward(0.8);
+    for (var j = 0; j < 400 && S.line && S.line.shot === 0; j++) GAME.test.fastForward(0.05);
+    r.farCall = S.call && S.on.length === 0 && GAME.player.mesh.visible;
+    GAME.onKeyDown('Escape');
     S.enabled = false;
     GAME.isla.setOpen(wasOpen);
     GAME.test.fastForward(0.3);
@@ -12625,6 +12649,7 @@ function withTimeout(p, ms) {
   });
   check('scenes: Rico is on the marina with his man', rico.played && rico.first === 'rico,manny' && rico.staged, JSON.stringify(rico));
   check('scenes: a cut takes it back to Lola\'s, with you standing in', rico.second === 'lola,you' && rico.playerHidden, JSON.stringify(rico));
+  check('scenes: from across town, it comes back to her on the phone', rico.farCall, JSON.stringify(rico));
   check('scenes: and over, nobody is left standing and you are back', rico.tidy && rico.fov > 40, JSON.stringify(rico));
 
   // ---------- 16: story jobs in acts ----------
@@ -15324,7 +15349,7 @@ function withTimeout(p, ms) {
   // two minutes and gone, driving wherever the junctions took it.
   var vn = await page.evaluate(function () {
     var P = GAME.player, S = GAME.streetlife, r = {}, paged = [], pg0 = GAME.hud.pager;
-    var keep = { t: GAME.settings.maxTraffic };
+    var keep = { t: GAME.settings.maxTraffic, told: GAME.prefs.vanTold };
     GAME.settings.maxTraffic = 0;
     GAME.hud.pager = function (who, text) { paged.push(String(text)); return pg0.apply(GAME.hud, arguments); };
     try {
@@ -15333,6 +15358,7 @@ function withTimeout(p, ms) {
       S.reset();
       var node = GAME.city.nearestNode(60, 40);
       GAME.test.teleport(node.x, node.z); GAME.test.fastForward(0.5);
+      delete GAME.prefs.vanTold;   // (the first van you hear of: her page)
       r.on = S.start('van');
       var ev = S.event, van = ev && ev.van;
       if (!van) return r;
@@ -15362,6 +15388,7 @@ function withTimeout(p, ms) {
       GAME.hud.pager = pg0;
       S.reset();
       GAME.settings.maxTraffic = keep.t;
+      if (keep.told === undefined) delete GAME.prefs.vanTold; else GAME.prefs.vanTold = keep.told;
       GAME.test.teleport(-60, 40); GAME.test.fastForward(0.5);
     }
     return r;
@@ -15534,7 +15561,7 @@ function withTimeout(p, ms) {
   // van taken to Lola's lock-up is opened there for $1,500.
   var sv = await page.evaluate(function () {
     var P = GAME.player, S = GAME.streetlife, ff = GAME.test.fastForward, r = {}, said = [], m0 = GAME.hud.message, pg0 = GAME.hud.pager, paged = [];
-    var keep = { t: GAME.settings.maxTraffic };
+    var keep = { t: GAME.settings.maxTraffic, told: GAME.prefs.vanTold };
     var obj = function () { return document.getElementById('mission-hud').style.display !== 'none' ? document.getElementById('mission-obj').textContent : ''; };
     GAME.settings.maxTraffic = 0;
     GAME.hud.message = function (t) { said.push(String(t)); return m0.apply(GAME.hud, arguments); };
@@ -15545,6 +15572,7 @@ function withTimeout(p, ms) {
       S.reset();
       var node = GAME.city.nearestNode(60, 40);
       GAME.test.teleport(node.x, node.z); ff(0.5);
+      delete GAME.prefs.vanTold;   // (the first van you hear of: her page)
       if (!S.start('van')) return r;
       var ev = S.event, van = ev.van;
       r.looks = { beacon: !!(van.mesh.userData.beacon && van.mesh.userData.beacon.length === 2), label: van.label };
@@ -15589,6 +15617,7 @@ function withTimeout(p, ms) {
       S.reset();
       GAME.police.clearWanted();
       GAME.settings.maxTraffic = keep.t;
+      if (keep.told === undefined) delete GAME.prefs.vanTold; else GAME.prefs.vanTold = keep.told;
       GAME.test.teleport(-60, 40); ff(0.5);
     }
     return r;
@@ -16653,8 +16682,9 @@ function withTimeout(p, ms) {
       r.shot = { lola: look('lola'), teo: look('teo'), shot: SC.line && SC.line.shot };
       SC.skip();
       r.after = SC.active;
-      // a blink: the eyes shut for a moment now and then
-      SC.play({ id: 'blink', shots: [{ set: 'tide', cast: ['celeste', 'you'], minT: 9, lines: [['celeste', 'Hm.']] }] });
+      // a blink: the eyes shut for a moment now and then (her alone at the
+      // club: with you in it, from across town, it would be a call — no face)
+      SC.play({ id: 'blink', shots: [{ set: 'tide', cast: ['celeste'], minT: 9, lines: [['celeste', 'Hm.']] }] });
       ff(1);
       var lo = 9;
       for (var b = 0; b < 480; b++) { ff(1 / 60); var cl = look('celeste'); if (cl) lo = Math.min(lo, cl.eye); }
@@ -17449,6 +17479,356 @@ function withTimeout(p, ms) {
     hl.beach && hl.beach.sand && hl.beach.camber > 0.02 && hl.beach.grade === 0, JSON.stringify(hl.beach));
   check('hills: a stunt ramp\'s deck pulls on nobody — the jumps are as they were tuned',
     hl.ramp && hl.ramp.onRamp && hl.ramp.grade === 0, JSON.stringify(hl.ramp));
+
+  // ---------- 66: a crew fights back ----------
+  // The finale of a story job is a crew: a boss and his men at a place of
+  // their own, armed and waiting (missions.js, the crew act). Waiting is all
+  // they ever did. They were the job's to steer until they woke, and woken
+  // they were armed — but still the job's, and the street's fight will not
+  // take a ped the job is steering (peds.startFight). So the foreman's crew,
+  // the villa's guards, the lieutenant's men and Rico on the marina stood
+  // where they were put, and you walked up and punched them down one by one.
+  // Woken now, they come at you — round the buildings in the way, which a
+  // man in a fight never could: he ran straight at you, into the wall — and
+  // shoot from where a shot lands; and they are not tidied away with the
+  // passers-by when you are a block off, which would count as down.
+  var crewFight = await page.evaluate(function () {
+    var M = GAME.missions, P = GAME.player, r = {};
+    var bests = GAME.bests || (GAME.bests = {});
+    var ids = ['rampage1', 'rampage3'], keep = {};
+    ids.forEach(function (id) { keep[id] = bests[id]; });
+    var open0 = GAME.isla.isOpen(), dmg0 = GAME.playerDamage;
+    function def(id) { return M.DEFS.filter(function (d) { return d.id === id; })[0]; }
+    // the job, up to its crew
+    function toCrew(id) {
+      var d = def(id);
+      if (M.active) M.failActive('test');
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.test.teleport(d.start.x + 25, d.start.z); GAME.test.fastForward(0.5);
+      GAME.test.teleport(d.start.x, d.start.z);
+      for (var i = 0; i < 600 && !(M.active && M.active.state === 'run'); i++) GAME.test.fastForward(1 / 30);
+      M.notifyChaos(99999); GAME.test.fastForward(0.3);
+      return M.act && M.act.kind === 'crew' ? M.active.stage : null;
+    }
+    function nearest(men) {
+      var ds = men.filter(function (m) { return !m.dead && !m.gone; }).map(function (m) { return Math.hypot(m.pos.x - P.pos.x, m.pos.z - P.pos.z); });
+      return ds.length ? Math.min.apply(null, ds) : -1;
+    }
+    try {
+      M.acts = true;
+      GAME.isla.setOpen(true);
+      // (a round that lands is a call to playerDamage; godMode only stops
+      // it doing harm)
+      GAME.godMode = true;
+      var hits = 0;
+      GAME.playerDamage = function () { hits++; return dmg0.apply(null, arguments); };
+      var s = toCrew('rampage1');
+      r.crew = !!s;
+      if (s) {
+        var at = M.getObjectivePoint();
+        var spread = function (from) { return Math.round(Math.max.apply(null, s.men.map(function (m, i) { return Math.hypot(m.pos.x - from[i][0], m.pos.z - from[i][1]); }))); };
+        var where = function () { return s.men.map(function (m) { return [m.pos.x, m.pos.z]; }); };
+        // woken from a block off, as a hot crew is the moment it is put
+        // down: armed, and stood their ground — not handed a fight at a
+        // hundred and twenty metres that they gave up on the spot, to run
+        // and then stroll off into the town
+        GAME.test.teleport(at[0] + 120, at[1]); GAME.test.fastForward(0.5);
+        if (s.spawned) {
+          s.woke = true;
+          GAME.test.fastForward(0.2);
+          var w0 = where();
+          GAME.test.fastForward(8);
+          r.hot = { armed: s.men.every(function (m) { return m.missionArmed; }), moved: spread(w0), states: s.men.map(function (m) { return m.state; }) };
+        }
+        // in on foot, to forty-five metres: close enough to wake them
+        GAME.test.teleport(at[0] + 45, at[1]); GAME.test.fastForward(0.2);
+        var d0 = nearest(s.men);
+        GAME.test.fastForward(3);
+        r.woke = { woke: !!s.woke, from: Math.round(d0), to: Math.round(nearest(s.men)), states: s.men.map(function (m) { return m.state; }) };
+        // and they shoot: rounds fired by the
+        // crew (a wild shot at twenty metres mostly misses, as anybody's in
+        // the street does — peds.js)
+        hits = 0;
+        var fired = 0, ns0 = GAME.combat.npcShoot;
+        GAME.combat.npcShoot = function (x, y, z, acc, dmg, who) { if (s.men.indexOf(who) >= 0) fired++; return ns0.apply(GAME.combat, arguments); };
+        // (stood where you are: they come in to where they draw, short of
+        // fists — up close a man with a pistol still swings)
+        try { GAME.test.fastForward(8); } finally { GAME.combat.npcShoot = ns0; }
+        r.shot = { fired: fired, landed: hits };
+        // woken, and off two hundred and fifty metres in a car: still there,
+        // and the job still on
+        var car = GAME.test.spawnCar('sports', 3, 0); GAME.test.fastForward(0.2); GAME.test.enterNearestCar(car); GAME.test.fastForward(0.5);
+        GAME.test.teleport(at[0] + 250, at[1]); GAME.test.fastForward(1);
+        var a0 = where();
+        GAME.test.fastForward(10);
+        r.away = { gone: s.men.filter(function (m) { return m.gone; }).length, act: M.act && M.act.kind, moved: spread(a0) };
+        if (P.inCar) GAME.exitCar();
+        // put down, it is passed
+        s.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m); });
+        GAME.test.fastForward(0.5);
+        r.passed = !M.active && bests.rampage1 !== undefined;
+        if (GAME.share && GAME.share.hide) GAME.share.hide();
+      }
+      // and a job given up with them still up hands them back to the street
+      var s3 = toCrew('rampage3');
+      if (s3) {
+        var at3 = M.getObjectivePoint();
+        GAME.test.teleport(at3[0] + 30, at3[1]); GAME.test.fastForward(1);
+        var up3 = s3.men.filter(function (m) { return !m.dead && !m.gone; });
+        M.failActive('test'); GAME.test.fastForward(0.3);
+        r.released = up3.length > 0 && up3.every(function (m) { return m.gone || (!m.missionKeep && !m.jobPed && !m.missionFoe); });
+        r.releasedN = up3.length;
+      }
+      // and a building between you is a building to go round: a man after
+      // you on the far side of a block, every block of the first few
+      // downtown that has open ground off both ends
+      var C = GAME.city, seen = [], walls = [];
+      for (var gx = -240; gx <= 40 && walls.length < 6; gx += 40) for (var gz = -240; gz <= 40 && walls.length < 6; gz += 40) {
+        C.hash.queryInto(gx, gz, 12, []).forEach(function (b) {
+          if (b.tag !== 'building' || seen.indexOf(b) >= 0 || walls.length >= 6) return; seen.push(b);
+          var w = b.maxX - b.minX, dd = b.maxZ - b.minZ;
+          if (w < 10 || w > 30 || dd < 10 || dd > 30) return;
+          var cz = (b.minZ + b.maxZ) / 2, a = [b.minX - 4, cz], c = [b.maxX + 4, cz];
+          function open(p) { var q = GAME.resolveCircle(p[0], p[1], 0.6); return Math.hypot(q.x - p[0], q.z - p[1]) < 0.01 && !C.isInWater(p[0], p[1]); }
+          if (open(a) && open(c) && !C.hash.segmentClear(a[0], a[1], c[0], c[1])) walls.push({ a: a, c: c });
+        });
+      }
+      r.walls = walls.map(function (k) {
+        GAME.test.teleport(k.c[0], k.c[1]); GAME.test.fastForward(0.2);
+        var m = GAME.peds.spawnPed(k.a[0], k.a[1], {});
+        if (!m) return 'no ped';
+        m.carrying = true; m.missionArmed = true; m.missionFoe = true; m.temper = 1; m.shootR = 16; m.hp = 500;
+        GAME.peds.startFight(m, { kind: 'player' }, 30);
+        var t = 0;
+        for (; t < 15; t += 0.25) {
+          GAME.test.fastForward(0.25);
+          if (m.state === 'attack') m.attackT = Math.max(m.attackT, 6);
+          if (C.hash.segmentClear(m.pos.x, m.pos.z, P.pos.x, P.pos.z) && Math.hypot(m.pos.x - P.pos.x, m.pos.z - P.pos.z) < 20) break;
+        }
+        m.missionFoe = m.missionArmed = false;
+        GAME.peds.removePed(m);
+        return t < 15 ? +t.toFixed(2) : 'never';
+      });
+    } finally {
+      GAME.playerDamage = dmg0;
+      if (M.active) M.failActive('test cleanup');
+      GAME.test.fastForward(0.3);
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      M.acts = false;
+      GAME.godMode = false;
+      ids.forEach(function (id) { if (keep[id] === undefined) delete bests[id]; else bests[id] = keep[id]; });
+      if (GAME.isla.isOpen() !== open0) GAME.isla.setOpen(open0);
+      GAME.world.peds.slice().forEach(function (p) { if (p.missionFoe || p.missionKeep) { p.missionFoe = p.missionArmed = p.missionKeep = false; if (!p.dead) GAME.peds.removePed(p); } });
+      GAME.police.clearWanted();
+      if (P.inCar) GAME.exitCar();
+      P.health = 100;
+      GAME.test.teleport(-60, 40); GAME.test.fastForward(0.5);
+    }
+    return r;
+  });
+  check('crew: the foreman\'s crew is down the street (anchor sanity)', crewFight.crew, JSON.stringify(crewFight));
+  check('crew: woken from a block off, they are armed and stand their ground — nobody wanders off',
+    crewFight.hot && crewFight.hot.armed && crewFight.hot.moved < 3, JSON.stringify(crewFight.hot));
+  check('crew: walk up and they wake, every one of them after you, and coming',
+    crewFight.woke && crewFight.woke.woke && crewFight.woke.states.every(function (st) { return st === 'attack'; }) && crewFight.woke.to < crewFight.woke.from - 8,
+    JSON.stringify(crewFight.woke));
+  check('crew: stood where they can see you, they shoot — and from close enough to land some',
+    crewFight.shot && crewFight.shot.fired >= 6 && crewFight.shot.landed >= 1, JSON.stringify(crewFight.shot));
+  check('crew: woken and left behind, they are still there and so is the job — gone is not down — and they stay put',
+    crewFight.away && crewFight.away.gone === 0 && crewFight.away.act === 'crew' && crewFight.away.moved < 8, JSON.stringify(crewFight.away));
+  check('crew: put down, the job is passed', crewFight.passed, JSON.stringify(crewFight));
+  check('crew: a job given up hands the ones still standing back to the street',
+    crewFight.released, 'standing ' + crewFight.releasedN);
+  check('crew: a man after you with a building between gets round it, every time, and inside 12 s',
+    crewFight.walls && crewFight.walls.length >= 4 && crewFight.walls.every(function (t) { return typeof t === 'number' && t < 12; }),
+    JSON.stringify(crewFight.walls));
+
+  // ---------- 67: the van is not every other thing that happens ----------
+  // A quarter of the street's rolls, and what came instead whenever a chase
+  // or a thief found nowhere to start: at every CITY level Lola paged the
+  // same paragraph about the security van every eight minutes or so, and at
+  // LIVELY it was the only thing she paged at all. One van in twenty minutes
+  // of play now, and the paragraph once: after that, a line on the screen.
+  var vq = await page.evaluate(function () {
+    var S = GAME.streetlife, P = GAME.player, r = {}, paged = [], said = [], pg0 = GAME.hud.pager, m0 = GAME.hud.message;
+    var keep = { told: GAME.prefs.vanTold, wait: S.vanWait, t: GAME.settings.maxTraffic };
+    GAME.hud.pager = function (w, t) { paged.push(String(t)); return pg0.apply(GAME.hud, arguments); };
+    GAME.hud.message = function (t) { said.push(String(t)); return m0.apply(GAME.hud, arguments); };
+    try {
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      S.reset();
+      var node = GAME.city.nearestNode(60, 40);
+      GAME.test.teleport(node.x, node.z); GAME.test.fastForward(0.5);
+      delete GAME.prefs.vanTold;
+      // the first you hear of: her page, and twenty minutes before the next
+      r.first = { on: S.start('van'), pages: paged.filter(function (t) { return /security van/i.test(t); }).length, wait: Math.round(S.vanWait) };
+      S.reset(); paged.length = 0; said.length = 0;
+      // the next: a line on the screen, no page
+      r.next = { on: S.start('van'), pages: paged.length, line: said.some(function (t) { return /security van/i.test(t) && /radar/.test(t); }) };
+      S.reset();
+      // and inside its twenty minutes no roll makes one — not as the pick,
+      // and not as what comes instead (no traffic: no chase to start)
+      GAME.settings.maxTraffic = 0;
+      var kinds = function (n) { var o = {}; for (var i = 0; i < n; i++) { var k = S.roll(); o[k] = (o[k] || 0) + 1; S.reset(); GAME.police.clearWanted(); } return o; };
+      S.vanWait = 900;
+      r.held = kinds(30);
+      // its time up, it is back in the running
+      S.vanWait = 0;
+      r.due = kinds(30);
+    } finally {
+      GAME.hud.pager = pg0; GAME.hud.message = m0;
+      S.reset();
+      GAME.settings.maxTraffic = keep.t;
+      S.vanWait = keep.wait;
+      if (keep.told === undefined) delete GAME.prefs.vanTold; else GAME.prefs.vanTold = keep.told;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); GAME.test.fastForward(0.5);
+    }
+    return r;
+  });
+  check('van quiet: the first van you hear of, Lola pages it — and the next can be twenty minutes off',
+    vq.first && vq.first.on && vq.first.pages === 1 && vq.first.wait >= 1190, JSON.stringify(vq.first));
+  check('van quiet: the one after that is a line on the screen, and no page', vq.next && vq.next.on && vq.next.pages === 0 && vq.next.line, JSON.stringify(vq.next));
+  check('van quiet: inside its twenty minutes no roll makes one, not even as the fallback', vq.held && !vq.held.van, JSON.stringify(vq.held));
+  check('van quiet: its time up, it is back in the running', vq.due && vq.due.van > 0, JSON.stringify(vq.due));
+
+  // ---------- 68: the papers and the radio keep off the road ahead ----------
+  // The front page hung at the top in the middle, a third of the screen
+  // wide, and the station and the DJ in two bands across the top third: all
+  // of it over the road you were driving into. On a phone the paper took the
+  // whole middle of the screen and the radio the view ahead. The paper is in
+  // the corner now (on a phone, its headline over the rooftops), and the
+  // radio is subtitled under the car, clear of the stick and the pedals.
+  var annAt = async function (vp, touch) {
+    var ctx = await browser.newContext({ hasTouch: !!touch, viewport: vp });
+    var pg = await ctx.newPage();
+    await pg.goto(origin + '/index.html', { timeout: 90000 });
+    await pg.waitForFunction(function () { return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0; }, null, { timeout: 90000 });
+    var r = await pg.evaluate(function () {
+      var ff = GAME.test.fastForward;
+      GAME.test.hold(true); GAME.prefs.guide = 'done'; GAME.story.enabled = false; if (GAME.scenes) GAME.scenes.enabled = false;
+      if (GAME.strangers) GAME.strangers.enabled = false;
+      GAME.test.start(); ff(0.5);
+      var n = GAME.city.nearestNode(-60, 40);
+      GAME.test.teleport(n.x, n.z);
+      var car = GAME.test.spawnCar('sports', 2, 0); ff(0.3); GAME.test.enterNearestCar(car); ff(1.5);
+      var b = function (id) { var e = document.getElementById(id); if (!e) return null; var q = e.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+      var o = { w: innerWidth, h: innerHeight, touch: !!GAME.isTouch };
+      GAME.hud.radioPopup('RIVIERA FM'); ff(0.1);
+      o.popup = b('radio-popup');
+      GAME.dj.enabled = true;
+      o.seg = !!GAME.dj.segment(); ff(0.1);
+      o.talk = b('radio-talk');
+      o.popupGone = document.getElementById('radio-popup').style.opacity === '0';
+      GAME.herald.resetCooldown();
+      o.ran = GAME.herald.front('manhunt', { stars: 3 });
+      for (var i = 0; i < 12; i++) ff(0.1);
+      o.paperOn = document.getElementById('herald').classList.contains('on');
+      o.paper = b('herald');
+      var pedals = Array.prototype.filter.call(document.querySelectorAll('#touch-layer *'), function (e) { return /^(GAS|BRAKE)$/.test(e.textContent.trim()) && e.getBoundingClientRect().width > 0; });
+      o.pedals = pedals.map(function (e) { var q = e.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; });
+      return o;
+    });
+    await ctx.close();
+    return r;
+  };
+  // the road ahead: the middle of the screen, from the far end of the road
+  // (about a fifth of the way down, on either) to the car's roof
+  var ahead = function (o) { return { l: o.w * 0.3, r: o.w * 0.7, t: o.h * 0.2, b: o.h * 0.6 }; };
+  var hits = function (a, q) { return !!a && !!q && a.l < q.r && q.l < a.r && a.t < q.b && q.t < a.b; };
+  var onDesk = await annAt({ width: 1280, height: 720 }, false), onPhone = await annAt({ width: 750, height: 342 }, true);
+  [['desktop', onDesk], ['phone', onPhone]].forEach(function (k) {
+    var o = k[1], A = ahead(o);
+    check('announcements (' + k[0] + '): the front page runs, and it is clear of the road ahead',
+      o.ran && o.paperOn && !hits(o.paper, A) && o.paper.b <= o.h && o.paper.r <= o.w, JSON.stringify({ paper: o.paper, ahead: A }));
+    check('announcements (' + k[0] + '): the station and the DJ are clear of the road ahead, and on the screen',
+      o.seg && !hits(o.popup, A) && !hits(o.talk, A) && o.talk.b <= o.h && o.popup.b <= o.h, JSON.stringify({ popup: o.popup, talk: o.talk, ahead: A }));
+    check('announcements (' + k[0] + '): the DJ coming on puts the station\'s name away (they share the slot)', o.popupGone, JSON.stringify(o));
+  });
+  check('announcements (phone): touch mode, the paper is a strip and not a third of the screen, and the DJ is off the pedals',
+    onPhone.touch && onPhone.paper.b - onPhone.paper.t < 70 && onPhone.pedals.length === 2 && onPhone.pedals.every(function (q) { return !hits(onPhone.talk, q) && !hits(onPhone.popup, q); }),
+    JSON.stringify({ paper: onPhone.paper, talk: onPhone.talk, pedals: onPhone.pedals }));
+
+  // ---------- 69: a talk with you in it happens where you are ----------
+  // Lola's briefings are set at her lock-up, the Señora's at the Neon Tide,
+  // and a job's talk played there whatever the job: walk into one on the
+  // far side of the city (or on Isla Verde) and the camera cut to her door,
+  // stood you in front of it for the talk, then put you back where you
+  // were. With you nowhere near the place it is a call now: the lines over
+  // the street where you stand, 📞 by the name. At the door, it is still
+  // the two of you on her doorstep; and a cut to somebody else's place with
+  // you not in it (Rico on his quay) is still a cut.
+  var call = await page.evaluate(function () {
+    var M = GAME.missions, P = GAME.player, SC = GAME.scenes, ff = GAME.test.fastForward, r = {};
+    var keep = { sc: SC.enabled, acts: M.acts, best: (GAME.bests || {}).rampage1 };
+    var cam = GAME.cameraObj;
+    var at = function () { return { x: cam.position.x, z: cam.position.z }; };
+    var dist = function (a, b) { return Math.round(Math.hypot(a.x - b.x, a.z - b.z)); };
+    var shed = GAME.heist.shed().door;
+    // a talk, through to its end, noting how it was shot
+    var watch = function () {
+      var o = { call: false, staged: false, name: '', camMoved: 0, youShown: true };
+      var c0 = at();
+      for (var g = 0; g < 400 && SC.active; g++) {
+        ff(0.1);
+        if (SC.line) {
+          if (SC.call) o.call = true;
+          if (SC.staged) o.staged = true;
+          var nm = document.getElementById('scene-name').textContent;
+          if (nm && !o.name) o.name = nm;
+          o.camMoved = Math.max(o.camMoved, dist(at(), c0));
+          if (SC.on.indexOf('you') >= 0) o.youShown = false;
+        }
+        SC.advance();
+      }
+      o.over = !SC.active;
+      return o;
+    };
+    try {
+      if (P.inCar) GAME.exitCar();
+      if (M.active) M.failActive('test');
+      GAME.police.clearWanted();
+      SC.enabled = true; M.acts = false;
+      if (GAME.bests) delete GAME.bests.rampage1;
+      // Lola's RAMPAGE briefing, walked into at the job's own start
+      var d = M.DEFS.filter(function (x) { return x.id === 'rampage1'; })[0];
+      r.far = dist(d.start, shed);
+      GAME.test.teleport(d.start.x + 25, d.start.z); ff(0.5);
+      GAME.test.teleport(d.start.x, d.start.z);
+      var p0 = { x: P.pos.x, z: P.pos.z };
+      for (var i = 0; i < 120 && !SC.active; i++) ff(1 / 30);
+      r.played = SC.active;
+      r.job = watch();
+      r.job.youMoved = dist(P.pos, p0);
+      for (var j = 0; j < 300 && !(M.active && M.active.state === 'run'); j++) ff(1 / 30);
+      r.job.started = !!(M.active && M.active.def.id === 'rampage1');
+      if (M.active) M.failActive('test'); ff(0.3);
+      // at her door, she is on her doorstep with you
+      GAME.test.teleport(shed.x + 6, shed.z + 6); ff(0.3);
+      r.door = SC.play({ id: 'door-test', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [['lola', 'You came.'], ['you', 'I did.']] }] }) && watch();
+      // and Rico on his quay is a cut, wherever you are
+      GAME.isla.setOpen(true); ff(0.2);
+      GAME.test.teleport(-60, 40); ff(0.3);
+      r.rico = SC.play({ id: 'quay-test', shots: [{ set: 'marina', cast: ['rico', 'manny'], lines: [['rico', 'Tide turns at six.'], ['manny', 'Yes, boss.']] }] }) && watch();
+    } finally {
+      if (SC.active) SC.skip();
+      if (M.active) M.failActive('test cleanup');
+      ff(0.3);
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      SC.enabled = keep.sc; M.acts = keep.acts;
+      if (keep.best === undefined) { if (GAME.bests) delete GAME.bests.rampage1; } else GAME.bests.rampage1 = keep.best;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  check('talks: Lola\'s briefing, walked into across town from her lock-up, is a call — 📞, the camera stays, you stay, the job goes on',
+    call.played && call.far > 200 && call.job.call && !call.job.staged && /📞/.test(call.job.name) && call.job.camMoved < 15 && call.job.youShown && call.job.youMoved < 3 && call.job.over && call.job.started,
+    JSON.stringify(call));
+  check('talks: at her door it is still the two of you on the doorstep', call.door && call.door.staged && !call.door.call && !/📞/.test(call.door.name), JSON.stringify(call.door));
+  check('talks: a cut to somebody else\'s place, you not in it, is still a cut', call.rico && call.rico.staged && !call.rico.call && call.rico.camMoved > 100, JSON.stringify(call.rico));
 
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the

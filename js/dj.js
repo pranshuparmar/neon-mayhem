@@ -120,6 +120,10 @@ GAME.dj = (function () {
       c.appendChild(w);
       c.appendChild(document.createTextNode(text));
       c.classList.add('on');
+      // (the station's name and the DJ share the slot under the car: the
+      // name, if it is still up from getting in, makes way)
+      var pop = $('radio-popup');
+      if (pop) pop.style.opacity = 0;
     }
     if (GAME.track) GAME.track(ad ? 'radio-ad' : 'radio-dj');
     return seg;
