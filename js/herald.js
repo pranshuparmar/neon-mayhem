@@ -3,7 +3,8 @@
 // next morning's front page slides in for a few seconds: the masthead, the
 // date, the headline, and the scene in newsprint grey (photo.js takes it).
 //
-// It never stops the game: it hangs at the top of the screen, waits out any
+// It never stops the game: it sits in the bottom corner (on a phone, its
+// headline in the top band, index.html), clear of the road ahead, waits out any
 // menu or map, goes when it has been read, and a click sends it away sooner.
 // The same kind of story twice reads differently, and a big one comes once.
 GAME.herald = (function () {

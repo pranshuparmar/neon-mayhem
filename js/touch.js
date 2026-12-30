@@ -102,6 +102,7 @@ GAME.touch = (function () {
     if (touchMode) return;
     touchMode = true;
     GAME.isTouch = true;
+    document.body.classList.add('touch-ui');   // (the phone's layout: index.html)
     GAME.input.touch.active = true;
     var S = GAME.settings;
     if (!saved) {
@@ -141,6 +142,7 @@ GAME.touch = (function () {
     if (!touchMode) return;
     touchMode = false;
     GAME.isTouch = false;
+    document.body.classList.remove('touch-ui');
     var T = GAME.input.touch;
     T.active = false;
     T.stickX = T.stickY = 0;

@@ -17650,6 +17650,63 @@ function withTimeout(p, ms) {
   check('van quiet: inside its twenty minutes no roll makes one, not even as the fallback', vq.held && !vq.held.van, JSON.stringify(vq.held));
   check('van quiet: its time up, it is back in the running', vq.due && vq.due.van > 0, JSON.stringify(vq.due));
 
+  // ---------- 68: the papers and the radio keep off the road ahead ----------
+  // The front page hung at the top in the middle, a third of the screen
+  // wide, and the station and the DJ in two bands across the top third: all
+  // of it over the road you were driving into. On a phone the paper took the
+  // whole middle of the screen and the radio the view ahead. The paper is in
+  // the corner now (on a phone, its headline over the rooftops), and the
+  // radio is subtitled under the car, clear of the stick and the pedals.
+  var annAt = async function (vp, touch) {
+    var ctx = await browser.newContext({ hasTouch: !!touch, viewport: vp });
+    var pg = await ctx.newPage();
+    await pg.goto(origin + '/index.html', { timeout: 90000 });
+    await pg.waitForFunction(function () { return window.GAME && GAME.test && GAME.city && GAME.city.nodes && GAME.city.nodes.length > 0; }, null, { timeout: 90000 });
+    var r = await pg.evaluate(function () {
+      var ff = GAME.test.fastForward;
+      GAME.test.hold(true); GAME.prefs.guide = 'done'; GAME.story.enabled = false; if (GAME.scenes) GAME.scenes.enabled = false;
+      if (GAME.strangers) GAME.strangers.enabled = false;
+      GAME.test.start(); ff(0.5);
+      var n = GAME.city.nearestNode(-60, 40);
+      GAME.test.teleport(n.x, n.z);
+      var car = GAME.test.spawnCar('sports', 2, 0); ff(0.3); GAME.test.enterNearestCar(car); ff(1.5);
+      var b = function (id) { var e = document.getElementById(id); if (!e) return null; var q = e.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; };
+      var o = { w: innerWidth, h: innerHeight, touch: !!GAME.isTouch };
+      GAME.hud.radioPopup('RIVIERA FM'); ff(0.1);
+      o.popup = b('radio-popup');
+      GAME.dj.enabled = true;
+      o.seg = !!GAME.dj.segment(); ff(0.1);
+      o.talk = b('radio-talk');
+      o.popupGone = document.getElementById('radio-popup').style.opacity === '0';
+      GAME.herald.resetCooldown();
+      o.ran = GAME.herald.front('manhunt', { stars: 3 });
+      for (var i = 0; i < 12; i++) ff(0.1);
+      o.paperOn = document.getElementById('herald').classList.contains('on');
+      o.paper = b('herald');
+      var pedals = Array.prototype.filter.call(document.querySelectorAll('#touch-layer *'), function (e) { return /^(GAS|BRAKE)$/.test(e.textContent.trim()) && e.getBoundingClientRect().width > 0; });
+      o.pedals = pedals.map(function (e) { var q = e.getBoundingClientRect(); return { l: q.left, r: q.right, t: q.top, b: q.bottom }; });
+      return o;
+    });
+    await ctx.close();
+    return r;
+  };
+  // the road ahead: the middle of the screen, from the far end of the road
+  // (about a fifth of the way down, on either) to the car's roof
+  var ahead = function (o) { return { l: o.w * 0.3, r: o.w * 0.7, t: o.h * 0.2, b: o.h * 0.6 }; };
+  var hits = function (a, q) { return !!a && !!q && a.l < q.r && q.l < a.r && a.t < q.b && q.t < a.b; };
+  var onDesk = await annAt({ width: 1280, height: 720 }, false), onPhone = await annAt({ width: 750, height: 342 }, true);
+  [['desktop', onDesk], ['phone', onPhone]].forEach(function (k) {
+    var o = k[1], A = ahead(o);
+    check('announcements (' + k[0] + '): the front page runs, and it is clear of the road ahead',
+      o.ran && o.paperOn && !hits(o.paper, A) && o.paper.b <= o.h && o.paper.r <= o.w, JSON.stringify({ paper: o.paper, ahead: A }));
+    check('announcements (' + k[0] + '): the station and the DJ are clear of the road ahead, and on the screen',
+      o.seg && !hits(o.popup, A) && !hits(o.talk, A) && o.talk.b <= o.h && o.popup.b <= o.h, JSON.stringify({ popup: o.popup, talk: o.talk, ahead: A }));
+    check('announcements (' + k[0] + '): the DJ coming on puts the station\'s name away (they share the slot)', o.popupGone, JSON.stringify(o));
+  });
+  check('announcements (phone): touch mode, the paper is a strip and not a third of the screen, and the DJ is off the pedals',
+    onPhone.touch && onPhone.paper.b - onPhone.paper.t < 70 && onPhone.pedals.length === 2 && onPhone.pedals.every(function (q) { return !hits(onPhone.talk, q) && !hits(onPhone.popup, q); }),
+    JSON.stringify({ paper: onPhone.paper, talk: onPhone.talk, pedals: onPhone.pedals }));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands
