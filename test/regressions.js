@@ -12531,6 +12531,8 @@ function withTimeout(p, ms) {
     r.playing = S.active && !M.active && S.played === played0 + 1;
     GAME.test.fastForward(0.6);   // (the bars come in, then the cut)
     r.cast = S.on.slice();
+    // (the ring is across town from her lock-up: she rings, group 69)
+    r.call = S.call;
     r.sceneOpen = !!GAME.sceneOpen;
     r.cine = document.body.classList.contains('cine');
     // the world holds still
@@ -12599,7 +12601,7 @@ function withTimeout(p, ms) {
   });
   check('scenes: switched off, the job starts as it always did', sc.offStarts, JSON.stringify(sc));
   check('scenes: a job not done yet opens on a scene, not the job', sc.playing, JSON.stringify(sc));
-  check('scenes: Lola and you in it, letterboxed', sc.cast.join() === 'lola,you' && sc.cine && sc.sceneOpen, JSON.stringify(sc));
+  check('scenes: Lola on the phone from across town, letterboxed', sc.call && sc.cast.length === 0 && sc.cine && sc.sceneOpen, JSON.stringify(sc));
   check('scenes: the world holds still while it plays', sc.frozen, JSON.stringify(sc));
   check('scenes: the line types out under her face', sc.line0 === 'lola' && sc.typing && sc.subOn, JSON.stringify(sc));
   check('scenes: a key finishes a line, and the next moves it on', sc.finished && sc.line1 === 'you', JSON.stringify(sc));
@@ -12614,6 +12616,9 @@ function withTimeout(p, ms) {
     var S = GAME.scenes, r = {}, wasOpen = GAME.isla.isOpen();
     GAME.isla.setOpen(true);
     S.enabled = true;
+    // (round the corner from her lock-up: away from it, her shot is a call)
+    var door = GAME.heist.shed().door, was = { x: GAME.player.pos.x, z: GAME.player.pos.z };
+    GAME.test.teleport(door.x + 6, door.z + 6); GAME.test.fastForward(0.3);
     var kids = GAME.scene.children.length;
     r.played = S.play({ id: 'test', shots: [
       { set: 'marina', cast: ['rico', 'manny'], lines: [['rico', 'Tell the boys.']] },
@@ -12627,6 +12632,16 @@ function withTimeout(p, ms) {
     GAME.onKeyDown('Escape');
     r.tidy = GAME.scene.children.length === kids && GAME.player.mesh.visible;
     r.fov = GAME.cameraObj.fov;
+    // across town, the same two shots: the cut to the marina, then her call
+    // back over the street you are on — you are not stood in at her door
+    GAME.test.teleport(was.x, was.z); GAME.test.fastForward(0.3);
+    S.play({ id: 'test2', shots: [
+      { set: 'marina', cast: ['rico', 'manny'], lines: [['rico', 'Tell the boys.']] },
+      { set: 'lockup', cast: ['lola', 'you'], lines: [['lola', 'This ends today.']] }] });
+    GAME.test.fastForward(0.8);
+    for (var j = 0; j < 400 && S.line && S.line.shot === 0; j++) GAME.test.fastForward(0.05);
+    r.farCall = S.call && S.on.length === 0 && GAME.player.mesh.visible;
+    GAME.onKeyDown('Escape');
     S.enabled = false;
     GAME.isla.setOpen(wasOpen);
     GAME.test.fastForward(0.3);
@@ -12634,6 +12649,7 @@ function withTimeout(p, ms) {
   });
   check('scenes: Rico is on the marina with his man', rico.played && rico.first === 'rico,manny' && rico.staged, JSON.stringify(rico));
   check('scenes: a cut takes it back to Lola\'s, with you standing in', rico.second === 'lola,you' && rico.playerHidden, JSON.stringify(rico));
+  check('scenes: from across town, it comes back to her on the phone', rico.farCall, JSON.stringify(rico));
   check('scenes: and over, nobody is left standing and you are back', rico.tidy && rico.fov > 40, JSON.stringify(rico));
 
   // ---------- 16: story jobs in acts ----------
@@ -16666,8 +16682,9 @@ function withTimeout(p, ms) {
       r.shot = { lola: look('lola'), teo: look('teo'), shot: SC.line && SC.line.shot };
       SC.skip();
       r.after = SC.active;
-      // a blink: the eyes shut for a moment now and then
-      SC.play({ id: 'blink', shots: [{ set: 'tide', cast: ['celeste', 'you'], minT: 9, lines: [['celeste', 'Hm.']] }] });
+      // a blink: the eyes shut for a moment now and then (her alone at the
+      // club: with you in it, from across town, it would be a call — no face)
+      SC.play({ id: 'blink', shots: [{ set: 'tide', cast: ['celeste'], minT: 9, lines: [['celeste', 'Hm.']] }] });
       ff(1);
       var lo = 9;
       for (var b = 0; b < 480; b++) { ff(1 / 60); var cl = look('celeste'); if (cl) lo = Math.min(lo, cl.eye); }
