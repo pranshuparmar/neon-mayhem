@@ -17707,6 +17707,85 @@ function withTimeout(p, ms) {
     onPhone.touch && onPhone.paper.b - onPhone.paper.t < 70 && onPhone.pedals.length === 2 && onPhone.pedals.every(function (q) { return !hits(onPhone.talk, q) && !hits(onPhone.popup, q); }),
     JSON.stringify({ paper: onPhone.paper, talk: onPhone.talk, pedals: onPhone.pedals }));
 
+  // ---------- 69: a talk with you in it happens where you are ----------
+  // Lola's briefings are set at her lock-up, the Señora's at the Neon Tide,
+  // and a job's talk played there whatever the job: walk into one on the
+  // far side of the city (or on Isla Verde) and the camera cut to her door,
+  // stood you in front of it for the talk, then put you back where you
+  // were. With you nowhere near the place it is a call now: the lines over
+  // the street where you stand, 📞 by the name. At the door, it is still
+  // the two of you on her doorstep; and a cut to somebody else's place with
+  // you not in it (Rico on his quay) is still a cut.
+  var call = await page.evaluate(function () {
+    var M = GAME.missions, P = GAME.player, SC = GAME.scenes, ff = GAME.test.fastForward, r = {};
+    var keep = { sc: SC.enabled, acts: M.acts, best: (GAME.bests || {}).rampage1 };
+    var cam = GAME.cameraObj;
+    var at = function () { return { x: cam.position.x, z: cam.position.z }; };
+    var dist = function (a, b) { return Math.round(Math.hypot(a.x - b.x, a.z - b.z)); };
+    var shed = GAME.heist.shed().door;
+    // a talk, through to its end, noting how it was shot
+    var watch = function () {
+      var o = { call: false, staged: false, name: '', camMoved: 0, youShown: true };
+      var c0 = at();
+      for (var g = 0; g < 400 && SC.active; g++) {
+        ff(0.1);
+        if (SC.line) {
+          if (SC.call) o.call = true;
+          if (SC.staged) o.staged = true;
+          var nm = document.getElementById('scene-name').textContent;
+          if (nm && !o.name) o.name = nm;
+          o.camMoved = Math.max(o.camMoved, dist(at(), c0));
+          if (SC.on.indexOf('you') >= 0) o.youShown = false;
+        }
+        SC.advance();
+      }
+      o.over = !SC.active;
+      return o;
+    };
+    try {
+      if (P.inCar) GAME.exitCar();
+      if (M.active) M.failActive('test');
+      GAME.police.clearWanted();
+      SC.enabled = true; M.acts = false;
+      if (GAME.bests) delete GAME.bests.rampage1;
+      // Lola's RAMPAGE briefing, walked into at the job's own start
+      var d = M.DEFS.filter(function (x) { return x.id === 'rampage1'; })[0];
+      r.far = dist(d.start, shed);
+      GAME.test.teleport(d.start.x + 25, d.start.z); ff(0.5);
+      GAME.test.teleport(d.start.x, d.start.z);
+      var p0 = { x: P.pos.x, z: P.pos.z };
+      for (var i = 0; i < 120 && !SC.active; i++) ff(1 / 30);
+      r.played = SC.active;
+      r.job = watch();
+      r.job.youMoved = dist(P.pos, p0);
+      for (var j = 0; j < 300 && !(M.active && M.active.state === 'run'); j++) ff(1 / 30);
+      r.job.started = !!(M.active && M.active.def.id === 'rampage1');
+      if (M.active) M.failActive('test'); ff(0.3);
+      // at her door, she is on her doorstep with you
+      GAME.test.teleport(shed.x + 6, shed.z + 6); ff(0.3);
+      r.door = SC.play({ id: 'door-test', shots: [{ set: 'lockup', cast: ['lola', 'you'], lines: [['lola', 'You came.'], ['you', 'I did.']] }] }) && watch();
+      // and Rico on his quay is a cut, wherever you are
+      GAME.isla.setOpen(true); ff(0.2);
+      GAME.test.teleport(-60, 40); ff(0.3);
+      r.rico = SC.play({ id: 'quay-test', shots: [{ set: 'marina', cast: ['rico', 'manny'], lines: [['rico', 'Tide turns at six.'], ['manny', 'Yes, boss.']] }] }) && watch();
+    } finally {
+      if (SC.active) SC.skip();
+      if (M.active) M.failActive('test cleanup');
+      ff(0.3);
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      SC.enabled = keep.sc; M.acts = keep.acts;
+      if (keep.best === undefined) { if (GAME.bests) delete GAME.bests.rampage1; } else GAME.bests.rampage1 = keep.best;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); ff(0.5);
+    }
+    return r;
+  });
+  check('talks: Lola\'s briefing, walked into across town from her lock-up, is a call — 📞, the camera stays, you stay, the job goes on',
+    call.played && call.far > 200 && call.job.call && !call.job.staged && /📞/.test(call.job.name) && call.job.camMoved < 15 && call.job.youShown && call.job.youMoved < 3 && call.job.over && call.job.started,
+    JSON.stringify(call));
+  check('talks: at her door it is still the two of you on the doorstep', call.door && call.door.staged && !call.door.call && !/📞/.test(call.door.name), JSON.stringify(call.door));
+  check('talks: a cut to somebody else\'s place, you not in it, is still a cut', call.rico && call.rico.staged && !call.rico.call && call.rico.camMoved > 100, JSON.stringify(call.rico));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands
