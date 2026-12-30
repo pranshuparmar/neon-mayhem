@@ -1095,7 +1095,22 @@ GAME.missions = (function () {
     // Each a little different, so they do not stand in a ring at sixteen.
     ped.shootR = 13 + Math.random() * 6;
     ped.hp = Math.max(ped.hp, hp);
-    GAME.peds.startFight(ped, { kind: 'player' }, 30);
+    // In a fight only if you are near enough for one. Woken from across the
+    // block (a hot crew is woken as it is put down, at up to 150 m), the
+    // street's fight gives you up past 55 m, and he ran from nothing and
+    // wandered off into the town; stood there armed, keepFighting brings him
+    // in when you come.
+    var f = GAME.focus();
+    if (U.dist2(f.x, f.z, ped.pos.x, ped.pos.z) < FIGHT_R * FIGHT_R) GAME.peds.startFight(ped, { kind: 'player' }, 30);
+    else holdGround(ped, f);
+  }
+  // (short of the 55 m at which the street's fight gives you up: a little
+  // in hand, so a man is not in and out of it at the edge)
+  var FIGHT_R = 52;
+  // a crew's man out of the fight stands where he is, facing your way
+  function holdGround(ped, f) {
+    ped.state = 'wait'; ped.speed = 0; ped.foe = null; ped.aimPose = false;
+    ped.heading = Math.atan2(f.x - ped.pos.x, f.z - ped.pos.z);
   }
   function onFoot(ped) {
     var d = tdDef();
@@ -1203,10 +1218,16 @@ GAME.missions = (function () {
     GAME.hud.missionTimer(active.timeLeft, true);
     if (GAME.frame % 12 === 0) GAME.hud.missionObjective(objectiveText());
   }
-  function keepFighting(ped, dist, P) {
+  // (`near`: how close you come before he comes at you — for a crew, any
+  // man of it in reach of a fight)
+  function keepFighting(ped, dist, P, near) {
     var slow = !P.inCar || !P.car || Math.abs(P.car.speed) < 6;
     if (ped.state === 'attack') ped.attackT = Math.max(ped.attackT, 6);
-    else if (slow && dist < 40 && P.state === 'alive') GAME.peds.startFight(ped, { kind: 'player' }, 30);
+    else if (slow && dist < (near || 40) && P.state === 'alive') GAME.peds.startFight(ped, { kind: 'player' }, 30);
+    // (a crew's man, out of it — you drove off, a shot scattered the street
+    // — holds his ground rather than run or stroll off into the town; the
+    // car's coming is still his to dodge)
+    else if (ped.missionKeep && (ped.state === 'flee' || ped.state === 'walk')) holdGround(ped, GAME.focus());
   }
   // The target is down. That is the job — unless he had something on him.
   function targetDown(x, z) {
@@ -1789,7 +1810,8 @@ GAME.missions = (function () {
           left++;
           var md = Math.sqrt(U.dist2(f.x, f.z, m.pos.x, m.pos.z));
           if (!m.missionArmed && (md < CREW_WAKE_R || s.woke)) { armUp(m, m.hp); s.woke = true; }
-          else if (m.missionArmed) keepFighting(m, md, P);
+          // (awake, every man of it in reach of a fight comes at you)
+          else if (m.missionArmed) keepFighting(m, md, P, FIGHT_R);
         }
         if (!s.woke && s.men.some(function (m) { return m.dead || m.hp < 50 && m.boss; })) s.woke = true;
         s.left = left;

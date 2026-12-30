@@ -17510,6 +17510,20 @@ function withTimeout(p, ms) {
       r.crew = !!s;
       if (s) {
         var at = M.getObjectivePoint();
+        var spread = function (from) { return Math.round(Math.max.apply(null, s.men.map(function (m, i) { return Math.hypot(m.pos.x - from[i][0], m.pos.z - from[i][1]); }))); };
+        var where = function () { return s.men.map(function (m) { return [m.pos.x, m.pos.z]; }); };
+        // woken from a block off, as a hot crew is the moment it is put
+        // down: armed, and stood their ground — not handed a fight at a
+        // hundred and twenty metres that they gave up on the spot, to run
+        // and then stroll off into the town
+        GAME.test.teleport(at[0] + 120, at[1]); GAME.test.fastForward(0.5);
+        if (s.spawned) {
+          s.woke = true;
+          GAME.test.fastForward(0.2);
+          var w0 = where();
+          GAME.test.fastForward(8);
+          r.hot = { armed: s.men.every(function (m) { return m.missionArmed; }), moved: spread(w0), states: s.men.map(function (m) { return m.state; }) };
+        }
         // in on foot, to forty-five metres: close enough to wake them
         GAME.test.teleport(at[0] + 45, at[1]); GAME.test.fastForward(0.2);
         var d0 = nearest(s.men);
@@ -17528,8 +17542,10 @@ function withTimeout(p, ms) {
         // woken, and off two hundred and fifty metres in a car: still there,
         // and the job still on
         var car = GAME.test.spawnCar('sports', 3, 0); GAME.test.fastForward(0.2); GAME.test.enterNearestCar(car); GAME.test.fastForward(0.5);
-        GAME.test.teleport(at[0] + 250, at[1]); GAME.test.fastForward(3);
-        r.away = { gone: s.men.filter(function (m) { return m.gone; }).length, act: M.act && M.act.kind };
+        GAME.test.teleport(at[0] + 250, at[1]); GAME.test.fastForward(1);
+        var a0 = where();
+        GAME.test.fastForward(10);
+        r.away = { gone: s.men.filter(function (m) { return m.gone; }).length, act: M.act && M.act.kind, moved: spread(a0) };
         if (P.inCar) GAME.exitCar();
         // put down, it is passed
         s.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m); });
@@ -17595,13 +17611,15 @@ function withTimeout(p, ms) {
     return r;
   });
   check('crew: the foreman\'s crew is down the street (anchor sanity)', crewFight.crew, JSON.stringify(crewFight));
+  check('crew: woken from a block off, they are armed and stand their ground — nobody wanders off',
+    crewFight.hot && crewFight.hot.armed && crewFight.hot.moved < 3, JSON.stringify(crewFight.hot));
   check('crew: walk up and they wake, every one of them after you, and coming',
     crewFight.woke && crewFight.woke.woke && crewFight.woke.states.every(function (st) { return st === 'attack'; }) && crewFight.woke.to < crewFight.woke.from - 8,
     JSON.stringify(crewFight.woke));
   check('crew: stood where they can see you, they shoot — and from close enough to land some',
     crewFight.shot && crewFight.shot.fired >= 6 && crewFight.shot.landed >= 1, JSON.stringify(crewFight.shot));
-  check('crew: woken and left behind, they are still there and so is the job — gone is not down',
-    crewFight.away && crewFight.away.gone === 0 && crewFight.away.act === 'crew', JSON.stringify(crewFight.away));
+  check('crew: woken and left behind, they are still there and so is the job — gone is not down — and they stay put',
+    crewFight.away && crewFight.away.gone === 0 && crewFight.away.act === 'crew' && crewFight.away.moved < 8, JSON.stringify(crewFight.away));
   check('crew: put down, the job is passed', crewFight.passed, JSON.stringify(crewFight));
   check('crew: a job given up hands the ones still standing back to the street',
     crewFight.released, 'standing ' + crewFight.releasedN);
