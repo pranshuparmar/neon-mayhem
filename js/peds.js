@@ -239,9 +239,12 @@ GAME.peds = (function () {
       knockX: 0, knockY: NaN, knockZ: 0, knockSpin: 0,
       knockT: 0, knockedBy: null,   // knocked down by a slow car, and which
       prevX2: NaN, prevZ2: NaN, stuckT: 0,
+      detourT: 0, detourX: 0, detourZ: 0, detourBox: null, aimX: 0, aimZ: 0,   // round a wall mid-fight
       stolenCar: null, hadDriver: undefined, yankT: 0, yankWarned: false, leftCar: 0,
       jobPed: false, iceServed: false, carrying: undefined,
       missionArmed: false, missionFoe: false,   // a job's armed man (missions.js), and one to mark
+      missionKeep: false,   // one of a job's crew: not tidied away with the passers-by
+      shootR: 0,            // how close a job's armed man comes before he draws (0: the street's 30 m)
       gang: null, boss: false,                  // a side's man (gangs.js), a crew's boss (missions.js)
       patrol: false, onCase: null, beatX: 0, beatZ: 0, beatT: 0, grabbing: false,
       aimSkill: NaN, lastShotT: 0,
@@ -317,6 +320,63 @@ GAME.peds = (function () {
     if (ped.isCop) GAME.combat.dropPickup(ped.pos.x, ped.pos.z, 'pistol');
     else if (Math.random() < 0.35) GAME.combat.dropPickup(ped.pos.x, ped.pos.z, 'cash');
     panic(ped.pos.x, ped.pos.z, 26);
+  }
+
+  // The way round a box for a man after somebody (the attack state): every
+  // box in the hash is square-on, so the way round one is by its corners,
+  // stood off far enough to clear it. Of the corners he can walk straight
+  // to, the one that is the shorter way on to whoever he is after; got
+  // there, the next one, for as long as the box is still between them.
+  var ROUND_OFF = 1.3, roundFree = { x: 0, z: 0 };
+  function segHitsBox(x0, z0, x1, z1, b) {
+    var t0 = 0, t1 = 1, dx = x1 - x0, dz = z1 - z0, a, c, t;
+    if (Math.abs(dx) < 1e-9) { if (x0 <= b.minX || x0 >= b.maxX) return false; }
+    else {
+      a = (b.minX - x0) / dx; c = (b.maxX - x0) / dx;
+      if (a > c) { t = a; a = c; c = t; }
+      t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+      if (t0 >= t1) return false;
+    }
+    if (Math.abs(dz) < 1e-9) { if (z0 <= b.minZ || z0 >= b.maxZ) return false; }
+    else {
+      a = (b.minZ - z0) / dz; c = (b.maxZ - z0) / dz;
+      if (a > c) { t = a; a = c; c = t; }
+      t0 = Math.max(t0, a); t1 = Math.min(t1, c);
+      if (t0 >= t1) return false;
+    }
+    return true;
+  }
+  function roundBox(ped, b, tx, tz) {
+    if (!b || !segHitsBox(ped.pos.x, ped.pos.z, tx, tz, b)) return false;
+    var best = -1, bc = Infinity, cx = 0, cz = 0;
+    for (var k = 0; k < 4; k++) {
+      var x = k & 1 ? b.maxX + ROUND_OFF : b.minX - ROUND_OFF;
+      var z = k & 2 ? b.maxZ + ROUND_OFF : b.minZ - ROUND_OFF;
+      var d0 = Math.sqrt(U.dist2(ped.pos.x, ped.pos.z, x, z));
+      if (d0 < 1.5 || segHitsBox(ped.pos.x, ped.pos.z, x, z, b)) continue;
+      // (nor a corner up against the next box: the way round a kiosk
+      // pressed to a wall is not through the wall)
+      var free = GAME.resolveCircle(x, z, 0.45, ped.pos.y, roundFree);
+      if (Math.abs(free.x - x) + Math.abs(free.z - z) > 0.05) continue;
+      var cost = d0 + Math.sqrt(U.dist2(x, z, tx, tz));
+      if (cost < bc) { bc = cost; best = k; cx = x; cz = z; }
+    }
+    if (best < 0) return false;
+    ped.detourX = cx; ped.detourZ = cz; ped.detourBox = b; ped.detourT = 4;
+    return true;
+  }
+  // the box he has walked into: the nearest one at his elbow
+  var wallNear = [];
+  function wallAt(ped) {
+    var boxes = GAME.city.hash.queryInto(ped.pos.x, ped.pos.z, 1.6, wallNear), b = null, bd = 1.6 * 1.6;
+    for (var i = 0; i < boxes.length; i++) {
+      var q = boxes[i];
+      if (q.h !== undefined && q.h <= ped.pos.y + 0.2) continue;       // underfoot
+      if (q.minY !== undefined && ped.pos.y < q.minY - 1) continue;   // overhead
+      var d = U.dist2(ped.pos.x, ped.pos.z, U.clamp(ped.pos.x, q.minX, q.maxX), U.clamp(ped.pos.z, q.minZ, q.maxZ));
+      if (d < bd) { bd = d; b = q; }
+    }
+    return b;
   }
 
   // `force` overrides the mid-brawl exemption. Two men swinging at each other
@@ -443,7 +503,7 @@ GAME.peds = (function () {
         continue;
       }
       ped.bumpCd = Math.max(0, (ped.bumpCd || 0) - dt);
-      if (!ped.isCop && !ped.jobPed && d2p > PED_DESPAWN * PED_DESPAWN) { removePed(ped); continue; }
+      if (!ped.isCop && !ped.jobPed && !ped.missionKeep && d2p > PED_DESPAWN * PED_DESPAWN) { removePed(ped); continue; }
       if (ped.isCop) {
         // movement is driven by police.js, but officers are still flesh and blood:
         // a car at speed runs them down like anyone else
@@ -585,6 +645,17 @@ GAME.peds = (function () {
           ped.foe = null;
         } else {
           var ah = Math.atan2(tx - ped.pos.x, tz - ped.pos.z);
+          // Round the wall first, if he walked into one (the stuck check
+          // below): straight at you every frame, a man with a building
+          // between you ran on the spot against it for the whole fight.
+          ped.aimX = tx; ped.aimZ = tz;
+          if (ped.detourT > 0) {
+            ped.detourT -= dt;
+            // at the corner: on to the next, if the building is still between
+            if (U.dist2(ped.pos.x, ped.pos.z, ped.detourX, ped.detourZ) < 1.2 * 1.2 &&
+                !roundBox(ped, ped.detourBox, tx, tz)) ped.detourT = 0;
+            if (ped.detourT > 0) ah = Math.atan2(ped.detourX - ped.pos.x, ped.detourZ - ped.pos.z);
+          }
           ped.heading = U.angleLerp(ped.heading, ah, Math.min(1, dt * 10));
           // The melee pose is HELD for a moment rather than recomputed from
           // scratch every frame. Two men swinging at each other jostle back
@@ -615,9 +686,13 @@ GAME.peds = (function () {
           // attack state against, which for the player means they provoked it.
           // (a job's armed man — missions.js — carries whatever the city is set to)
           // (and anybody at all, once the cheat box has armed the town)
+          // (a job's armed man comes in closer than the street's before he
+          // draws — missions.js armUp: from thirty metres a wild shot is
+          // noise, and a crew that stood at the edge of it never landed one)
+          var shootR = ped.missionArmed && ped.shootR > 0 ? ped.shootR : 30;
           var canShoot = ped.carrying && (GAME.chaos.armedChance > 0 || ped.missionArmed || GAME.cheatOn.armed) &&
             (F.kind === 'ped' ? !!F.ped : F.kind === 'player') &&
-            ad2 > 36 && ad2 < 30 * 30 &&
+            ad2 > 36 && ad2 < shootR * shootR &&
             Math.abs(ty - ped.pos.y) < 3 &&
             GAME.city.hash.segmentClear(ped.pos.x, ped.pos.z, tx, tz);
           if (canShoot) {
@@ -834,13 +909,22 @@ GAME.peds = (function () {
         var bdx = rp2.x - ped.prevX2, bdz = rp2.z - ped.prevZ2;
         if (!isNaN(ped.prevX2) && bdx * bdx + bdz * bdz < Math.pow(ped.speed * dt * 0.25, 2)) {
           ped.stuckT = (ped.stuckT || 0) + dt;
-          if (ped.stuckT > 1.1) {
+          // (a man after you gives up on a wall sooner than a stroller does)
+          if (ped.stuckT > (ped.state === 'attack' ? 0.5 : 1.1)) {
             ped.stuckT = 0;
             var sside = Math.random() < 0.5 ? 1 : -1;
             if (ped.state === 'walk') {
               ped.wpX = ped.pos.x + Math.sin(ped.heading + sside * Math.PI / 2) * 7;
               ped.wpZ = ped.pos.z + Math.cos(ped.heading + sside * Math.PI / 2) * 7;
               ped.wpT = 3;
+            } else if (ped.state === 'attack') {
+              // round whatever he has walked into, by its corners; or, with
+              // nothing square there to go round, off to one side a few steps
+              if (!roundBox(ped, wallAt(ped), ped.aimX, ped.aimZ)) {
+                ped.detourX = ped.pos.x + Math.sin(ped.heading + sside * Math.PI / 2) * 6;
+                ped.detourZ = ped.pos.z + Math.cos(ped.heading + sside * Math.PI / 2) * 6;
+                ped.detourBox = null; ped.detourT = 1.5;
+              }
             } else ped.heading += sside * (1.1 + Math.random() * 0.8);
           }
         } else ped.stuckT = 0;
@@ -1085,7 +1169,7 @@ GAME.peds = (function () {
     ped.state = 'attack';
     ped.attackT = secs || 9;
     ped.foe = foe || null;
-    ped.stuckT = 0;
+    ped.stuckT = 0; ped.detourT = 0;
     // Some of them are carrying. Rolled once and remembered, so the man who
     // pulled a gun in one scuffle is the same man in the next rather than a
     // fresh coin toss every time he squares up.

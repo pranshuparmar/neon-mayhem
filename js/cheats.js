@@ -218,7 +218,8 @@ GAME.cheats = (function () {
     });
   }
   function about(p) {
-    return !p.dead && !p.gone && !p.isCop && !p.jobPed && !p.boss && p.state !== 'inside' && p.state !== 'enter';
+    // (nor a job's armed man: he has a fight on — missions.js)
+    return !p.dead && !p.gone && !p.isCop && !p.jobPed && !p.boss && !p.missionFoe && p.state !== 'inside' && p.state !== 'enter';
   }
   function scan() {
     var on = GAME.cheatOn, Pl = P(), f = GAME.focus(), peds = GAME.world.peds;

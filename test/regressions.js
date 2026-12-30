@@ -17450,6 +17450,152 @@ function withTimeout(p, ms) {
   check('hills: a stunt ramp\'s deck pulls on nobody — the jumps are as they were tuned',
     hl.ramp && hl.ramp.onRamp && hl.ramp.grade === 0, JSON.stringify(hl.ramp));
 
+  // ---------- 66: a crew fights back ----------
+  // The finale of a story job is a crew: a boss and his men at a place of
+  // their own, armed and waiting (missions.js, the crew act). Waiting is all
+  // they ever did. They were the job's to steer until they woke, and woken
+  // they were armed — but still the job's, and the street's fight will not
+  // take a ped the job is steering (peds.startFight). So the foreman's crew,
+  // the villa's guards, the lieutenant's men and Rico on the marina stood
+  // where they were put, and you walked up and punched them down one by one.
+  // Woken now, they come at you — round the buildings in the way, which a
+  // man in a fight never could: he ran straight at you, into the wall — and
+  // shoot from where a shot lands; and they are not tidied away with the
+  // passers-by when you are a block off, which would count as down.
+  var crewFight = await page.evaluate(function () {
+    var M = GAME.missions, P = GAME.player, r = {};
+    var bests = GAME.bests || (GAME.bests = {});
+    var ids = ['rampage1', 'rampage3'], keep = {};
+    ids.forEach(function (id) { keep[id] = bests[id]; });
+    var open0 = GAME.isla.isOpen(), dmg0 = GAME.playerDamage;
+    function def(id) { return M.DEFS.filter(function (d) { return d.id === id; })[0]; }
+    // the job, up to its crew
+    function toCrew(id) {
+      var d = def(id);
+      if (M.active) M.failActive('test');
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      GAME.test.teleport(d.start.x + 25, d.start.z); GAME.test.fastForward(0.5);
+      GAME.test.teleport(d.start.x, d.start.z);
+      for (var i = 0; i < 600 && !(M.active && M.active.state === 'run'); i++) GAME.test.fastForward(1 / 30);
+      M.notifyChaos(99999); GAME.test.fastForward(0.3);
+      return M.act && M.act.kind === 'crew' ? M.active.stage : null;
+    }
+    function nearest(men) {
+      var ds = men.filter(function (m) { return !m.dead && !m.gone; }).map(function (m) { return Math.hypot(m.pos.x - P.pos.x, m.pos.z - P.pos.z); });
+      return ds.length ? Math.min.apply(null, ds) : -1;
+    }
+    try {
+      M.acts = true;
+      GAME.isla.setOpen(true);
+      // (a round that lands is a call to playerDamage; godMode only stops
+      // it doing harm)
+      GAME.godMode = true;
+      var hits = 0;
+      GAME.playerDamage = function () { hits++; return dmg0.apply(null, arguments); };
+      var s = toCrew('rampage1');
+      r.crew = !!s;
+      if (s) {
+        var at = M.getObjectivePoint();
+        // in on foot, to forty-five metres: close enough to wake them
+        GAME.test.teleport(at[0] + 45, at[1]); GAME.test.fastForward(0.2);
+        var d0 = nearest(s.men);
+        GAME.test.fastForward(3);
+        r.woke = { woke: !!s.woke, from: Math.round(d0), to: Math.round(nearest(s.men)), states: s.men.map(function (m) { return m.state; }) };
+        // and they shoot: rounds fired by the
+        // crew (a wild shot at twenty metres mostly misses, as anybody's in
+        // the street does — peds.js)
+        hits = 0;
+        var fired = 0, ns0 = GAME.combat.npcShoot;
+        GAME.combat.npcShoot = function (x, y, z, acc, dmg, who) { if (s.men.indexOf(who) >= 0) fired++; return ns0.apply(GAME.combat, arguments); };
+        // (stood where you are: they come in to where they draw, short of
+        // fists — up close a man with a pistol still swings)
+        try { GAME.test.fastForward(8); } finally { GAME.combat.npcShoot = ns0; }
+        r.shot = { fired: fired, landed: hits };
+        // woken, and off two hundred and fifty metres in a car: still there,
+        // and the job still on
+        var car = GAME.test.spawnCar('sports', 3, 0); GAME.test.fastForward(0.2); GAME.test.enterNearestCar(car); GAME.test.fastForward(0.5);
+        GAME.test.teleport(at[0] + 250, at[1]); GAME.test.fastForward(3);
+        r.away = { gone: s.men.filter(function (m) { return m.gone; }).length, act: M.act && M.act.kind };
+        if (P.inCar) GAME.exitCar();
+        // put down, it is passed
+        s.men.forEach(function (m) { if (!m.dead && !m.gone) GAME.peds.kill(m); });
+        GAME.test.fastForward(0.5);
+        r.passed = !M.active && bests.rampage1 !== undefined;
+        if (GAME.share && GAME.share.hide) GAME.share.hide();
+      }
+      // and a job given up with them still up hands them back to the street
+      var s3 = toCrew('rampage3');
+      if (s3) {
+        var at3 = M.getObjectivePoint();
+        GAME.test.teleport(at3[0] + 30, at3[1]); GAME.test.fastForward(1);
+        var up3 = s3.men.filter(function (m) { return !m.dead && !m.gone; });
+        M.failActive('test'); GAME.test.fastForward(0.3);
+        r.released = up3.length > 0 && up3.every(function (m) { return m.gone || (!m.missionKeep && !m.jobPed && !m.missionFoe); });
+        r.releasedN = up3.length;
+      }
+      // and a building between you is a building to go round: a man after
+      // you on the far side of a block, every block of the first few
+      // downtown that has open ground off both ends
+      var C = GAME.city, seen = [], walls = [];
+      for (var gx = -240; gx <= 40 && walls.length < 6; gx += 40) for (var gz = -240; gz <= 40 && walls.length < 6; gz += 40) {
+        C.hash.queryInto(gx, gz, 12, []).forEach(function (b) {
+          if (b.tag !== 'building' || seen.indexOf(b) >= 0 || walls.length >= 6) return; seen.push(b);
+          var w = b.maxX - b.minX, dd = b.maxZ - b.minZ;
+          if (w < 10 || w > 30 || dd < 10 || dd > 30) return;
+          var cz = (b.minZ + b.maxZ) / 2, a = [b.minX - 4, cz], c = [b.maxX + 4, cz];
+          function open(p) { var q = GAME.resolveCircle(p[0], p[1], 0.6); return Math.hypot(q.x - p[0], q.z - p[1]) < 0.01 && !C.isInWater(p[0], p[1]); }
+          if (open(a) && open(c) && !C.hash.segmentClear(a[0], a[1], c[0], c[1])) walls.push({ a: a, c: c });
+        });
+      }
+      r.walls = walls.map(function (k) {
+        GAME.test.teleport(k.c[0], k.c[1]); GAME.test.fastForward(0.2);
+        var m = GAME.peds.spawnPed(k.a[0], k.a[1], {});
+        if (!m) return 'no ped';
+        m.carrying = true; m.missionArmed = true; m.missionFoe = true; m.temper = 1; m.shootR = 16; m.hp = 500;
+        GAME.peds.startFight(m, { kind: 'player' }, 30);
+        var t = 0;
+        for (; t < 15; t += 0.25) {
+          GAME.test.fastForward(0.25);
+          if (m.state === 'attack') m.attackT = Math.max(m.attackT, 6);
+          if (C.hash.segmentClear(m.pos.x, m.pos.z, P.pos.x, P.pos.z) && Math.hypot(m.pos.x - P.pos.x, m.pos.z - P.pos.z) < 20) break;
+        }
+        m.missionFoe = m.missionArmed = false;
+        GAME.peds.removePed(m);
+        return t < 15 ? +t.toFixed(2) : 'never';
+      });
+    } finally {
+      GAME.playerDamage = dmg0;
+      if (M.active) M.failActive('test cleanup');
+      GAME.test.fastForward(0.3);
+      if (GAME.share && GAME.share.hide) GAME.share.hide();
+      M.acts = false;
+      GAME.godMode = false;
+      ids.forEach(function (id) { if (keep[id] === undefined) delete bests[id]; else bests[id] = keep[id]; });
+      if (GAME.isla.isOpen() !== open0) GAME.isla.setOpen(open0);
+      GAME.world.peds.slice().forEach(function (p) { if (p.missionFoe || p.missionKeep) { p.missionFoe = p.missionArmed = p.missionKeep = false; if (!p.dead) GAME.peds.removePed(p); } });
+      GAME.police.clearWanted();
+      if (P.inCar) GAME.exitCar();
+      P.health = 100;
+      GAME.test.teleport(-60, 40); GAME.test.fastForward(0.5);
+    }
+    return r;
+  });
+  check('crew: the foreman\'s crew is down the street (anchor sanity)', crewFight.crew, JSON.stringify(crewFight));
+  check('crew: walk up and they wake, every one of them after you, and coming',
+    crewFight.woke && crewFight.woke.woke && crewFight.woke.states.every(function (st) { return st === 'attack'; }) && crewFight.woke.to < crewFight.woke.from - 8,
+    JSON.stringify(crewFight.woke));
+  check('crew: stood where they can see you, they shoot — and from close enough to land some',
+    crewFight.shot && crewFight.shot.fired >= 6 && crewFight.shot.landed >= 1, JSON.stringify(crewFight.shot));
+  check('crew: woken and left behind, they are still there and so is the job — gone is not down',
+    crewFight.away && crewFight.away.gone === 0 && crewFight.away.act === 'crew', JSON.stringify(crewFight.away));
+  check('crew: put down, the job is passed', crewFight.passed, JSON.stringify(crewFight));
+  check('crew: a job given up hands the ones still standing back to the street',
+    crewFight.released, 'standing ' + crewFight.releasedN);
+  check('crew: a man after you with a building between gets round it, every time, and inside 12 s',
+    crewFight.walls && crewFight.walls.length >= 4 && crewFight.walls.every(function (t) { return typeof t === 'number' && t < 12; }),
+    JSON.stringify(crewFight.walls));
+
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the
   // cell loops spin forever and the frame loop stops dead. Every caller hands

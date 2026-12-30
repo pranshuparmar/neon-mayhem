@@ -1081,7 +1081,19 @@ GAME.missions = (function () {
   // would rather it was you than him. Whoever he was in the traffic, he is
   // the job now.
   function armUp(ped, hp) {
+    // A man the job stood waiting — a crew's, at the foreman's warehouse, in
+    // the villa gardens, on the marina — was the job's to steer until now,
+    // and the street's fight will not take a ped the job is steering
+    // (peds.startFight): armed and woken, the whole crew stood where they
+    // were put while you walked up and put them down one at a time. Armed,
+    // he is the street's to fight with, as the men out of a car always were.
+    ped.jobPed = false;
     ped.temper = 1; ped.carrying = true; ped.missionArmed = true; ped.missionFoe = true;
+    // And in to where a shot lands before he takes it. The street's man draws
+    // at thirty metres, and at thirty a crew stood in a ring at the edge of
+    // it, firing wild: eighty rounds in half a minute and not one that hit.
+    // Each a little different, so they do not stand in a ring at sixteen.
+    ped.shootR = 13 + Math.random() * 6;
     ped.hp = Math.max(ped.hp, hp);
     GAME.peds.startFight(ped, { kind: 'player' }, 30);
   }
@@ -1582,7 +1594,7 @@ GAME.missions = (function () {
     if (s.kind === 'takedown') { releaseTakedown(); active.perp = null; active.foot = null; active.phase = null; active.fleeing = false; }
     if (s.men) s.men.forEach(function (m) {
       if (!m || m.dead || m.gone) return;
-      m.missionArmed = false; m.missionFoe = false; m.jobPed = false;
+      m.missionArmed = false; m.missionFoe = false; m.jobPed = false; m.missionKeep = false;
       if (s.kind === 'photo') { m.state = 'walk'; m.wpT = 0; }   // and off about their business
     });
   }
@@ -1684,6 +1696,10 @@ GAME.missions = (function () {
       var ped = GAME.peds.spawnPed(x, z, { look: w.look });
       if (!ped) return;
       ped.jobPed = true; ped.state = 'wait'; ped.speed = 0; ped.hp = w.hp; ped.boss = !!w.boss;
+      // (and kept: once he is the street's, the street would tidy him away
+      // with the passers-by when you are a block off, and gone counts as
+      // down — wake them, drive off, and the job was won behind you)
+      ped.missionKeep = true;
       ped.heading = Math.random() * Math.PI * 2;
       s.men.push(ped);
     });
