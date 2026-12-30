@@ -15324,7 +15324,7 @@ function withTimeout(p, ms) {
   // two minutes and gone, driving wherever the junctions took it.
   var vn = await page.evaluate(function () {
     var P = GAME.player, S = GAME.streetlife, r = {}, paged = [], pg0 = GAME.hud.pager;
-    var keep = { t: GAME.settings.maxTraffic };
+    var keep = { t: GAME.settings.maxTraffic, told: GAME.prefs.vanTold };
     GAME.settings.maxTraffic = 0;
     GAME.hud.pager = function (who, text) { paged.push(String(text)); return pg0.apply(GAME.hud, arguments); };
     try {
@@ -15333,6 +15333,7 @@ function withTimeout(p, ms) {
       S.reset();
       var node = GAME.city.nearestNode(60, 40);
       GAME.test.teleport(node.x, node.z); GAME.test.fastForward(0.5);
+      delete GAME.prefs.vanTold;   // (the first van you hear of: her page)
       r.on = S.start('van');
       var ev = S.event, van = ev && ev.van;
       if (!van) return r;
@@ -15362,6 +15363,7 @@ function withTimeout(p, ms) {
       GAME.hud.pager = pg0;
       S.reset();
       GAME.settings.maxTraffic = keep.t;
+      if (keep.told === undefined) delete GAME.prefs.vanTold; else GAME.prefs.vanTold = keep.told;
       GAME.test.teleport(-60, 40); GAME.test.fastForward(0.5);
     }
     return r;
@@ -15534,7 +15536,7 @@ function withTimeout(p, ms) {
   // van taken to Lola's lock-up is opened there for $1,500.
   var sv = await page.evaluate(function () {
     var P = GAME.player, S = GAME.streetlife, ff = GAME.test.fastForward, r = {}, said = [], m0 = GAME.hud.message, pg0 = GAME.hud.pager, paged = [];
-    var keep = { t: GAME.settings.maxTraffic };
+    var keep = { t: GAME.settings.maxTraffic, told: GAME.prefs.vanTold };
     var obj = function () { return document.getElementById('mission-hud').style.display !== 'none' ? document.getElementById('mission-obj').textContent : ''; };
     GAME.settings.maxTraffic = 0;
     GAME.hud.message = function (t) { said.push(String(t)); return m0.apply(GAME.hud, arguments); };
@@ -15545,6 +15547,7 @@ function withTimeout(p, ms) {
       S.reset();
       var node = GAME.city.nearestNode(60, 40);
       GAME.test.teleport(node.x, node.z); ff(0.5);
+      delete GAME.prefs.vanTold;   // (the first van you hear of: her page)
       if (!S.start('van')) return r;
       var ev = S.event, van = ev.van;
       r.looks = { beacon: !!(van.mesh.userData.beacon && van.mesh.userData.beacon.length === 2), label: van.label };
@@ -15589,6 +15592,7 @@ function withTimeout(p, ms) {
       S.reset();
       GAME.police.clearWanted();
       GAME.settings.maxTraffic = keep.t;
+      if (keep.told === undefined) delete GAME.prefs.vanTold; else GAME.prefs.vanTold = keep.told;
       GAME.test.teleport(-60, 40); ff(0.5);
     }
     return r;
@@ -17595,6 +17599,56 @@ function withTimeout(p, ms) {
   check('crew: a man after you with a building between gets round it, every time, and inside 12 s',
     crewFight.walls && crewFight.walls.length >= 4 && crewFight.walls.every(function (t) { return typeof t === 'number' && t < 12; }),
     JSON.stringify(crewFight.walls));
+
+  // ---------- 67: the van is not every other thing that happens ----------
+  // A quarter of the street's rolls, and what came instead whenever a chase
+  // or a thief found nowhere to start: at every CITY level Lola paged the
+  // same paragraph about the security van every eight minutes or so, and at
+  // LIVELY it was the only thing she paged at all. One van in twenty minutes
+  // of play now, and the paragraph once: after that, a line on the screen.
+  var vq = await page.evaluate(function () {
+    var S = GAME.streetlife, P = GAME.player, r = {}, paged = [], said = [], pg0 = GAME.hud.pager, m0 = GAME.hud.message;
+    var keep = { told: GAME.prefs.vanTold, wait: S.vanWait, t: GAME.settings.maxTraffic };
+    GAME.hud.pager = function (w, t) { paged.push(String(t)); return pg0.apply(GAME.hud, arguments); };
+    GAME.hud.message = function (t) { said.push(String(t)); return m0.apply(GAME.hud, arguments); };
+    try {
+      if (P.inCar) GAME.exitCar();
+      GAME.police.clearWanted();
+      S.reset();
+      var node = GAME.city.nearestNode(60, 40);
+      GAME.test.teleport(node.x, node.z); GAME.test.fastForward(0.5);
+      delete GAME.prefs.vanTold;
+      // the first you hear of: her page, and twenty minutes before the next
+      r.first = { on: S.start('van'), pages: paged.filter(function (t) { return /security van/i.test(t); }).length, wait: Math.round(S.vanWait) };
+      S.reset(); paged.length = 0; said.length = 0;
+      // the next: a line on the screen, no page
+      r.next = { on: S.start('van'), pages: paged.length, line: said.some(function (t) { return /security van/i.test(t) && /radar/.test(t); }) };
+      S.reset();
+      // and inside its twenty minutes no roll makes one — not as the pick,
+      // and not as what comes instead (no traffic: no chase to start)
+      GAME.settings.maxTraffic = 0;
+      var kinds = function (n) { var o = {}; for (var i = 0; i < n; i++) { var k = S.roll(); o[k] = (o[k] || 0) + 1; S.reset(); GAME.police.clearWanted(); } return o; };
+      S.vanWait = 900;
+      r.held = kinds(30);
+      // its time up, it is back in the running
+      S.vanWait = 0;
+      r.due = kinds(30);
+    } finally {
+      GAME.hud.pager = pg0; GAME.hud.message = m0;
+      S.reset();
+      GAME.settings.maxTraffic = keep.t;
+      S.vanWait = keep.wait;
+      if (keep.told === undefined) delete GAME.prefs.vanTold; else GAME.prefs.vanTold = keep.told;
+      GAME.police.clearWanted();
+      GAME.test.teleport(-60, 40); GAME.test.fastForward(0.5);
+    }
+    return r;
+  });
+  check('van quiet: the first van you hear of, Lola pages it — and the next can be twenty minutes off',
+    vq.first && vq.first.on && vq.first.pages === 1 && vq.first.wait >= 1190, JSON.stringify(vq.first));
+  check('van quiet: the one after that is a line on the screen, and no page', vq.next && vq.next.on && vq.next.pages === 0 && vq.next.line, JSON.stringify(vq.next));
+  check('van quiet: inside its twenty minutes no roll makes one, not even as the fallback', vq.held && !vq.held.van, JSON.stringify(vq.held));
+  check('van quiet: its time up, it is back in the running', vq.due && vq.due.van > 0, JSON.stringify(vq.due));
 
   // ---------- 14: the broadphase survives a non-finite lookup ----------
   // Math.floor(±Infinity) is ±Infinity and i++ never moves off it, so the

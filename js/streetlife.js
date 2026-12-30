@@ -226,6 +226,14 @@ GAME.streetlife = (function () {
   // about for four minutes. And it used to look like any cargo van, said
   // nothing about what to do with it, and taking it did nothing at all.
   var VAN_SECS = 240, VAN_ROUND = 110, VAN_LOST = 400, VAN_NEAR = 60, VAN_PAY = 1500, DOORS = 0.3, VAN_FADE = 0.75;
+  // And it is not every other thing that happens. It was a quarter of the
+  // rolls, and the fallback whenever a chase or a thief found nowhere to
+  // start, so at every level Lola paged the same paragraph about it every
+  // eight minutes or so — and at LIVELY it was the only thing she paged.
+  // Now it is one van in twenty minutes of play (the first after five), and
+  // the paragraph is said once, ever: after that, a line on the screen.
+  var VAN_GAP = 1200, VAN_FIRST = 300;
+  var vanWait = VAN_FIRST;
   function lockup() { return GAME.heist && GAME.heist.LOCKUP || { x: -140, z: 206 }; }
   function startVan() {
     var f = GAME.focus();
@@ -238,7 +246,12 @@ GAME.streetlife = (function () {
     van.armoured = true; van.keep = true;
     GAME.vehicles.armourVan(van);
     ev = { kind: 'van', t: 0, van: van, hp0: van.hp, aimAt: 0, panel: false, said: '', seen: false, hit: false, taken: false };
-    if (GAME.hud.pager) GAME.hud.pager('LOLA', 'There\'s a security van doing its rounds near you — SECURITY down the side, amber light on the roof. It\'s the ringed dot on your radar, and the $ on your map. Hit it hard enough and the back doors give. Or take it off them, lose the law, and bring it to my lock-up by the harbour — my people will open it properly.');
+    vanWait = VAN_GAP;
+    var pr = GAME.prefs || (GAME.prefs = {});
+    if (!pr.vanTold && GAME.hud.pager) {
+      pr.vanTold = true;
+      GAME.hud.pager('LOLA', 'There\'s a security van doing its rounds near you — SECURITY down the side, amber light on the roof. It\'s the ringed dot on your radar, and the $ on your map. Hit it hard enough and the back doors give. Or take it off them, lose the law, and bring it to my lock-up by the harbour — my people will open it properly.');
+    } else say('A security van is on its rounds near you — the ringed dot on your radar.', 4);
     return true;
   }
   // the objective line, while the van is yours to deal with: near it, or in it
@@ -511,11 +524,14 @@ GAME.streetlife = (function () {
   // ---------- the running order ----------
   var KINDS = [['chase', 3, startChase], ['robbery', 3, startRobbery], ['van', 2, startVan]];
   function roll() {
-    var total = 0, i;
-    for (i = 0; i < KINDS.length; i++) total += KINDS[i][1];
+    var total = 0, i, kinds = [];
+    // (the van only once its twenty minutes are up — as a pick, or as
+    // what comes instead when the pick finds nowhere to start)
+    for (i = 0; i < KINDS.length; i++) if (KINDS[i][0] !== 'van' || vanWait <= 0) kinds.push(KINDS[i]);
+    for (i = 0; i < kinds.length; i++) total += kinds[i][1];
     var r = Math.random() * total, order = [];
-    for (i = 0; i < KINDS.length; i++) { r -= KINDS[i][1]; if (r <= 0) { order.push(KINDS[i]); break; } }
-    for (i = 0; i < KINDS.length; i++) if (order.indexOf(KINDS[i]) < 0) order.push(KINDS[i]);
+    for (i = 0; i < kinds.length; i++) { r -= kinds[i][1]; if (r <= 0) { order.push(kinds[i]); break; } }
+    for (i = 0; i < kinds.length; i++) if (order.indexOf(kinds[i]) < 0) order.push(kinds[i]);
     for (i = 0; i < order.length; i++) if (order[i][2]()) return true;
     return false;
   }
@@ -550,6 +566,8 @@ GAME.streetlife = (function () {
   }
   function update(dt) {
     var lvl = GAME.chaos.level;
+    // (counted while you are about the city to see one, as the rolls are)
+    if (vanWait > 0 && quiet()) vanWait -= dt;
     if (racer) stepRacer(dt);
     if (ev) {
       ev.t += dt;
@@ -610,6 +628,9 @@ GAME.streetlife = (function () {
     get quiet() { return quiet(); },
     get event() { return ev; },
     get racer() { return racer; },
+    // (headless: seconds until a van may be rolled; set it to have one sooner)
+    get vanWait() { return vanWait; },
+    set vanWait(v) { vanWait = v; },
     // headless hooks: make one happen now, and clear the board
     start: function (kind) {
       if (ev) end();
@@ -617,6 +638,8 @@ GAME.streetlife = (function () {
       for (var i = 0; i < KINDS.length; i++) if (KINDS[i][0] === kind) return KINDS[i][2]();
       return false;
     },
+    // (headless: one roll of the running order, now — what it started)
+    roll: function () { if (ev) end(); return roll() && ev ? ev.kind : null; },
     reset: function () {
       if (racer) dropRacer();
       if (ev) end();
