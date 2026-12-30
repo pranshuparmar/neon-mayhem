@@ -387,6 +387,15 @@
 //  54. A GETAWAY DRIVER STAYS PUT — banging on the getaway car does not
 //      get its driver out, so the chase is not over a junction short; and
 //      the getaway does not pull over for the cruiser chasing it.
+//  66. A CREW FIGHTS BACK — a mission crew wakes, comes at you round the
+//      buildings and shoots, is not despawned behind you, and goes back to
+//      the street when the job is given up.
+//  67. THE VAN, NOW AND THEN — one van in twenty minutes of play, and
+//      Lola's paragraph about it once; after that a line on the screen.
+//  68. OFF THE ROAD AHEAD — the front page and the radio's station and DJ
+//      lines clear the road ahead, on a desktop and on a phone.
+//  69. WHERE YOU ARE — a talk with you in it, at a place you are nowhere
+//      near, is a call over the street you are on, not a cut to her door.
 //  14. BROADPHASE     — a non-finite lookup has to return, not spin. This
 //      group runs LAST and under a timeout of its own: without the guard the
 //      page does not fail, it stops answering.
